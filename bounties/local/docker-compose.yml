@@ -1,0 +1,147 @@
+# Local bounty stack — only Docker required (no global CDK/WP/MySQL installs).
+#
+#   docker compose -f bounties/local/docker-compose.yml up --build
+#
+# URLs:
+#   Shopify UI:     http://127.0.0.1:3457
+#   Shopify API:    http://127.0.0.1:4101/health
+#   WordPress:      http://127.0.0.1:8085  (admin / adminadmin)
+#   WordPress API:  http://127.0.0.1:4102/health
+
+name: pasele-bounties-local
+
+x-aws-local: &aws-local
+  AWS_ENDPOINT_URL: http://dynamodb:8000
+  AWS_DEFAULT_REGION: us-east-1
+  AWS_ACCESS_KEY_ID: local
+  AWS_SECRET_ACCESS_KEY: local
+  MOCK_PAYMENTS: "true"
+  PEY_API_BASE: https://api.pey.mx
+  PEY_API_KEY: ""
+  PEY_WEBHOOK_SECRET: ""
+
+services:
+  dynamodb:
+    image: amazon/dynamodb-local:2.5.2
+    command: "-jar DynamoDBLocal.jar -sharedDb -inMemory"
+    ports:
+      - "8000:8000"
+
+  dynamodb-init:
+    image: python:3.12-slim
+    depends_on:
+      - dynamodb
+    working_dir: /work
+    volumes:
+      - ./dynamodb:/work
+    environment:
+      <<: *aws-local
+    command: >
+      sh -c "pip install --quiet boto3==1.35.99 && python create_tables.py"
+
+  shopify-api:
+    build:
+      context: ../..
+      dockerfile: bounties/local/gateway/Dockerfile
+    volumes:
+      - ./gateway/app.py:/app/app.py:ro
+      - ../shopify:/bounties/shopify:ro
+    environment:
+      <<: *aws-local
+      BOUNTY: shopify
+      BOUNTY_ROOT: /bounties
+      CHARGES_TABLE: pasele-shopify-Charges
+      PROCESSED_WEBHOOKS_TABLE: pasele-shopify-ProcessedWebhooks
+    command: ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8080"]
+    ports:
+      - "4101:8080"
+    depends_on:
+      dynamodb-init:
+        condition: service_completed_successfully
+
+  wordpress-api:
+    build:
+      context: ../..
+      dockerfile: bounties/local/gateway/Dockerfile
+    volumes:
+      - ./gateway/app.py:/app/app.py:ro
+      - ../wordpress:/bounties/wordpress:ro
+    environment:
+      <<: *aws-local
+      BOUNTY: wordpress
+      BOUNTY_ROOT: /bounties
+      CHARGES_TABLE: pasele-wp-charges
+    command: ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8080"]
+    ports:
+      - "4102:8080"
+    depends_on:
+      dynamodb-init:
+        condition: service_completed_successfully
+
+  shopify-ui:
+    image: node:22-alpine
+    working_dir: /app
+    volumes:
+      - ../shopify/shopify-app:/app
+    environment:
+      PORT: "3457"
+      # Browser calls this host from your machine, so use published port
+      API_BASE_URL: http://shopify-api:8080
+    command: sh -c "npm install && node server.js"
+    ports:
+      - "3457:3457"
+    depends_on:
+      - shopify-api
+
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: wordpress
+      MYSQL_USER: wordpress
+      MYSQL_PASSWORD: wordpress
+      MYSQL_ROOT_PASSWORD: rootpass
+    volumes:
+      - wp_db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-prootpass"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  wordpress:
+    image: wordpress:6.7-php8.2-apache
+    ports:
+      - "8085:80"
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: wordpress
+      WORDPRESS_DB_NAME: wordpress
+    volumes:
+      - wp_data:/var/www/html
+      - ../wordpress/plugin/pasele-codi:/var/www/html/wp-content/plugins/pasele-codi
+    depends_on:
+      db:
+        condition: service_healthy
+
+  wp-init:
+    image: wordpress:cli-php8.2
+    user: "33:33"
+    depends_on:
+      - wordpress
+      - wordpress-api
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: wordpress
+      WORDPRESS_DB_NAME: wordpress
+    volumes:
+      - wp_data:/var/www/html
+      - ../wordpress/plugin/pasele-codi:/var/www/html/wp-content/plugins/pasele-codi
+      - ./wordpress/init.sh:/init.sh:ro
+    entrypoint: ["sh", "/init.sh"]
+    restart: "no"
+
+volumes:
+  wp_db:
+  wp_data:

@@ -24,6 +24,15 @@ Estos dos stacks son **código e infra independientes** (prefijos `pasele-shopif
 - No ofrecer el mismo zip/repo de Lambda a Shopify y WordPress.
 - Al postular en pey.build (≤ **10 dic**): inscribir **cada** bounty con su entregable.
 
+## Probar en local (sin installs globales)
+
+```bash
+docker compose -f bounties/local/docker-compose.yml up --build
+```
+
+Guía: [`local/README.md`](./local/README.md)  
+Shopify UI `:3457` · WordPress `:8085` · mismas Lambdas + DynamoDB Local.
+
 ## Orden de prioridad demo
 
 1. Pasele web (general) — demo <3 min impecable  

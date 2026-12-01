@@ -8,15 +8,16 @@ DynamoDB; a production version would call the locker hardware API.
 
 from __future__ import annotations
 
+import boto3
+from ddb import resource as ddb_resource
 import os
 import time
 import uuid
 
-import boto3
 
 from response import bad_request, conflict, internal_error, not_found, ok
 
-dynamodb = boto3.resource("dynamodb")
+dynamodb = ddb_resource()
 charges_table = dynamodb.Table(os.environ["CHARGES_TABLE"])
 
 

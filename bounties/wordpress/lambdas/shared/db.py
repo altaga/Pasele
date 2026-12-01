@@ -20,7 +20,23 @@ import boto3
 from boto3.dynamodb.conditions import Key
 
 _table_name = os.environ.get("CHARGES_TABLE", "pasele-wp-charges")
-_ddb = boto3.resource("dynamodb")
+
+
+def _resource():
+    kwargs: dict = {
+        "region_name": os.environ.get("AWS_DEFAULT_REGION", "us-east-1"),
+    }
+    endpoint = os.environ.get("AWS_ENDPOINT_URL")
+    if endpoint:
+        kwargs["endpoint_url"] = endpoint
+        kwargs["aws_access_key_id"] = os.environ.get("AWS_ACCESS_KEY_ID", "local")
+        kwargs["aws_secret_access_key"] = os.environ.get(
+            "AWS_SECRET_ACCESS_KEY", "local"
+        )
+    return boto3.resource("dynamodb", **kwargs)
+
+
+_ddb = _resource()
 _table = _ddb.Table(_table_name)
 
 

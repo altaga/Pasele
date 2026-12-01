@@ -2,18 +2,19 @@
 
 from __future__ import annotations
 
+import boto3
+from ddb import resource as ddb_resource
 import json
 import os
 import random
 import time
 import uuid
-
-import boto3
+from decimal import Decimal
 
 from pey import create_codi_qr
 from response import bad_request, created, internal_error
 
-dynamodb = boto3.resource("dynamodb")
+dynamodb = ddb_resource()
 charges_table = dynamodb.Table(os.environ["CHARGES_TABLE"])
 
 
@@ -66,7 +67,7 @@ def handler(event: dict, context) -> dict:
         "chargeId": charge_id,
         "numRef": num_ref,
         "peyQrId": pey_qr_id,
-        "amount": amount,
+        "amount": Decimal(str(amount)),
         "concept": concept,
         "orderId": order_id or "",
         "shop": shop or "",

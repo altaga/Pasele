@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
+import boto3
+from ddb import resource as ddb_resource
 import os
 import time
 
-import boto3
 
 from response import bad_request, forbidden, internal_error, not_found, ok
 
-dynamodb = boto3.resource("dynamodb")
+dynamodb = ddb_resource()
 charges_table = dynamodb.Table(os.environ["CHARGES_TABLE"])
 processed_table = dynamodb.Table(os.environ["PROCESSED_WEBHOOKS_TABLE"])
 MOCK = os.environ.get("MOCK_PAYMENTS", "true").lower() in ("true", "1", "yes")

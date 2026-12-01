@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+:root {
+  --paper: #f3ebe0;
+  --ink: #1c1712;
+  --background: #efe4d4;
+  --foreground: #1c1712;
+  --surface: #f7f0e6;
+  --surface-2: #e7dccb;
+  --surface-3: #d9ccb7;
+  --muted: #6b5e50;
+  --border: #cbbba3;
+  --brand: #0f6a5a;
+  --brand-fg: #f4fff9;
+  --accent: #c45c26;
+  --success: #1f7a3f;
+  --danger: #a3322a;
+  --glow: color-mix(in oklab, var(--brand) 25%, transparent);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-mono);
+}
+
+body {
+  background:
+    radial-gradient(1200px 600px at 10% -10%, var(--glow), transparent 60%),
+    radial-gradient(900px 500px at 90% 0%, color-mix(in oklab, var(--accent) 18%, transparent), transparent 55%),
+    linear-gradient(180deg, #f6eee3 0%, var(--background) 45%, #e8dcc8 100%);
+  color: var(--foreground);
+  font-family: var(--font-body), Georgia, serif;
+  min-height: 100vh;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--brand) 35%, white);
+}

@@ -67,7 +67,6 @@ class PaseleShopifyStack(cdk.Stack):
             "PEY_API_KEY": "",
             "PEY_API_BASE": "https://api.pey.mx",
             "PEY_WEBHOOK_SECRET": "",
-            "MOCK_PAYMENTS": "true",
         }
 
         def _make_lambda(name: str, handler_dir: str, timeout: int = 15) -> _lambda.Function:
@@ -90,15 +89,12 @@ class PaseleShopifyStack(cdk.Stack):
         webhook_pey_fn = _make_lambda("webhook-pey", "webhook_pey")
         get_status_fn = _make_lambda("get-status", "get_status")
         unlock_fn = _make_lambda("unlock", "unlock")
-        mock_pay_fn = _make_lambda("mock-pay", "mock_pay")
 
         charges_table.grant_read_write_data(create_charge_fn)
         charges_table.grant_read_write_data(webhook_pey_fn)
         charges_table.grant_read_data(get_status_fn)
         charges_table.grant_read_write_data(unlock_fn)
-        charges_table.grant_read_write_data(mock_pay_fn)
         processed_webhooks_table.grant_read_write_data(webhook_pey_fn)
-        processed_webhooks_table.grant_read_write_data(mock_pay_fn)
 
         api = apigwv2.HttpApi(
             self,
@@ -141,13 +137,6 @@ class PaseleShopifyStack(cdk.Stack):
             methods=[apigwv2.HttpMethod.POST],
             integration=integrations.HttpLambdaIntegration(
                 "UnlockIntegration", unlock_fn
-            ),
-        )
-        api.add_routes(
-            path="/charges/{chargeId}/mock-pay",
-            methods=[apigwv2.HttpMethod.POST],
-            integration=integrations.HttpLambdaIntegration(
-                "MockPayIntegration", mock_pay_fn
             ),
         )
 

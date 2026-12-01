@@ -13,10 +13,15 @@ import { createShopifyConnector } from "../src/index";
 const LIVE_URL = process.env["PASELE_CONNECT_URL"];
 const LIVE_SKIP = LIVE_URL ? false : "define PASELE_CONNECT_URL para ejecutar contra el backend real";
 const WEBHOOK_SECRET = process.env["SHOPIFY_WEBHOOK_SECRET"] ?? "";
+/** Opcional: un cobro que el operador ya pagó con un QR CoDi real. */
+const PAID_CHARGE_ID = process.env["PASELE_PAID_CHARGE_ID"];
 
 test("conformidad Pasele Connect v1 contra el backend real", { skip: LIVE_SKIP, timeout: 120_000 }, async () => {
   const client = new PaseleHttpClient({ baseUrl: LIVE_URL ?? "", allowInsecureHttp: true });
-  const results = await runConformance({ payment: client, fulfillment: client }, { orderPrefix: "shopifylive" });
+  const results = await runConformance(
+    { payment: client, fulfillment: client },
+    { orderPrefix: "shopifylive", paidChargeId: PAID_CHARGE_ID },
+  );
   for (const r of results) {
     console.log(`${r.status.toUpperCase().padEnd(5)} ${r.name}${r.detail ? ` — ${r.detail}` : ""}`);
   }

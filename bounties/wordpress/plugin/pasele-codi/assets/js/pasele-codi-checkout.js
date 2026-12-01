@@ -1,5 +1,5 @@
 /**
- * Pasele CoDi — thank-you: QR, polling, simulación y unlock.
+ * Pasele CoDi — thank-you: QR, polling de estado real y código de casillero.
  */
 (function () {
   "use strict";
@@ -12,22 +12,6 @@
 
     renderQR(cfg.qrString);
     poll(cfg, 0);
-
-    var mockBtn = document.getElementById("pasele-mock-pay");
-    if (mockBtn) {
-      mockBtn.addEventListener("click", function () {
-        mockBtn.disabled = true;
-        mockBtn.textContent = (cfg.i18n && cfg.i18n.simulating) || "…";
-        ajax(cfg, "pasele_codi_mock_pay")
-          .then(function () {
-            return pollOnce(cfg);
-          })
-          .catch(function (err) {
-            alert(err.message || String(err));
-            mockBtn.disabled = false;
-          });
-      });
-    }
 
     var unlockBtn = document.getElementById("pasele-unlock-btn");
     if (unlockBtn) {
@@ -61,14 +45,11 @@
       return;
     }
 
-    var img = document.createElement("img");
-    img.alt = "QR CoDi";
-    img.width = 220;
-    img.height = 220;
-    img.src =
-      "https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=" +
-      encodeURIComponent(data);
-    container.appendChild(img);
+    // Sin librería QR local no se envía el cobro a terceros: se muestra el texto CoDi.
+    var fallback = document.createElement("code");
+    fallback.className = "pasele-codi-qr-text";
+    fallback.textContent = data;
+    container.appendChild(fallback);
   }
 
   function ajax(cfg, action) {
@@ -138,8 +119,6 @@
     setStatus((cfg.i18n && cfg.i18n.paid) || "OK");
     var wrap = document.getElementById("pasele-codi-pay");
     if (wrap) wrap.classList.add("is-paid");
-    var mockBtn = document.getElementById("pasele-mock-pay");
-    if (mockBtn) mockBtn.hidden = true;
     var unlockWrap = document.getElementById("pasele-codi-unlock-wrap");
     if (unlockWrap) unlockWrap.hidden = false;
     if (data.unlockCode) showUnlock(cfg, data.unlockCode);

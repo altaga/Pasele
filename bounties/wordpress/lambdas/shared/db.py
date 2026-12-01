@@ -54,7 +54,6 @@ def create_charge(
     num_ref: str,
     pey_qr_id: str,
     qr_string: str,
-    mock: bool,
 ) -> dict[str, Any]:
     charge_id = str(uuid.uuid4())
     now = _now_iso()
@@ -69,7 +68,6 @@ def create_charge(
         "peyQrId": pey_qr_id,
         "qrString": qr_string,
         "status": "pending",
-        "mock": mock,
         "createdAt": now,
         "ttl": int(time.time()) + 86400,
     }

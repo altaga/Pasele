@@ -28,7 +28,6 @@ if BOUNTY == "shopify":
     ROUTES: list[tuple[str, str, str]] = [
         ("POST", "/charges", "create_charge"),
         ("GET", "/charges/{chargeId}", "get_status"),
-        ("POST", "/charges/{chargeId}/mock-pay", "mock_pay"),
         ("POST", "/charges/{chargeId}/unlock", "unlock"),
         ("POST", "/webhooks/pey", "webhook_pey"),
     ]
@@ -37,7 +36,6 @@ else:
     ROUTES = [
         ("POST", "/charges", "create_charge"),
         ("GET", "/charges/{chargeId}", "get_status"),
-        ("POST", "/charges/{chargeId}/mock-pay", "mock_pay"),
         ("POST", "/charges/{chargeId}/unlock", "unlock"),
         ("POST", "/webhook/pey", "webhook_pey"),
     ]

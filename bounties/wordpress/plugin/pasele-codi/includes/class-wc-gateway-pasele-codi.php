@@ -43,8 +43,6 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 
 		add_action( 'wp_ajax_pasele_codi_poll', [ $this, 'ajax_poll_status' ] );
 		add_action( 'wp_ajax_nopriv_pasele_codi_poll', [ $this, 'ajax_poll_status' ] );
-		add_action( 'wp_ajax_pasele_codi_mock_pay', [ $this, 'ajax_mock_pay' ] );
-		add_action( 'wp_ajax_nopriv_pasele_codi_mock_pay', [ $this, 'ajax_mock_pay' ] );
 		add_action( 'wp_ajax_pasele_codi_unlock', [ $this, 'ajax_unlock' ] );
 		add_action( 'wp_ajax_nopriv_pasele_codi_unlock', [ $this, 'ajax_unlock' ] );
 	}
@@ -79,12 +77,6 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 				),
 				'default'     => '',
 				'placeholder' => 'https://xxxx.execute-api.us-east-1.amazonaws.com',
-			],
-			'mock_note'    => [
-				'title'       => __( 'Nota modo demo', 'pasele-codi' ),
-				'type'        => 'text',
-				'description' => __( 'Se muestra si el backend responde mock=true. Vacío = ocultar.', 'pasele-codi' ),
-				'default'     => __( 'Demo Hackatón: puedes usar «Simular pago» debajo del QR.', 'pasele-codi' ),
 			],
 			'require_mxn'  => [
 				'title'   => __( 'Solo MXN', 'pasele-codi' ),
@@ -181,7 +173,6 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 
 		$order->update_meta_data( '_pasele_charge_id', $charge_id );
 		$order->update_meta_data( '_pasele_qr_string', $qr_string );
-		$order->update_meta_data( '_pasele_mock', ! empty( $result['mock'] ) ? 'yes' : 'no' );
 		$order->update_status(
 			'on-hold',
 			sprintf(
@@ -211,8 +202,6 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 
 		$charge_id = (string) $order->get_meta( '_pasele_charge_id' );
 		$qr_string = (string) $order->get_meta( '_pasele_qr_string' );
-		$is_mock   = 'yes' === $order->get_meta( '_pasele_mock' );
-		$mock_note = (string) $this->get_option( 'mock_note', '' );
 
 		if ( '' === $charge_id || '' === $qr_string ) {
 			return;
@@ -240,12 +229,6 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 				<strong><?php echo wp_kses_post( wc_price( (float) $order->get_total(), [ 'currency' => $order->get_currency() ] ) ); ?></strong>
 			</p>
 			<p id="pasele-codi-status" class="pasele-codi-status"><?php echo esc_html__( 'Esperando pago…', 'pasele-codi' ); ?></p>
-			<?php if ( $is_mock && $mock_note ) : ?>
-				<p class="pasele-codi-mock-note"><?php echo esc_html( $mock_note ); ?></p>
-				<button type="button" class="button pasele-codi-mock-btn" id="pasele-mock-pay">
-					<?php echo esc_html__( 'Simular pago', 'pasele-codi' ); ?>
-				</button>
-			<?php endif; ?>
 			<div id="pasele-codi-unlock-wrap" class="pasele-codi-unlock-wrap" hidden>
 				<button type="button" class="button button-primary" id="pasele-unlock-btn">
 					<?php echo esc_html__( 'Obtener código de casillero', 'pasele-codi' ); ?>
@@ -257,7 +240,6 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 			window.paseleCoDiConfig = {
 				chargeId: <?php echo wp_json_encode( $charge_id ); ?>,
 				qrString: <?php echo wp_json_encode( $qr_string ); ?>,
-				isMock: <?php echo $is_mock ? 'true' : 'false'; ?>,
 				ajaxUrl: <?php echo wp_json_encode( admin_url( 'admin-ajax.php' ) ); ?>,
 				nonce: <?php echo wp_json_encode( $nonce ); ?>,
 				orderId: <?php echo (int) $order_id; ?>,
@@ -265,8 +247,7 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 					waiting: <?php echo wp_json_encode( __( 'Esperando pago…', 'pasele-codi' ) ); ?>,
 					paid: <?php echo wp_json_encode( __( '¡Pago recibido!', 'pasele-codi' ) ); ?>,
 					expired: <?php echo wp_json_encode( __( 'Tiempo de espera agotado. Recarga si ya pagaste.', 'pasele-codi' ) ); ?>,
-					unlockLabel: <?php echo wp_json_encode( __( 'Código de acceso', 'pasele-codi' ) ); ?>,
-					simulating: <?php echo wp_json_encode( __( 'Simulando…', 'pasele-codi' ) ); ?>
+					unlockLabel: <?php echo wp_json_encode( __( 'Código de acceso', 'pasele-codi' ) ); ?>
 				}
 			};
 		</script>
@@ -324,21 +305,6 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 		}
 
 		wp_send_json_success( $data );
-	}
-
-	public function ajax_mock_pay(): void {
-		$order_id = absint( $_REQUEST['order_id'] ?? 0 );
-		$this->assert_ajax_order( $order_id );
-		$order     = wc_get_order( $order_id );
-		$charge_id = (string) $order->get_meta( '_pasele_charge_id' );
-		if ( 'yes' !== $order->get_meta( '_pasele_mock' ) ) {
-			wp_send_json_error( [ 'message' => __( 'Simulación solo disponible en modo mock.', 'pasele-codi' ) ], 403 );
-		}
-		$result = $this->api->mock_pay( $charge_id );
-		if ( is_wp_error( $result ) ) {
-			wp_send_json_error( [ 'message' => $result->get_error_message() ], 502 );
-		}
-		wp_send_json_success( $result );
 	}
 
 	public function ajax_unlock(): void {

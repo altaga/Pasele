@@ -1,18 +1,31 @@
-"""Pey CoDi API helper — shared across Shopify bounty lambdas."""
+"""Cliente real de Pey (CoDi) compartido por las lambdas de Shopify.
+
+Sin mock: si falta ``PEY_API_KEY`` se lanza ``PeyNotConfigured`` y el handler
+responde 503. La verificación de webhooks es fail-closed.
+"""
 
 from __future__ import annotations
 
 import os
-import time
 from typing import Any
 
+PEY_DEFAULT_BASE = "https://api.pey.mx"
+PEY_TIMEOUT_SECONDS = 15
 
-def is_mock() -> bool:
-    return os.environ.get("MOCK_PAYMENTS", "true").lower() in ("true", "1", "yes")
+
+class PeyNotConfigured(RuntimeError):
+    """Falta configuración real de Pey (p. ej. PEY_API_KEY)."""
 
 
-def _mock_qr_string(num_ref: str, amount: float) -> str:
-    return f"pasele-mock|shopify|ref={num_ref}|mxn={amount}|ts={int(time.time())}"
+class PeyUpstreamError(RuntimeError):
+    """Pey respondió con error o con una respuesta fuera de contrato."""
+
+
+def _api_key() -> str:
+    key = os.environ.get("PEY_API_KEY", "").strip()
+    if not key:
+        raise PeyNotConfigured("PEY_API_KEY no está configurada")
+    return key
 
 
 def create_codi_qr(
@@ -22,39 +35,43 @@ def create_codi_qr(
     num_ref: str,
     expiration: int = 600,
     metadata: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    """Create CoDi QR. ``amount`` is MXN pesos (not cents), per Pey docs."""
-    if is_mock() or not os.environ.get("PEY_API_KEY"):
-        pey_qr_id = f"mock_qr_{num_ref}"
-        return {
-            "mock": True,
-            "peyQrId": pey_qr_id,
-            "qrString": _mock_qr_string(num_ref, amount),
-        }
-
+) -> dict[str, str]:
+    """Crea un QR CoDi real en Pey. ``amount`` son pesos MXN (no centavos)."""
     import requests
 
-    base = os.environ.get("PEY_API_BASE", "https://api.pey.mx")
-    resp = requests.post(
-        f"{base}/codi/qr",
-        json={
-            "amount": amount,
-            "concept": concept,
-            "expiration": expiration,
-            "numRef": num_ref,
-            "metadata": metadata or {},
-        },
-        headers={
-            "Authorization": f"Bearer {os.environ['PEY_API_KEY']}",
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-        },
-        timeout=15,
-    )
-    resp.raise_for_status()
-    data = resp.json()
+    key = _api_key()
+    base = os.environ.get("PEY_API_BASE", PEY_DEFAULT_BASE)
+    try:
+        resp = requests.post(
+            f"{base}/codi/qr",
+            json={
+                "amount": amount,
+                "concept": concept,
+                "expiration": expiration,
+                "numRef": num_ref,
+                "metadata": metadata or {},
+            },
+            headers={
+                "Authorization": f"Bearer {key}",
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            },
+            timeout=PEY_TIMEOUT_SECONDS,
+            allow_redirects=False,
+        )
+    except requests.RequestException as exc:
+        raise PeyUpstreamError(f"No se pudo contactar a Pey: {type(exc).__name__}") from exc
+
+    if resp.status_code >= 400:
+        raise PeyUpstreamError(f"Pey respondió HTTP {resp.status_code}")
+
+    try:
+        data = resp.json()
+    except ValueError as exc:
+        raise PeyUpstreamError("Respuesta de Pey no es JSON") from exc
+
     pey_qr_id = str(
-        data.get("id") or data.get("codiQrId") or data.get("qrId") or f"pey_{num_ref}"
+        data.get("id") or data.get("codiQrId") or data.get("qrId") or ""
     )
     qr_string = str(
         data.get("qrString")
@@ -64,9 +81,9 @@ def create_codi_qr(
         or data.get("qrData")
         or ""
     )
-    if not qr_string:
-        raise ValueError("Pey response missing qrString")
-    return {"mock": False, "peyQrId": pey_qr_id, "qrString": qr_string, "raw": data}
+    if not pey_qr_id or not qr_string:
+        raise PeyUpstreamError("Respuesta de Pey fuera de contrato (faltan id o qrString)")
+    return {"peyQrId": pey_qr_id, "qrString": qr_string}
 
 
 def verify_webhook_signature(
@@ -74,15 +91,17 @@ def verify_webhook_signature(
     headers: dict[str, str],
     secret: str,
 ) -> bool:
+    """Standard Webhooks. Fail-closed: sin secreto o sin librería, rechaza."""
+    if not secret:
+        return False
     try:
         from standardwebhooks import Webhook
-
-        wh = Webhook(secret)
-        wh.verify(payload_bytes, headers)
-        return True
     except ImportError:
-        print("[WARN] standardwebhooks missing; skipping verify")
-        return True
-    except Exception as exc:
-        print(f"[ERROR] Webhook verify failed: {exc}")
+        print("[ERROR] standardwebhooks no instalado; no se puede verificar el webhook")
         return False
+    try:
+        Webhook(secret).verify(payload_bytes, headers)
+    except Exception as exc:  # noqa: BLE001 - cualquier fallo de firma = rechazo
+        print(f"[ERROR] Verificación de webhook fallida: {type(exc).__name__}")
+        return False
+    return True

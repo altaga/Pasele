@@ -10,13 +10,12 @@ from boto3.dynamodb.conditions import Key
 
 from ddb import resource as ddb_resource
 from pey import verify_webhook_signature
-from response import bad_request, internal_error, ok, unauthorized
+from response import bad_request, internal_error, ok, service_unavailable, unauthorized
 
 dynamodb = ddb_resource()
 charges_table = dynamodb.Table(os.environ["CHARGES_TABLE"])
 processed_table = dynamodb.Table(os.environ["PROCESSED_WEBHOOKS_TABLE"])
 WEBHOOK_SECRET: str = os.environ.get("PEY_WEBHOOK_SECRET", "")
-MOCK = os.environ.get("MOCK_PAYMENTS", "true").lower() in ("true", "1", "yes")
 IDEMPOTENCY_TTL_SECONDS = 7 * 24 * 60 * 60
 
 
@@ -27,18 +26,18 @@ def handler(event: dict, context) -> dict:
     except json.JSONDecodeError:
         return bad_request("Cuerpo JSON inválido")
 
-    if WEBHOOK_SECRET and not MOCK:
-        headers_raw = event.get("headers", {}) or {}
-        headers_lc = {k.lower(): v for k, v in headers_raw.items()}
-        sig_headers = {
-            "webhook-id": headers_lc.get("webhook-id", ""),
-            "webhook-signature": headers_lc.get("webhook-signature", ""),
-            "webhook-timestamp": headers_lc.get("webhook-timestamp", ""),
-        }
-        if not verify_webhook_signature(
-            raw_body.encode("utf-8"), sig_headers, WEBHOOK_SECRET
-        ):
-            return unauthorized("Firma de webhook inválida")
+    if not WEBHOOK_SECRET:
+        return service_unavailable("PEY_WEBHOOK_SECRET no configurado; webhook rechazado")
+
+    headers_raw = event.get("headers", {}) or {}
+    headers_lc = {k.lower(): v for k, v in headers_raw.items()}
+    sig_headers = {
+        "webhook-id": headers_lc.get("webhook-id", ""),
+        "webhook-signature": headers_lc.get("webhook-signature", ""),
+        "webhook-timestamp": headers_lc.get("webhook-timestamp", ""),
+    }
+    if not verify_webhook_signature(raw_body.encode("utf-8"), sig_headers, WEBHOOK_SECRET):
+        return unauthorized("Firma de webhook inválida")
 
     event_type = body.get("type", "")
     if event_type != "codi.qr.payment_received":

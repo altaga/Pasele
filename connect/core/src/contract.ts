@@ -102,7 +102,6 @@ export function parseCharge(raw: unknown): Charge {
     amount,
     currency: CONNECT_CURRENCY,
     qrString: pickString(raw["qrString"], raw["qrData"]) ?? "",
-    mock: raw["mock"] === true,
     orderId: pickString(raw["orderId"]),
     numRef: pickString(raw["numRef"]),
     unlockCode: pickString(raw["unlockCode"], raw["unlockToken"]),

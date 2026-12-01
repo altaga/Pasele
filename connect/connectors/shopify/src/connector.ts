@@ -71,13 +71,6 @@ export class ShopifyPaseleConnector {
     return this.provider.getCharge(chargeId);
   }
 
-  simulatePayment(chargeId: string): Promise<Charge> {
-    if (!this.provider.simulatePayment) {
-      throw new ConnectError("CONFIG", "El proveedor no soporta simulate-payment");
-    }
-    return this.provider.simulatePayment(chargeId);
-  }
-
   issueUnlock(chargeId: string): Promise<Charge> {
     return this.provider.issueUnlock(chargeId);
   }

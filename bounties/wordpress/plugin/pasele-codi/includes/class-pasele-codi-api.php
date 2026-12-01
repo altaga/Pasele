@@ -27,7 +27,7 @@ class Pasele_CoDi_API {
 	}
 
 	/**
-	 * @return array{chargeId:string,qrString:string,status:string,mock?:bool}|WP_Error
+	 * @return array{chargeId:string,qrString:string,status:string}|WP_Error
 	 */
 	public function create_charge( int $order_id, float $amount, string $concept = '' ) {
 		$body = [
@@ -45,13 +45,6 @@ class Pasele_CoDi_API {
 	 */
 	public function get_status( string $charge_id ) {
 		return $this->request( 'GET', '/charges/' . rawurlencode( $charge_id ) );
-	}
-
-	/**
-	 * @return array|WP_Error
-	 */
-	public function mock_pay( string $charge_id ) {
-		return $this->request( 'POST', '/charges/' . rawurlencode( $charge_id ) . '/mock-pay', [] );
 	}
 
 	/**

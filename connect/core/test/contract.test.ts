@@ -39,7 +39,6 @@ test("parseCharge acepta alias históricos y campos extra (tolerant reader)", ()
   assert.equal(charge.amount, 150);
   assert.equal(charge.currency, "MXN");
   assert.equal(charge.unlockCode, "ulk_abc");
-  assert.equal(charge.mock, false);
   assert.equal(charge.qrString, "");
 });
 

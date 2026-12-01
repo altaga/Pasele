@@ -14,8 +14,9 @@ info:
     - Un cambio incompatible crea una nueva versión de ruta (/v2).
     - Los clientes envían el encabezado Pasele-Connect-Version: 1.
 
-    Estado real: el backend de demostración de este repositorio implementa v1
-    sin autenticación; producción debe añadir autenticación antes de exponerlo.
+    Estado real: el contrato no define ningún atajo para marcar un cobro como pagado.
+    La confirmación de pago llega solo desde el proveedor real (webhook firmado).
+    Los backends de este repositorio aún no tienen autenticación; producción debe añadirla antes de exponerlos.
 license:
   name: MIT
 servers:
@@ -28,8 +29,6 @@ servers:
 tags:
   - name: Cobros
     description: Ciclo de vida de un cobro CoDi.
-  - name: Demo
-    description: Disponible solo cuando el backend corre con MOCK_PAYMENTS=true.
   - name: Casillero
     description: Emisión de código de casillero o fulfillment.
   - name: Salud
@@ -89,26 +88,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Charge"
-        "404":
-          $ref: "#/components/responses/Error"
-  /charges/{chargeId}/mock-pay:
-    parameters:
-      - $ref: "#/components/parameters/ChargeId"
-      - $ref: "#/components/parameters/ConnectVersion"
-    post:
-      tags: [Demo]
-      operationId: simulatePayment
-      summary: Simular el pago de un cobro (solo modo demo)
-      description: Requiere MOCK_PAYMENTS=true. Idempotente. Con el modo real desactivado responde 403.
-      responses:
-        "200":
-          description: Cobro en estado paid (o ya pagado).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/MockPayResponse"
-        "403":
-          $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
   /charges/{chargeId}/unlock:
@@ -188,9 +167,7 @@ components:
           const: MXN
         qrString:
           type: string
-          description: Payload CoDi (o simulado en demo). Obligatorio en creación.
-        mock:
-          type: boolean
+          description: Payload CoDi real devuelto por el proveedor de pago. Obligatorio en creación.
         orderId:
           type: string
         numRef:
@@ -198,14 +175,6 @@ components:
         unlockCode:
           type: string
           description: Presente tras emitir el código de casillero. Los backends pueden exponer unlockToken como alias histórico.
-    MockPayResponse:
-      type: object
-      additionalProperties: true
-      properties:
-        ok: { type: boolean }
-        chargeId: { type: string }
-        status: { type: string, enum: [paid, unlocked] }
-        alreadyPaid: { type: boolean }
     UnlockResponse:
       type: object
       additionalProperties: true

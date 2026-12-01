@@ -11,14 +11,19 @@ import { PaseleHttpClient } from "../src/http-client";
 const LIVE_URL = process.env["PASELE_CONNECT_URL"];
 const LIVE_SKIP = LIVE_URL ? false : "define PASELE_CONNECT_URL con un backend real";
 
-test("la suite declara 10 casos con identificadores únicos", () => {
-  assert.equal(CONFORMANCE_CASE_NAMES.length, 10);
+const PAID_CHARGE_ID = process.env["PASELE_PAID_CHARGE_ID"];
+
+test("la suite declara 8 casos con identificadores únicos", () => {
+  assert.equal(CONFORMANCE_CASE_NAMES.length, 8);
   assert.equal(new Set(CONFORMANCE_CASE_NAMES).size, CONFORMANCE_CASE_NAMES.length);
 });
 
 test("conformidad Pasele Connect v1 contra el backend real", { skip: LIVE_SKIP, timeout: 120_000 }, async () => {
   const client = new PaseleHttpClient({ baseUrl: LIVE_URL ?? "", allowInsecureHttp: true });
-  const results = await runConformance({ payment: client, fulfillment: client }, { orderPrefix: "corelive" });
+  const results = await runConformance(
+    { payment: client, fulfillment: client },
+    { orderPrefix: "corelive", paidChargeId: PAID_CHARGE_ID },
+  );
   for (const r of results) {
     console.log(`${r.status.toUpperCase().padEnd(5)} ${r.name}${r.detail ? ` — ${r.detail}` : ""}`);
   }

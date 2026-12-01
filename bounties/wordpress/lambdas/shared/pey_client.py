@@ -1,62 +1,74 @@
-"""Pey CoDi API client — mirrors lib/pey/client.ts from the main app."""
+"""Cliente real de Pey (CoDi) para el bounty WordPress/WooCommerce.
+
+Sin mock: si falta ``PEY_API_KEY`` se lanza ``PeyNotConfigured`` y el handler
+responde 503. La verificación de webhooks es fail-closed.
+"""
 
 import os
-import time
 from typing import Any
 
+PEY_DEFAULT_BASE = "https://api.pey.mx"
+PEY_TIMEOUT_SECONDS = 10
 
-def is_mock() -> bool:
-    return os.environ.get("MOCK_PAYMENTS", "true").lower() in ("true", "1", "yes")
+
+class PeyNotConfigured(RuntimeError):
+    """Falta configuración real de Pey (p. ej. PEY_API_KEY)."""
 
 
-def _mock_qr_string(num_ref: str, amount: float) -> str:
-    return f"pasele-mock|ref={num_ref}|mxn={amount}|ts={int(time.time())}"
+class PeyUpstreamError(RuntimeError):
+    """Pey respondió con error o con una respuesta fuera de contrato."""
+
+
+def _api_key() -> str:
+    key = os.environ.get("PEY_API_KEY", "").strip()
+    if not key:
+        raise PeyNotConfigured("PEY_API_KEY no está configurada")
+    return key
 
 
 def create_codi_qr(
     *,
     amount: float,
     concept: str,
-    expiration: int = 600,
     num_ref: str,
+    expiration: int = 600,
     metadata: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    if is_mock() or not os.environ.get("PEY_API_KEY"):
-        pey_qr_id = f"mock_qr_{num_ref}"
-        return {
-            "mock": True,
-            "peyQrId": pey_qr_id,
-            "qrString": _mock_qr_string(num_ref, amount),
-        }
-
+    """Crea un QR CoDi real en Pey. ``amount`` son pesos MXN."""
     import requests
 
-    base = os.environ.get("PEY_API_BASE", "https://api.pey.mx")
-    resp = requests.post(
-        f"{base}/codi/qr",
-        json={
-            "amount": amount,
-            "concept": concept,
-            "expiration": expiration,
-            "numRef": num_ref,
-            "metadata": metadata or {},
-        },
-        headers={
-            "Authorization": f"Bearer {os.environ['PEY_API_KEY']}",
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-        },
-        timeout=10,
-    )
-    resp.raise_for_status()
-    data = resp.json()
+    key = _api_key()
+    base = os.environ.get("PEY_API_BASE", PEY_DEFAULT_BASE)
+    try:
+        resp = requests.post(
+            f"{base}/codi/qr",
+            json={
+                "amount": amount,
+                "concept": concept,
+                "expiration": expiration,
+                "numRef": num_ref,
+                "metadata": metadata or {},
+            },
+            headers={
+                "Authorization": f"Bearer {key}",
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            },
+            timeout=PEY_TIMEOUT_SECONDS,
+            allow_redirects=False,
+        )
+    except requests.RequestException as exc:
+        raise PeyUpstreamError(f"No se pudo contactar a Pey: {type(exc).__name__}") from exc
 
-    pey_qr_id = str(
-        data.get("id")
-        or data.get("codiQrId")
-        or data.get("qrId")
-        or f"pey_{num_ref}"
-    )
+    if resp.status_code >= 400:
+        raise PeyUpstreamError(f"Pey respondió HTTP {resp.status_code}")
+
+    try:
+        data = resp.json()
+    except ValueError as exc:
+        raise PeyUpstreamError("Respuesta de Pey no es JSON") from exc
+
+    pey_qr_id = str(data.get("id") or data.get("codiQrId") or data.get("qrId") or "")
     qr_string = str(
         data.get("qrString")
         or data.get("qr")
@@ -64,7 +76,6 @@ def create_codi_qr(
         or data.get("codiString")
         or ""
     )
-    if not qr_string:
-        raise ValueError("Pey response missing qrString")
-
-    return {"mock": False, "peyQrId": pey_qr_id, "qrString": qr_string, "raw": data}
+    if not pey_qr_id or not qr_string:
+        raise PeyUpstreamError("Respuesta de Pey fuera de contrato (faltan id o qrString)")
+    return {"peyQrId": pey_qr_id, "qrString": qr_string}

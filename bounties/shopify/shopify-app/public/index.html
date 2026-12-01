@@ -100,7 +100,11 @@
       color: var(--danger);
     }
     #qr-section { display: none; text-align: center; margin-top: 0.5rem; }
-    #qr-section img {
+    .qr-box {
+      display: inline-block; min-height: 220px; min-width: 220px;
+      overflow-wrap: anywhere; word-break: break-all;
+    }
+    .qr-box img, .qr-box canvas, .qr-box table, .qr-box svg {
       width: 220px; height: 220px;
       border-radius: 0.75rem;
       border: 1px solid var(--border);
@@ -156,10 +160,9 @@
     </section>
 
     <section id="qr-section">
-      <img id="qrImg" alt="Código QR CoDi" />
+      <div id="qrBox" class="qr-box" role="img" aria-label="Código QR CoDi"></div>
       <p>Escanea con tu app bancaria</p>
       <p>Estado: <span id="statusBadge" class="badge badge-pending">pending</span></p>
-      <button class="btn-secondary" id="mockPayBtn" type="button">Simular pago</button>
       <button class="btn-danger" id="resetBtn" type="button">Nueva orden</button>
     </section>
 
@@ -168,9 +171,10 @@
       <div id="tokenBox" class="token-box"></div>
     </section>
 
-    <p class="info" id="infoLine">API vía proxy BFF · MOCK_PAYMENTS en local</p>
+    <p class="info" id="infoLine">API vía proxy BFF</p>
   </main>
 
+<script src="/vendor/qrcode.min.js"></script>
 <script>
   let currentChargeId = null;
   let pollTimer = null;
@@ -207,12 +211,10 @@
 
       currentChargeId = data.chargeId;
       const payload = data.qrString || data.qrData || "";
-      $("qrImg").src = payload
-        ? `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(payload)}`
-        : (data.qrImageUrl || "");
+      renderQr(payload);
       $("qr-section").style.display = "block";
       $("form-section").style.display = "none";
-      $("infoLine").textContent = `chargeId ${data.chargeId}${data.mock ? " · MOCK" : ""} · ref ${data.numRef || "—"}`;
+      $("infoLine").textContent = `chargeId ${data.chargeId} · ref ${data.numRef || "—"}`;
       updateStatus("pending");
       startPolling();
     } catch (err) {
@@ -220,6 +222,18 @@
       $("createBtn").disabled = false;
       $("createBtn").textContent = "Generar QR CoDi";
     }
+  }
+
+  // QR dibujado localmente (vendor/qrcode.min.js). El payload del cobro nunca sale del navegador.
+  function renderQr(payload) {
+    const box = $("qrBox");
+    box.innerHTML = "";
+    if (!payload) return;
+    if (typeof QRCode === "undefined") {
+      box.textContent = payload;
+      return;
+    }
+    new QRCode(box, { text: payload, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
   }
 
   function startPolling() {
@@ -242,26 +256,11 @@
       badge.classList.add("badge-paid");
       clearInterval(pollTimer);
       $("unlock-section").style.display = "block";
-      $("mockPayBtn").disabled = true;
     } else if (status === "unlocked") {
       badge.classList.add("badge-unlocked");
       clearInterval(pollTimer);
     } else {
       badge.classList.add("badge-pending");
-    }
-  }
-
-  async function mockPay() {
-    if (!currentChargeId) return;
-    $("mockPayBtn").disabled = true;
-    try {
-      const res = await fetch(`/api/charges/${currentChargeId}/mock-pay`, { method: "POST" });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Falló la simulación");
-      updateStatus("paid");
-    } catch (err) {
-      alert(err.message);
-      $("mockPayBtn").disabled = false;
     }
   }
 
@@ -290,13 +289,11 @@
     $("tokenBox").style.display = "none";
     $("createBtn").disabled = false;
     $("createBtn").textContent = "Generar QR CoDi";
-    $("mockPayBtn").disabled = false;
     $("unlockBtn").disabled = false;
-    $("infoLine").textContent = "API vía proxy BFF · MOCK_PAYMENTS en local";
+    $("infoLine").textContent = "API vía proxy BFF";
   }
 
   $("createBtn").addEventListener("click", createCharge);
-  $("mockPayBtn").addEventListener("click", mockPay);
   $("unlockBtn").addEventListener("click", requestUnlock);
   $("resetBtn").addEventListener("click", resetFlow);
 </script>

@@ -16,8 +16,6 @@ export interface Charge {
   readonly amount: number;
   readonly currency: typeof CONNECT_CURRENCY;
   readonly qrString: string;
-  /** true cuando el backend corre en modo demo (sin pago real). */
-  readonly mock: boolean;
   readonly orderId?: string;
   readonly numRef?: string;
   readonly unlockCode?: string;
@@ -35,8 +33,6 @@ export interface PaymentProvider {
   readonly capabilities: readonly Capability[];
   createCharge(input: CreateChargeInput): Promise<Charge>;
   getCharge(chargeId: string): Promise<Charge>;
-  /** Solo presente si capabilities incluye "simulate-payment". */
-  simulatePayment?(chargeId: string): Promise<Charge>;
 }
 
 export interface FulfillmentProvider {

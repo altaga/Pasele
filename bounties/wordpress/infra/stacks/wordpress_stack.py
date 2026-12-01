@@ -54,7 +54,6 @@ class PaseleWpBountyStack(cdk.Stack):
         shared_env = {
             "CHARGES_TABLE": table.table_name,
             "PEY_API_BASE": "https://api.pey.mx",
-            "MOCK_PAYMENTS": "true",
             # PEY_API_KEY and PEY_WEBHOOK_SECRET injected via
             # aws ssm / secrets-manager at deploy time or manually.
         }
@@ -115,19 +114,7 @@ class PaseleWpBountyStack(cdk.Stack):
             **lambda_defaults,
         )
 
-        mock_pay_fn = _lambda.Function(
-            self,
-            "MockPayFn",
-            function_name="pasele-wp-mock-pay",
-            handler="mock_pay.handler.handler",
-            code=_lambda.Code.from_asset(
-                LAMBDAS_DIR,
-                exclude=["__pycache__", "*.pyc"],
-            ),
-            **lambda_defaults,
-        )
-
-        for fn in [create_charge_fn, webhook_fn, get_status_fn, unlock_fn, mock_pay_fn]:
+        for fn in [create_charge_fn, webhook_fn, get_status_fn, unlock_fn]:
             table.grant_read_write_data(fn)
 
         # ── API Gateway ────────────────────────────────────────────
@@ -152,12 +139,6 @@ class PaseleWpBountyStack(cdk.Stack):
         single_charge.add_method(
             "GET",
             apigw.LambdaIntegration(get_status_fn),
-        )
-
-        mock_resource = single_charge.add_resource("mock-pay")
-        mock_resource.add_method(
-            "POST",
-            apigw.LambdaIntegration(mock_pay_fn),
         )
 
         webhook_resource = api.root.add_resource("webhook").add_resource("pey")

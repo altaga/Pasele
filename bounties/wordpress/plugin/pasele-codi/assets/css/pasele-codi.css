@@ -68,17 +68,15 @@
   font-weight: 600;
 }
 
-.pasele-codi-mock-note {
-  margin: 0.5rem 0 0.75rem;
-  padding: 0.55rem 0.75rem;
-  background: #fff8e8;
-  border: 1px solid #e8d3a8;
-  border-radius: 0.5rem;
-  font-size: 0.85rem;
-  color: #6a4f2a;
+.pasele-codi-qr-text {
+  display: block;
+  max-width: 26rem;
+  padding: 0.75rem;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  font-size: 0.8rem;
 }
 
-.pasele-codi-mock-btn,
 .pasele-codi-unlock-wrap .button {
   margin-top: 0.35rem;
 }

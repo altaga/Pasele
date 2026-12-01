@@ -35,7 +35,6 @@ def handler(event: dict, context) -> dict:
             "status": item.get("status", "unknown"),
             "amount": item.get("amount"),
             "currency": "MXN",
-            "mock": bool(item.get("mock", False)),
             "orderId": item.get("orderId", ""),
             "shop": item.get("shop", ""),
             "numRef": item.get("numRef", ""),

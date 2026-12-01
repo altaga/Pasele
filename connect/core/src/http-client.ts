@@ -47,7 +47,6 @@ export class PaseleHttpClient implements PaymentProvider, FulfillmentProvider {
   readonly capabilities: readonly Capability[] = [
     "create-charge",
     "get-charge",
-    "simulate-payment",
     "issue-unlock",
   ];
 
@@ -80,13 +79,6 @@ export class PaseleHttpClient implements PaymentProvider, FulfillmentProvider {
   async getCharge(chargeId: string): Promise<Charge> {
     const id = assertChargeId(chargeId);
     return parseCharge(await this.request("GET", `/charges/${encodeURIComponent(id)}`));
-  }
-
-  async simulatePayment(chargeId: string): Promise<Charge> {
-    const id = assertChargeId(chargeId);
-    await this.request("POST", `/charges/${encodeURIComponent(id)}/mock-pay`, {});
-    // La respuesta de mock-pay varía entre backends; el estado autoritativo se relee.
-    return this.getCharge(id);
   }
 
   async issueUnlock(chargeId: string): Promise<Charge> {

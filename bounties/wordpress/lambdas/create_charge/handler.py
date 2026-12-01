@@ -1,24 +1,24 @@
 """POST /charges — create a CoDi QR charge for a WooCommerce order.
 
-Expected JSON body:
+Expected JSON body (contrato Pasele Connect v1 + alias legado):
     {
-        "order_id": "12345",
-        "amount": 150.00,
-        "concept": "Pasele · Orden #12345"   // optional, auto-generated
+        "orderId": "12345",          // alias legado: order_id
+        "amount": 150.00,            // pesos MXN
+        "concept": "Pasele · Orden #12345"   // opcional
     }
 """
 
 import json
+import os
 import random
 import string
 import sys
-import os
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from shared.pey_client import create_codi_qr, is_mock
 from shared.db import create_charge
-from shared.response import ok, error
+from shared.pey_client import PeyNotConfigured, PeyUpstreamError, create_codi_qr
+from shared.response import error, ok
 
 
 def _make_num_ref() -> str:
@@ -31,15 +31,14 @@ def handler(event, _context):
     except (json.JSONDecodeError, TypeError):
         return error("Cuerpo JSON inválido", 400)
 
-    # Contrato Pasele Connect v1 usa orderId; se mantiene order_id por compatibilidad.
     order_id = str(body.get("orderId") or body.get("order_id") or "").strip()
     amount = body.get("amount")
     concept = str(body.get("concept", "")).strip()
 
     if not order_id:
-        return error("order_id es obligatorio", 400)
-    if not amount or float(amount) <= 0:
-        return error("amount debe ser mayor a 0", 400)
+        return error("orderId es obligatorio", 400)
+    if not isinstance(amount, (int, float)) or isinstance(amount, bool) or amount <= 0:
+        return error("amount debe ser un número mayor a 0 (pesos MXN)", 400)
 
     amount = float(amount)
     if not concept:
@@ -55,18 +54,25 @@ def handler(event, _context):
             num_ref=num_ref,
             metadata={"orderId": order_id, "product": "pasele-wp"},
         )
-    except Exception as exc:
-        return error(f"Error al crear QR CoDi: {exc}", 502)
+    except PeyNotConfigured as exc:
+        print(f"[ERROR] Pey no configurado: {exc}")
+        return error("Pagos CoDi no configurados en el servidor", 503)
+    except PeyUpstreamError as exc:
+        print(f"[ERROR] Falló crear QR Pey: {exc}")
+        return error("No se pudo crear el QR CoDi con Pey", 502)
 
-    charge = create_charge(
-        order_id=order_id,
-        amount=amount,
-        concept=concept,
-        num_ref=num_ref,
-        pey_qr_id=qr["peyQrId"],
-        qr_string=qr["qrString"],
-        mock=qr["mock"],
-    )
+    try:
+        charge = create_charge(
+            order_id=order_id,
+            amount=amount,
+            concept=concept,
+            num_ref=num_ref,
+            pey_qr_id=qr["peyQrId"],
+            qr_string=qr["qrString"],
+        )
+    except Exception as exc:  # noqa: BLE001 - se registra y se responde genérico
+        print(f"[ERROR] DynamoDB create_charge: {type(exc).__name__}")
+        return error("No se pudo guardar el cobro", 500)
 
     return ok(
         {
@@ -77,12 +83,6 @@ def handler(event, _context):
             "amount": amount,
             "currency": "MXN",
             "numRef": charge["numRef"],
-            "mock": qr["mock"],
-            "message": (
-                "Modo MOCK: usa el endpoint mock-pay para simular el pago."
-                if qr["mock"]
-                else "QR CoDi creado. Escanea con tu app bancaria."
-            ),
         },
         201,
     )

@@ -10,8 +10,8 @@ import uuid
 from decimal import Decimal
 
 from ddb import resource as ddb_resource
-from pey import create_codi_qr
-from response import bad_request, created, internal_error
+from pey import PeyNotConfigured, PeyUpstreamError, create_codi_qr
+from response import bad_gateway, bad_request, created, internal_error, service_unavailable
 
 dynamodb = ddb_resource()
 charges_table = dynamodb.Table(os.environ["CHARGES_TABLE"])
@@ -54,13 +54,16 @@ def handler(event: dict, context) -> dict:
                 "product": "pasele-shopify",
             },
         )
-    except Exception as exc:
+    except PeyNotConfigured as exc:
+        print(f"[ERROR] Pey no configurado: {exc}")
+        return service_unavailable("Pagos CoDi no configurados en el servidor")
+    except PeyUpstreamError as exc:
         print(f"[ERROR] Falló crear QR Pey: {exc}")
-        return internal_error("No se pudo crear el QR CoDi")
+        return bad_gateway("No se pudo crear el QR CoDi con Pey")
 
     now_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    pey_qr_id = pey_resp.get("peyQrId") or pey_resp.get("id") or ""
-    qr_string = pey_resp.get("qrString") or pey_resp.get("qrData") or ""
+    pey_qr_id = pey_resp["peyQrId"]
+    qr_string = pey_resp["qrString"]
 
     item = {
         "chargeId": charge_id,
@@ -74,20 +77,23 @@ def handler(event: dict, context) -> dict:
         "qrString": qr_string,
         "qrData": qr_string,
         "unlockToken": "",
-        "mock": bool(pey_resp.get("mock")),
         "createdAt": now_iso,
         "updatedAt": now_iso,
     }
-    charges_table.put_item(Item=item)
+    try:
+        charges_table.put_item(Item=item)
+    except Exception as exc:
+        print(f"[ERROR] DynamoDB put_item: {exc}")
+        return internal_error("No se pudo guardar el cobro")
 
     return created(
         {
             "chargeId": charge_id,
             "status": "pending",
             "amount": amount,
+            "currency": "MXN",
             "numRef": num_ref,
             "peyQrId": pey_qr_id,
             "qrString": qr_string,
-            "mock": bool(pey_resp.get("mock")),
         }
     )

@@ -5,7 +5,6 @@ We verify the signature, deduplicate by transactionId, match to a charge,
 and mark it paid.
 """
 
-import json
 import os
 import sys
 
@@ -22,7 +21,7 @@ from shared.response import error, ok
 
 
 def _verify_signature(raw_body: str, headers: dict) -> dict:
-    """Verify Standard Webhooks signature. Returns parsed payload."""
+    """Verify Standard Webhooks signature (fail-closed). Returns parsed payload."""
     secret = os.environ.get("PEY_WEBHOOK_SECRET", "")
     if not secret:
         raise ValueError("PEY_WEBHOOK_SECRET no configurado")
@@ -36,20 +35,16 @@ def _verify_signature(raw_body: str, headers: dict) -> dict:
 
 def handler(event, _context):
     raw_body = event.get("body", "")
-    headers = event.get("headers", {})
+    headers = event.get("headers", {}) or {}
 
-    mock_mode = os.environ.get("MOCK_PAYMENTS", "true").lower() in ("true", "1", "yes")
-
-    if mock_mode:
-        try:
-            payload = json.loads(raw_body)
-        except (json.JSONDecodeError, TypeError):
-            return error("JSON inválido", 400)
-    else:
-        try:
-            payload = _verify_signature(raw_body, headers)
-        except Exception as exc:
-            return error(f"Firma inválida: {exc}", 401)
+    try:
+        payload = _verify_signature(raw_body, headers)
+    except ValueError as exc:
+        if "PEY_WEBHOOK_SECRET" in str(exc):
+            return error("Webhook no configurado en el servidor", 503)
+        return error("Firma inválida", 401)
+    except Exception:  # noqa: BLE001 - cualquier fallo de firma = rechazo
+        return error("Firma inválida", 401)
 
     event_type = str(payload.get("type", ""))
     if event_type != "codi.qr.payment_received":

@@ -80,11 +80,6 @@ app.get("/api/charges/:chargeId", async (req, res) => {
   return proxyJson(res, "GET", `/charges/${id}`);
 });
 
-app.post("/api/charges/:chargeId/mock-pay", async (req, res) => {
-  const id = encodeURIComponent(req.params.chargeId);
-  return proxyJson(res, "POST", `/charges/${id}/mock-pay`, {});
-});
-
 app.post("/api/charges/:chargeId/unlock", async (req, res) => {
   const id = encodeURIComponent(req.params.chargeId);
   return proxyJson(res, "POST", `/charges/${id}/unlock`, {});

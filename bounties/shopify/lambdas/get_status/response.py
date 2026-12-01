@@ -51,3 +51,11 @@ def conflict(message: str) -> dict:
 
 def internal_error(message: str = "Internal server error") -> dict:
     return _resp(500, {"error": message})
+
+
+def bad_gateway(message: str) -> dict:
+    return _resp(502, {"error": message})
+
+
+def service_unavailable(message: str) -> dict:
+    return _resp(503, {"error": message})

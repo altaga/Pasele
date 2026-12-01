@@ -15,10 +15,10 @@ x-aws-local: &aws-local
   AWS_DEFAULT_REGION: us-east-1
   AWS_ACCESS_KEY_ID: local
   AWS_SECRET_ACCESS_KEY: local
-  MOCK_PAYMENTS: "true"
+  # Sin credenciales reales de Pey los cobros fallan explícitamente (503). No hay modo simulado.
   PEY_API_BASE: https://api.pey.mx
-  PEY_API_KEY: ""
-  PEY_WEBHOOK_SECRET: ""
+  PEY_API_KEY: ${PEY_API_KEY:-}
+  PEY_WEBHOOK_SECRET: ${PEY_WEBHOOK_SECRET:-}
 
 services:
   dynamodb:

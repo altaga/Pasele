@@ -11,7 +11,6 @@ export type ConnectorKind = (typeof CONNECTOR_KINDS)[number];
 export const CAPABILITIES = [
   "create-charge",
   "get-charge",
-  "simulate-payment",
   "issue-unlock",
   "verify-webhook",
   "publish-events",

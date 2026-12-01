@@ -18,7 +18,7 @@ Al confirmarse el pago (webhook), el pedido pasa a pagado y se puede emitir un c
 * Checkout en español (México)
 * Compatible con HPOS
 * Backend serverless (CDK + Lambda + DynamoDB)
-* Modo demo con «Simular pago»
+* Sin modo simulado: el cobro sólo se confirma con el webhook real de Pey (firma verificada)
 
 == Installation ==
 
@@ -29,8 +29,12 @@ Al confirmarse el pago (webhook), el pedido pasa a pagado y se puede emitir un c
 
 == Changelog ==
 
+= 1.1.1 =
+* Retirado el modo simulado (mock). Sin credenciales de Pey los cobros fallan con error explícito.
+* El QR ya no usa servicios de terceros como respaldo: sólo la librería local o el texto del cobro.
+
 = 1.1.0 =
-* Validación de API, solo MXN, simular pago, código de casillero, UX mejorada
+* Validación de API, solo MXN, código de casillero, UX mejorada
 
 = 1.0.0 =
 * Primera versión bounty WordPress

@@ -1,0 +1,235 @@
+openapi: 3.1.0
+info:
+  title: Pasele Connect — API de cobros CoDi (v1)
+  version: 1.0.0
+  summary: Contrato estable para crear cobros CoDi, consultarlos y emitir código de casillero.
+  description: |
+    Este contrato es la fuente de verdad de Pasele Connect v1. Cualquier backend
+    compatible (AWS Lambda, gateway local, implementación propia) debe cumplirlo, y
+    cualquier conector (Shopify, WooCommerce, terceros) lo consume.
+
+    Reglas de compatibilidad (ver docs/VERSIONADO.md):
+    - Los cambios dentro de v1 son solo aditivos (campos nuevos opcionales).
+    - Los clientes deben ignorar campos desconocidos (tolerant reader).
+    - Un cambio incompatible crea una nueva versión de ruta (/v2).
+    - Los clientes envían el encabezado Pasele-Connect-Version: 1.
+
+    Estado real: el backend de demostración de este repositorio implementa v1
+    sin autenticación; producción debe añadir autenticación antes de exponerlo.
+license:
+  name: MIT
+servers:
+  - url: https://{host}
+    description: Despliegue de referencia (API Gateway o gateway local)
+    variables:
+      host:
+        default: localhost
+        description: Host del backend Pasele Connect.
+tags:
+  - name: Cobros
+    description: Ciclo de vida de un cobro CoDi.
+  - name: Demo
+    description: Disponible solo cuando el backend corre con MOCK_PAYMENTS=true.
+  - name: Casillero
+    description: Emisión de código de casillero o fulfillment.
+  - name: Salud
+    description: Verificación de disponibilidad.
+paths:
+  /health:
+    get:
+      tags: [Salud]
+      operationId: getHealth
+      summary: Estado del backend
+      responses:
+        "200":
+          description: Backend disponible.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: { type: boolean }
+  /charges:
+    post:
+      tags: [Cobros]
+      operationId: createCharge
+      summary: Crear un cobro CoDi
+      parameters:
+        - $ref: "#/components/parameters/ConnectVersion"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateChargeRequest"
+      responses:
+        "201":
+          description: Cobro creado en estado pending con QR.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Charge"
+        "400":
+          $ref: "#/components/responses/Error"
+        "502":
+          $ref: "#/components/responses/Error"
+  /charges/{chargeId}:
+    parameters:
+      - $ref: "#/components/parameters/ChargeId"
+      - $ref: "#/components/parameters/ConnectVersion"
+    get:
+      tags: [Cobros]
+      operationId: getCharge
+      summary: Consultar un cobro
+      responses:
+        "200":
+          description: Estado actual del cobro.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Charge"
+        "404":
+          $ref: "#/components/responses/Error"
+  /charges/{chargeId}/mock-pay:
+    parameters:
+      - $ref: "#/components/parameters/ChargeId"
+      - $ref: "#/components/parameters/ConnectVersion"
+    post:
+      tags: [Demo]
+      operationId: simulatePayment
+      summary: Simular el pago de un cobro (solo modo demo)
+      description: Requiere MOCK_PAYMENTS=true. Idempotente. Con el modo real desactivado responde 403.
+      responses:
+        "200":
+          description: Cobro en estado paid (o ya pagado).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MockPayResponse"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+  /charges/{chargeId}/unlock:
+    parameters:
+      - $ref: "#/components/parameters/ChargeId"
+      - $ref: "#/components/parameters/ConnectVersion"
+    post:
+      tags: [Casillero]
+      operationId: issueUnlock
+      summary: Emitir código de casillero para un cobro pagado
+      description: Solo válido en estado paid. Idempotente: llamadas repetidas devuelven el mismo código.
+      responses:
+        "200":
+          description: Código emitido o ya existente.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnlockResponse"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+components:
+  parameters:
+    ChargeId:
+      name: chargeId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: "^[A-Za-z0-9_-]{1,80}$"
+    ConnectVersion:
+      name: Pasele-Connect-Version
+      in: header
+      required: false
+      description: Versión del protocolo que habla el cliente. Hoy solo existe "1".
+      schema:
+        type: string
+        enum: ["1"]
+  schemas:
+    CreateChargeRequest:
+      type: object
+      required: [orderId, amount]
+      additionalProperties: true
+      properties:
+        orderId:
+          type: string
+          pattern: "^[A-Za-z0-9._-]{1,64}$"
+          description: Identificador de la orden en el sistema del comercio.
+        amount:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 100000
+          multipleOf: 0.01
+          description: Monto en pesos MXN (no centavos).
+        concept:
+          type: string
+          maxLength: 40
+        shop:
+          type: string
+          maxLength: 128
+    Charge:
+      type: object
+      required: [chargeId, status, amount]
+      additionalProperties: true
+      properties:
+        chargeId:
+          type: string
+        status:
+          type: string
+          enum: [pending, paid, unlocked]
+        amount:
+          type: number
+          minimum: 0
+        currency:
+          type: string
+          const: MXN
+        qrString:
+          type: string
+          description: Payload CoDi (o simulado en demo). Obligatorio en creación.
+        mock:
+          type: boolean
+        orderId:
+          type: string
+        numRef:
+          type: string
+        unlockCode:
+          type: string
+          description: Presente tras emitir el código de casillero. Los backends pueden exponer unlockToken como alias histórico.
+    MockPayResponse:
+      type: object
+      additionalProperties: true
+      properties:
+        ok: { type: boolean }
+        chargeId: { type: string }
+        status: { type: string, enum: [paid, unlocked] }
+        alreadyPaid: { type: boolean }
+    UnlockResponse:
+      type: object
+      additionalProperties: true
+      properties:
+        chargeId: { type: string }
+        status: { type: string, enum: [unlocked] }
+        unlockCode:
+          type: string
+          minLength: 1
+        unlockToken:
+          type: string
+          description: Alias histórico de unlockCode (compatibilidad con v1 temprana).
+        alreadyIssued: { type: boolean }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          description: Mensaje legible en español.
+  responses:
+    Error:
+      description: Error de contrato.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"

@@ -31,7 +31,8 @@ def handler(event, _context):
     except (json.JSONDecodeError, TypeError):
         return error("Cuerpo JSON inválido", 400)
 
-    order_id = str(body.get("order_id", "")).strip()
+    # Contrato Pasele Connect v1 usa orderId; se mantiene order_id por compatibilidad.
+    order_id = str(body.get("orderId") or body.get("order_id") or "").strip()
     amount = body.get("amount")
     concept = str(body.get("concept", "")).strip()
 
@@ -73,6 +74,9 @@ def handler(event, _context):
             "qrString": charge["qrString"],
             "peyQrId": charge["peyQrId"],
             "status": "pending",
+            "amount": amount,
+            "currency": "MXN",
+            "numRef": charge["numRef"],
             "mock": qr["mock"],
             "message": (
                 "Modo MOCK: usa el endpoint mock-pay para simular el pago."

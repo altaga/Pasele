@@ -1,0 +1,22 @@
+{
+  "name": "@pasele/connector-shopify",
+  "version": "1.0.0",
+  "description": "Conector Pasele Connect para Shopify: webhooks orders/create firmados por HMAC y cobros CoDi.",
+  "license": "MIT",
+  "main": "dist/src/index.js",
+  "types": "dist/src/index.d.ts",
+  "files": [
+    "dist/src",
+    "connector.json"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test dist/test/*.test.js"
+  },
+  "dependencies": {
+    "@pasele/connect-core": "1.0.0"
+  },
+  "engines": {
+    "node": ">=18.17"
+  }
+}

@@ -27,12 +27,15 @@ def handler(event: dict, context) -> dict:
         return not_found(f"Cobro {charge_id} no encontrado")
 
     qr = item.get("qrString") or item.get("qrData") or ""
+    unlock = item.get("unlockToken", "")
 
     return ok(
         {
             "chargeId": item["chargeId"],
             "status": item.get("status", "unknown"),
             "amount": item.get("amount"),
+            "currency": "MXN",
+            "mock": bool(item.get("mock", False)),
             "orderId": item.get("orderId", ""),
             "shop": item.get("shop", ""),
             "numRef": item.get("numRef", ""),
@@ -40,7 +43,9 @@ def handler(event: dict, context) -> dict:
             "qrString": qr,
             "qrData": qr,
             "transactionId": item.get("transactionId", ""),
-            "unlockToken": item.get("unlockToken", ""),
+            # unlockCode es el nombre v1; unlockToken se mantiene como alias histórico.
+            "unlockCode": unlock,
+            "unlockToken": unlock,
             "createdAt": item.get("createdAt", ""),
             "updatedAt": item.get("updatedAt", ""),
         }

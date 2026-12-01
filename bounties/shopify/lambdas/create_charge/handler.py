@@ -74,6 +74,7 @@ def handler(event: dict, context) -> dict:
         "qrString": qr_string,
         "qrData": qr_string,
         "unlockToken": "",
+        "mock": bool(pey_resp.get("mock")),
         "createdAt": now_iso,
         "updatedAt": now_iso,
     }

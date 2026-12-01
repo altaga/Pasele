@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pasele.dev/schemas/connect/connector.manifest.v1.json",
+  "title": "Pasele Connect — manifiesto de conector (v1)",
+  "description": "Describe un conector: qué tipo es, qué capacidades ofrece, con qué núcleo es compatible y qué permisos necesita. Las claves que empiezan con x- son de extensión libre y se ignoran.",
+  "type": "object",
+  "required": ["id", "name", "version", "kind", "connect", "capabilities"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{2,62}$",
+      "description": "Identificador único en minúsculas con guiones."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 80
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+      "description": "Versión semver del conector."
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["payment", "fulfillment", "order-source", "event-sink"]
+    },
+    "connect": {
+      "type": "object",
+      "required": ["range"],
+      "additionalProperties": false,
+      "properties": {
+        "range": {
+          "type": "string",
+          "pattern": "^(\\*|\\^\\d+\\.\\d+\\.\\d+|~\\d+\\.\\d+\\.\\d+|>=\\d+\\.\\d+\\.\\d+|\\d+\\.\\d+\\.\\d+)$",
+          "description": "Rango semver del núcleo Pasele Connect con el que es compatible, por ejemplo ^1.0.0."
+        }
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "create-charge",
+          "get-charge",
+          "simulate-payment",
+          "issue-unlock",
+          "verify-webhook",
+          "publish-events"
+        ]
+      }
+    },
+    "permissions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "egress": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^(\\*\\.)?[a-z0-9-]+(\\.[a-z0-9-]+)*$"
+          },
+          "description": "Allowlist de hosts a los que el conector puede conectarse. Destinos privados o de metadatos se rechazan."
+        },
+        "secrets": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+          },
+          "description": "Nombres de variables de entorno con secretos. Nunca se declaran valores."
+        }
+      }
+    },
+    "config": {
+      "type": "object",
+      "description": "JSON Schema (2020-12) de la configuración que acepta el conector."
+    },
+    "license": { "type": "string", "minLength": 2, "maxLength": 40 },
+    "homepage": { "type": "string", "pattern": "^https://" }
+  },
+  "patternProperties": {
+    "^x-": {}
+  },
+  "additionalProperties": false
+}

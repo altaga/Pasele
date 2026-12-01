@@ -36,6 +36,7 @@ def handler(event: dict, context) -> dict:
         return ok(
             {
                 "chargeId": charge_id,
+                "unlockCode": item["unlockToken"],
                 "unlockToken": item["unlockToken"],
                 "status": "unlocked",
                 "alreadyIssued": True,
@@ -73,6 +74,7 @@ def handler(event: dict, context) -> dict:
     return ok(
         {
             "chargeId": charge_id,
+            "unlockCode": unlock_token,
             "unlockToken": unlock_token,
             "status": "unlocked",
             "alreadyIssued": False,

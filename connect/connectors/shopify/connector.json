@@ -1,0 +1,43 @@
+{
+  "id": "pasele-shopify",
+  "name": "Pasele para Shopify (CoDi)",
+  "version": "1.0.0",
+  "kind": "order-source",
+  "connect": {
+    "range": "^1.0.0"
+  },
+  "capabilities": [
+    "verify-webhook",
+    "create-charge",
+    "get-charge",
+    "simulate-payment",
+    "issue-unlock"
+  ],
+  "permissions": {
+    "egress": [
+      "*.execute-api.us-east-1.amazonaws.com"
+    ],
+    "secrets": [
+      "SHOPIFY_WEBHOOK_SECRET"
+    ]
+  },
+  "config": {
+    "type": "object",
+    "required": [
+      "baseUrl"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "baseUrl": {
+        "type": "string",
+        "pattern": "^https?://"
+      },
+      "allowInsecureHttp": {
+        "type": "boolean",
+        "default": false
+      }
+    }
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/altaga/Pasele"
+}

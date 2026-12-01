@@ -4,6 +4,7 @@ Material orientado a entrega del Hackatón México 2026 / pey.build.
 
 | Documento | Uso |
 | --- | --- |
+| [hackaton-mexico-2026.md](./hackaton-mexico-2026.md) | Fechas, reglas, premios, bounties, entregables |
 | [arquitectura.md](./arquitectura.md) | Modelo de datos y flujos |
 | [integracion-pey.md](./integracion-pey.md) | QR CoDi, webhooks, mock |
 | [entrega-hackaton.md](./entrega-hackaton.md) | Checklist §10 pey.build |

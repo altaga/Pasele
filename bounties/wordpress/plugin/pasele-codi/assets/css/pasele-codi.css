@@ -1,0 +1,83 @@
+/**
+ * Pasele CoDi — checkout / thank-you page styles.
+ */
+
+.pasele-codi-wrapper {
+  max-width: 400px;
+  margin: 2rem auto;
+  padding: 1.5rem;
+  border: 1px solid #e2e2e8;
+  border-radius: 12px;
+  background: #fafafa;
+  text-align: center;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.pasele-codi-wrapper h3 {
+  margin-block-start: 0;
+  margin-block-end: 1rem;
+  font-size: 1.1rem;
+  color: #1a1a2e;
+}
+
+#pasele-qr-container {
+  display: inline-block;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid #e2e2e8;
+  border-radius: 8px;
+  margin-block-end: 1rem;
+}
+
+#pasele-qr-container img,
+#pasele-qr-container canvas {
+  display: block;
+}
+
+.pasele-codi-amount {
+  font-size: 1.15rem;
+  margin-block-end: 0.5rem;
+}
+
+.pasele-codi-status {
+  color: #666;
+  font-size: 0.9rem;
+}
+
+.pasele-codi-mock-note {
+  margin-block-start: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: #fff8e1;
+  border: 1px solid #ffe082;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  color: #795548;
+}
+
+.pasele-codi-paid {
+  max-width: 400px;
+  margin: 2rem auto;
+  padding: 1.5rem;
+  border: 1px solid #c8e6c9;
+  border-radius: 12px;
+  background: #e8f5e9;
+  text-align: center;
+}
+
+.pasele-codi-paid p {
+  margin: 0.5rem 0;
+}
+
+.pasele-codi-unlock code {
+  display: inline-block;
+  margin-block-start: 0.25rem;
+  padding: 0.3rem 0.75rem;
+  background: #fff;
+  border: 1px solid #c8e6c9;
+  border-radius: 6px;
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  font-variant-numeric: tabular-nums;
+  color: #2e7d32;
+}

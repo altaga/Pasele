@@ -1,0 +1,21 @@
+# Pasele × Shopify CoDi — Shopify CLI app manifest
+# https://shopify.dev/docs/apps/tools/cli/configuration
+
+name = "Pasele CoDi"
+client_id = ""  # Fill after creating app in Partner Dashboard
+application_url = "https://your-ngrok-or-tunnel.ngrok.io"
+embedded = false
+
+[auth]
+redirect_urls = [
+  "https://your-ngrok-or-tunnel.ngrok.io/auth/callback"
+]
+
+[webhooks]
+api_version = "2024-10"
+
+[access_scopes]
+scopes = "read_orders,write_orders"
+
+[pos]
+embedded = false

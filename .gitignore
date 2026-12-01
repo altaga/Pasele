@@ -54,3 +54,11 @@ prisma/*.db-journal
 .idea
 .vscode
 Thumbs.db
+
+# AWS CDK / bounties
+**/cdk.out/
+**/.venv/
+**/venv/
+bounties/**/node_modules/
+bounties/**/.env
+bounties/**/*.zip

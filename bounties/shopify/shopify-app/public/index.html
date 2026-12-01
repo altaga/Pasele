@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pasele × Shopify — Pago CoDi</title>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --surface:#0a0a0a;
+      --surface-raised:#141414;
+      --border:#262626;
+      --text:#e5e5e5;
+      --text-muted:#737373;
+      --accent:#22c55e;
+      --accent-dim:#166534;
+      --radius:12px;
+    }
+    body{
+      font-family:system-ui,-apple-system,sans-serif;
+      background:var(--surface);
+      color:var(--text);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      min-block-size:100dvh;
+      padding:1.5rem;
+    }
+    .card{
+      background:var(--surface-raised);
+      border:1px solid var(--border);
+      border-radius:var(--radius);
+      padding:2rem;
+      max-inline-size:420px;
+      inline-size:100%;
+    }
+    h1{font-size:1.25rem;font-weight:600;margin-block-end:.25rem}
+    .subtitle{color:var(--text-muted);font-size:.875rem;margin-block-end:1.5rem}
+    label{display:block;font-size:.8125rem;color:var(--text-muted);margin-block-end:.25rem}
+    input{
+      inline-size:100%;
+      padding:.625rem .75rem;
+      background:var(--surface);
+      border:1px solid var(--border);
+      border-radius:8px;
+      color:var(--text);
+      font-size:.9375rem;
+      margin-block-end:1rem;
+    }
+    input:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
+    button{
+      inline-size:100%;
+      padding:.75rem;
+      border:none;
+      border-radius:8px;
+      font-size:.9375rem;
+      font-weight:600;
+      cursor:pointer;
+      transition:opacity .15s;
+    }
+    button:disabled{opacity:.45;cursor:not-allowed}
+    .btn-primary{background:var(--accent);color:#000}
+    .btn-primary:hover:not(:disabled){opacity:.85}
+    .btn-secondary{background:var(--accent-dim);color:var(--accent);margin-block-start:.5rem}
+
+    #qr-section{display:none;text-align:center;margin-block-start:1.5rem}
+    #qr-section img{
+      inline-size:220px;block-size:220px;
+      border-radius:8px;
+      border:1px solid var(--border);
+      margin-block-end:1rem;
+    }
+    .badge{
+      display:inline-block;
+      padding:.25rem .75rem;
+      border-radius:9999px;
+      font-size:.75rem;
+      font-weight:600;
+      text-transform:uppercase;
+      letter-spacing:.04em;
+    }
+    .badge-pending{background:#422006;color:#f59e0b}
+    .badge-paid{background:#052e16;color:#22c55e}
+    .badge-unlocked{background:#0c4a6e;color:#38bdf8}
+
+    #unlock-section{display:none;margin-block-start:1rem}
+    .token-box{
+      background:var(--surface);
+      border:1px solid var(--border);
+      border-radius:8px;
+      padding:.75rem;
+      font-family:monospace;
+      font-size:.8125rem;
+      word-break:break-all;
+      margin-block-start:.5rem;
+    }
+    .info{font-size:.75rem;color:var(--text-muted);margin-block-start:.75rem}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Pasele CoDi</h1>
+    <p class="subtitle">Paga tu orden de Shopify con CoDi</p>
+
+    <div id="form-section">
+      <label for="orderId">Order ID</label>
+      <input id="orderId" placeholder="e.g. 5001" />
+
+      <label for="amount">Monto (MXN)</label>
+      <input id="amount" type="number" step="0.01" value="1" placeholder="e.g. 1.00" />
+
+      <label for="shop">Tienda Shopify</label>
+      <input id="shop" placeholder="e.g. mi-tienda.myshopify.com" />
+
+      <button class="btn-primary" id="createBtn" onclick="createCharge()">
+        Generar QR CoDi
+      </button>
+    </div>
+
+    <div id="qr-section">
+      <img id="qrImg" alt="QR CoDi" />
+      <p>Escanea con tu app bancaria</p>
+      <p style="margin-block-start:.5rem">
+        Estado: <span id="statusBadge" class="badge badge-pending">pending</span>
+      </p>
+      <button class="btn-secondary" id="mockPayBtn" onclick="mockPay()">
+        Simular pago
+      </button>
+    </div>
+
+    <div id="unlock-section">
+      <button class="btn-secondary" id="unlockBtn" onclick="requestUnlock()">
+        Generar token de desbloqueo
+      </button>
+      <div id="tokenBox" class="token-box" style="display:none"></div>
+    </div>
+
+    <p class="info" id="infoLine"></p>
+  </div>
+
+<script>
+  let currentChargeId = null;
+  let pollTimer = null;
+
+  async function createCharge() {
+    const orderId = document.getElementById("orderId").value.trim();
+    const amount = parseFloat(document.getElementById("amount").value);
+    const shop = document.getElementById("shop").value.trim();
+
+    if (!amount || amount <= 0) { alert("Ingresa un monto válido en MXN"); return; }
+
+    document.getElementById("createBtn").disabled = true;
+    document.getElementById("createBtn").textContent = "Creando…";
+
+    try {
+      const res = await fetch("/api/charges", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId, amount, shop }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Error creating charge");
+
+      currentChargeId = data.chargeId;
+      const qrPayload = data.qrString || data.qrData || "";
+      document.getElementById("qrImg").src = qrPayload
+        ? `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(qrPayload)}`
+        : (data.qrImageUrl || "");
+      document.getElementById("qr-section").style.display = "block";
+      document.getElementById("form-section").style.display = "none";
+      document.getElementById("infoLine").textContent = `chargeId: ${data.chargeId}${data.mock ? " · MOCK" : ""}`;
+
+      startPolling();
+    } catch (err) {
+      alert(err.message);
+      document.getElementById("createBtn").disabled = false;
+      document.getElementById("createBtn").textContent = "Generar QR CoDi";
+    }
+  }
+
+  async function mockPay() {
+    if (!currentChargeId) return;
+    document.getElementById("mockPayBtn").disabled = true;
+    try {
+      const res = await fetch(`/api/charges/${currentChargeId}/mock-pay`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Mock pay failed");
+      updateStatus("paid");
+    } catch (err) {
+      alert(err.message);
+      document.getElementById("mockPayBtn").disabled = false;
+    }
+  }
+
+  function startPolling() {
+    pollTimer = setInterval(async () => {
+      if (!currentChargeId) return;
+      try {
+        const res = await fetch(`/api/charges/${currentChargeId}`);
+        const data = await res.json();
+        updateStatus(data.status);
+      } catch {}
+    }, 2000);
+  }
+
+  function updateStatus(status) {
+    const badge = document.getElementById("statusBadge");
+    badge.textContent = status;
+    badge.className = "badge";
+
+    if (status === "paid") {
+      badge.classList.add("badge-paid");
+      clearInterval(pollTimer);
+      document.getElementById("unlock-section").style.display = "block";
+    } else if (status === "unlocked") {
+      badge.classList.add("badge-unlocked");
+      clearInterval(pollTimer);
+    } else {
+      badge.classList.add("badge-pending");
+    }
+  }
+
+  async function requestUnlock() {
+    if (!currentChargeId) return;
+    document.getElementById("unlockBtn").disabled = true;
+
+    try {
+      const res = await fetch(`/api/charges/${currentChargeId}/unlock`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Unlock failed");
+
+      document.getElementById("tokenBox").textContent = data.unlockToken;
+      document.getElementById("tokenBox").style.display = "block";
+      updateStatus("unlocked");
+    } catch (err) {
+      alert(err.message);
+      document.getElementById("unlockBtn").disabled = false;
+    }
+  }
+</script>
+</body>
+</html>

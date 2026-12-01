@@ -88,7 +88,10 @@ El handler verifica firma Standard Webhooks, deduplica por `transactionId` y lue
 
 ## Checklist entrega hackatón
 
-Ver [docs/entrega-hackaton.md](docs/entrega-hackaton.md). Carpetas listas:
+Fechas, premios, bounties y reglas: [docs/hackaton-mexico-2026.md](docs/hackaton-mexico-2026.md).  
+Checklist §10: [docs/entrega-hackaton.md](docs/entrega-hackaton.md).
+
+Carpetas listas:
 
 - `docs/` — arquitectura, Pey, terceros, checklist
 - `privateDocs/` — notas internas de ensayo (no entregable)
@@ -96,12 +99,14 @@ Ver [docs/entrega-hackaton.md](docs/entrega-hackaton.md). Carpetas listas:
 ## Estructura
 
 ```
-app/               # rutas UI + API
+app/               # rutas UI + API (ranking general)
 components/        # UI demo, ops, shadcn-like
 docs/              # docs públicas hackatón
 privateDocs/       # notas internas
 lib/               # pey, access, face, db
 prisma/            # schema + seed
+bounties/shopify/  # entregable Shopify bounty (CDK + Lambda + app)
+bounties/wordpress/# entregable WordPress bounty (CDK + Lambda + plugin)
 ```
 
 ## Variables de entorno

@@ -19,7 +19,7 @@
 
   function renderQR(data) {
     var container = document.getElementById('pasele-qr-container');
-    if (!container) return;
+    if (!container || !data) return;
 
     if (typeof QRCode !== 'undefined') {
       new QRCode(container, {
@@ -30,9 +30,18 @@
         colorLight: '#ffffff',
         correctLevel: QRCode.CorrectLevel.M,
       });
-    } else {
-      container.textContent = data;
+      return;
     }
+
+    // Fallback if local qrcode lib failed to load
+    var img = document.createElement('img');
+    img.alt = 'QR CoDi';
+    img.width = 220;
+    img.height = 220;
+    img.src =
+      'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' +
+      encodeURIComponent(data);
+    container.appendChild(img);
   }
 
   function poll(cfg, attempts) {

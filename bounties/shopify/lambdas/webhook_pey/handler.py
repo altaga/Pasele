@@ -1,17 +1,16 @@
-"""POST /webhooks/pey — codi.qr.payment_received (flat Pey payload + nested data)."""
+"""POST /webhooks/pey — evento ``codi.qr.payment_received`` (plano o anidado)."""
 
 from __future__ import annotations
 
-import boto3
-from ddb import resource as ddb_resource
 import json
 import os
 import time
 
 from boto3.dynamodb.conditions import Key
 
+from ddb import resource as ddb_resource
 from pey import verify_webhook_signature
-from response import bad_request, internal_error, not_found, ok, unauthorized
+from response import bad_request, internal_error, ok, unauthorized
 
 dynamodb = ddb_resource()
 charges_table = dynamodb.Table(os.environ["CHARGES_TABLE"])
@@ -26,7 +25,7 @@ def handler(event: dict, context) -> dict:
     try:
         body = json.loads(raw_body)
     except json.JSONDecodeError:
-        return bad_request("Invalid JSON body")
+        return bad_request("Cuerpo JSON inválido")
 
     if WEBHOOK_SECRET and not MOCK:
         headers_raw = event.get("headers", {}) or {}
@@ -39,13 +38,17 @@ def handler(event: dict, context) -> dict:
         if not verify_webhook_signature(
             raw_body.encode("utf-8"), sig_headers, WEBHOOK_SECRET
         ):
-            return unauthorized("Invalid webhook signature")
+            return unauthorized("Firma de webhook inválida")
 
     event_type = body.get("type", "")
     if event_type != "codi.qr.payment_received":
-        return ok({"ignored": True, "reason": f"Unhandled event type: {event_type}"})
+        return ok(
+            {
+                "ignored": True,
+                "reason": f"Tipo de evento no manejado: {event_type}",
+            }
+        )
 
-    # Pey sends a flat payload; some demos nest under `data`.
     data = body.get("data") if isinstance(body.get("data"), dict) else {}
     transaction_id = str(
         body.get("transactionId")
@@ -64,7 +67,7 @@ def handler(event: dict, context) -> dict:
     num_ref = str(body.get("numRef") or data.get("numRef") or "")
 
     if not transaction_id:
-        return bad_request("Missing transactionId")
+        return bad_request("Falta transactionId")
 
     now_epoch = int(time.time())
     try:
@@ -100,11 +103,17 @@ def handler(event: dict, context) -> dict:
             if items:
                 charge = items[0]
     except Exception as exc:
-        print(f"[ERROR] DynamoDB query failed: {exc}")
-        return internal_error("Failed to query charge")
+        print(f"[ERROR] Consulta DynamoDB: {exc}")
+        return internal_error("No se pudo localizar el cobro")
 
     if not charge:
-        return ok({"ok": True, "unmatched": True, "transactionId": transaction_id})
+        return ok(
+            {
+                "ok": True,
+                "unmatched": True,
+                "transactionId": transaction_id,
+            }
+        )
 
     charge_id = charge["chargeId"]
     now_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
@@ -120,8 +129,8 @@ def handler(event: dict, context) -> dict:
             },
         )
     except Exception as exc:
-        print(f"[ERROR] DynamoDB update failed: {exc}")
-        return internal_error("Failed to update charge status")
+        print(f"[ERROR] Update DynamoDB: {exc}")
+        return internal_error("No se pudo actualizar el cobro")
 
     return ok(
         {

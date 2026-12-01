@@ -5,39 +5,52 @@ Pasele compite en **tres frentes**:
 | Frente | Carpeta | Premio | IP |
 | --- | --- | --- | --- |
 | Ranking general | repo raíz (Next.js) | Top 1–100 | Se conserva |
-| **Shopify bounty** | [`shopify/`](./shopify/) | $60,000 MXN + MAX | Cesión del **entregable Shopify** si ganas |
-| **WordPress bounty** | [`wordpress/`](./wordpress/) | $60,000 MXN + MAX | Cesión del **entregable WordPress** si ganas |
+| **Shopify bounty** | [`shopify/`](./shopify/) | $60,000 MXN + MAX | Cesión del entregable Shopify si ganas |
+| **WordPress bounty** | [`wordpress/`](./wordpress/) | $60,000 MXN + MAX | Cesión del entregable WordPress si ganas |
 
 Reglas §15: un proyecto puede ir a varios bounties solo con **entregables distintos**.  
-Estos dos stacks son **código e infra independientes** (prefijos `pasele-shopify-*` vs `pasele-wp-*`).
+Stacks independientes (`pasele-shopify-*` vs `pasele-wp-*`).
 
 ## Stack obligatorio (ambos)
 
-- AWS **CDK** (todo el deploy del backend)
+- AWS **CDK** (deploy completo del backend)
 - **Lambda + API Gateway**, handlers en **Python**
 - **DynamoDB** para cargos / idempotencia webhook
 - API Pey: crear QR CoDi + webhook `codi.qr.payment_received`
 
-## Qué NO mezclar
+## Documentación por bounty
 
-- El MVP Next.js (`app/`, Prisma, cara) **no** es el entregable del bounty.
-- No ofrecer el mismo zip/repo de Lambda a Shopify y WordPress.
-- Al postular en pey.build (≤ **10 dic**): inscribir **cada** bounty con su entregable.
+| Bounty | README | Reto | Arquitectura | Prueba |
+| --- | --- | --- | --- | --- |
+| Shopify | [`shopify/README.md`](./shopify/README.md) | [`RETO`](./shopify/docs/RETO.md) | [`arquitectura`](./shopify/docs/arquitectura.md) | [`prueba`](./shopify/docs/prueba.md) |
+| WordPress | [`wordpress/README.md`](./wordpress/README.md) | [`RETO`](./wordpress/docs/RETO.md) | [`arquitectura`](./wordpress/docs/arquitectura.md) | [`prueba`](./wordpress/docs/prueba.md) |
 
-## Probar en local (sin installs globales)
+## Probar en local (solo Docker)
 
 ```bash
 docker compose -f bounties/local/docker-compose.yml up --build
 ```
 
-Guía: [`local/README.md`](./local/README.md)  
-Shopify UI `:3457` · WordPress `:8085` · mismas Lambdas + DynamoDB Local.
+| Superficie | URL |
+| --- | --- |
+| Shopify UI | http://127.0.0.1:3457 |
+| Shopify API | http://127.0.0.1:4101/health |
+| WordPress | http://127.0.0.1:8085 |
+| WordPress API | http://127.0.0.1:4102/health |
+
+Guía: [`local/README.md`](./local/README.md)
+
+## Qué no mezclar
+
+- El MVP Next.js (`app/`, Prisma, cara) **no** es el entregable del bounty.
+- No ofrezcas el mismo zip de Lambdas a Shopify y WordPress.
+- En pey.build (≤ **10 dic**): inscribe **cada** bounty con su entregable.
 
 ## Orden de prioridad demo
 
-1. Pasele web (general) — demo <3 min impecable  
-2. Shopify bounty — CoDi → order paid / unlock  
-3. WordPress/WooCommerce — mismo arco en WP  
+1. Pasele web (general) — demo &lt;3 min  
+2. Shopify — CoDi → paid → unlock  
+3. WordPress — mismo arco en Woo  
 
 ## Fuentes
 

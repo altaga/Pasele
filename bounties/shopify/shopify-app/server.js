@@ -1,85 +1,105 @@
 /**
- * Pasele × Shopify CoDi — minimal Express server
- *
- * Serves a payment page that:
- *  1. Creates a CoDi QR charge via the API Gateway
- *  2. Polls for payment status
- *  3. Shows unlock token when paid
- *
- * For the hackathon demo this runs standalone; a production version
- * would embed inside Shopify Admin via App Bridge.
+ * Pasele × Shopify — servidor de demo del bounty.
+ * Proxy BFF hacia el API (Lambda local o API Gateway) sin exponer secretos.
  */
 
-import("dotenv/config");
+require("dotenv").config();
 const express = require("express");
 const path = require("path");
 
 const app = express();
-const PORT = process.env.PORT || 3457;
-const API_BASE = process.env.API_BASE_URL || "http://localhost:3000";
+const PORT = Number(process.env.PORT || 3457);
+const API_BASE = (process.env.API_BASE_URL || "http://127.0.0.1:4101").replace(
+  /\/$/,
+  ""
+);
+const FETCH_TIMEOUT_MS = Number(process.env.FETCH_TIMEOUT_MS || 15000);
 
-app.use(express.json());
+app.disable("x-powered-by");
+app.use(express.json({ limit: "32kb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
-// Proxy: create charge
-app.post("/api/charges", async (req, res) => {
+async function proxyJson(res, method, apiPath, body) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
   try {
-    const resp = await fetch(`${API_BASE}/charges`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(req.body),
+    const resp = await fetch(`${API_BASE}${apiPath}`, {
+      method,
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: ctrl.signal,
     });
-    const data = await resp.json();
-    res.status(resp.status).json(data);
+    const text = await resp.text();
+    let data;
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch {
+      return res.status(502).json({
+        error: "El API devolvió una respuesta no JSON",
+        detail: text.slice(0, 200),
+      });
+    }
+    return res.status(resp.status).json(data);
   } catch (err) {
-    console.error("Create charge error:", err);
-    res.status(502).json({ error: "Gateway error creating charge" });
+    const message =
+      err && err.name === "AbortError"
+        ? "Tiempo de espera agotado al contactar el API"
+        : "Error de red hacia el API Pasele";
+    console.error("[pasele-shopify]", message, err);
+    return res.status(502).json({ error: message });
+  } finally {
+    clearTimeout(timer);
   }
+}
+
+app.get("/api/health", async (_req, res) => {
+  return proxyJson(res, "GET", "/health");
 });
 
-// Proxy: get status
+app.post("/api/charges", async (req, res) => {
+  const amount = Number(req.body && req.body.amount);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return res.status(400).json({ error: "Indica un monto MXN válido" });
+  }
+  return proxyJson(res, "POST", "/charges", {
+    amount,
+    orderId: String((req.body && req.body.orderId) || "").slice(0, 64),
+    shop: String((req.body && req.body.shop) || "").slice(0, 128),
+    concept: String((req.body && req.body.concept) || "Pasele × Shopify · CoDi").slice(
+      0,
+      40
+    ),
+  });
+});
+
 app.get("/api/charges/:chargeId", async (req, res) => {
-  try {
-    const resp = await fetch(`${API_BASE}/charges/${req.params.chargeId}`);
-    const data = await resp.json();
-    res.status(resp.status).json(data);
-  } catch (err) {
-    console.error("Get status error:", err);
-    res.status(502).json({ error: "Gateway error fetching status" });
-  }
+  const id = encodeURIComponent(req.params.chargeId);
+  return proxyJson(res, "GET", `/charges/${id}`);
 });
 
-// Proxy: mock pay (demo)
 app.post("/api/charges/:chargeId/mock-pay", async (req, res) => {
-  try {
-    const resp = await fetch(
-      `${API_BASE}/charges/${req.params.chargeId}/mock-pay`,
-      { method: "POST" }
-    );
-    const data = await resp.json();
-    res.status(resp.status).json(data);
-  } catch (err) {
-    console.error("Mock pay error:", err);
-    res.status(502).json({ error: "Gateway error simulating payment" });
-  }
+  const id = encodeURIComponent(req.params.chargeId);
+  return proxyJson(res, "POST", `/charges/${id}/mock-pay`, {});
 });
 
-// Proxy: unlock
 app.post("/api/charges/:chargeId/unlock", async (req, res) => {
-  try {
-    const resp = await fetch(
-      `${API_BASE}/charges/${req.params.chargeId}/unlock`,
-      { method: "POST" }
-    );
-    const data = await resp.json();
-    res.status(resp.status).json(data);
-  } catch (err) {
-    console.error("Unlock error:", err);
-    res.status(502).json({ error: "Gateway error unlocking" });
-  }
+  const id = encodeURIComponent(req.params.chargeId);
+  return proxyJson(res, "POST", `/charges/${id}/unlock`, {});
+});
+
+app.get("/api/meta", (_req, res) => {
+  res.json({
+    product: "Pasele × Shopify",
+    locale: "es-MX",
+    apiBaseConfigured: Boolean(API_BASE),
+    port: PORT,
+  });
 });
 
 app.listen(PORT, () => {
-  console.log(`Pasele Shopify CoDi app → http://localhost:${PORT}`);
-  console.log(`API Gateway → ${API_BASE}`);
+  console.log(`Pasele Shopify (es-MX) → http://127.0.0.1:${PORT}`);
+  console.log(`API backend → ${API_BASE}`);
 });

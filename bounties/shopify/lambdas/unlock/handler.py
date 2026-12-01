@@ -1,20 +1,16 @@
-"""POST /charges/{chargeId}/unlock — issue unlock token / fulfillment signal.
+"""POST /charges/{chargeId}/unlock — emite token de casillero / fulfillment.
 
-This is the "locker pickup" endpoint.  When a charge is paid, this route
-generates a one-time unlock token that the merchant's locker system can
-consume.  In this hackathon stub the token is a random string stored in
-DynamoDB; a production version would call the locker hardware API.
+Solo si el cobro está en ``paid``. Stub de hackatón: token aleatorio en DynamoDB.
+En producción llamaría al API del casillero físico.
 """
 
 from __future__ import annotations
 
-import boto3
-from ddb import resource as ddb_resource
 import os
 import time
 import uuid
 
-
+from ddb import resource as ddb_resource
 from response import bad_request, conflict, internal_error, not_found, ok
 
 dynamodb = ddb_resource()
@@ -24,31 +20,32 @@ charges_table = dynamodb.Table(os.environ["CHARGES_TABLE"])
 def handler(event: dict, context) -> dict:
     charge_id = (event.get("pathParameters") or {}).get("chargeId", "")
     if not charge_id:
-        return bad_request("Missing chargeId path parameter")
+        return bad_request("Falta el parámetro chargeId")
 
     try:
         resp = charges_table.get_item(Key={"chargeId": charge_id})
     except Exception as exc:
-        print(f"[ERROR] DynamoDB get_item failed: {exc}")
-        return internal_error("Failed to fetch charge")
+        print(f"[ERROR] DynamoDB get_item: {exc}")
+        return internal_error("No se pudo leer el cobro")
 
     item = resp.get("Item")
     if not item:
-        return not_found(f"Charge {charge_id} not found")
+        return not_found(f"Cobro {charge_id} no encontrado")
 
-    if item.get("status") != "paid":
-        return conflict(
-            f"Charge {charge_id} is '{item.get('status', 'unknown')}'; "
-            "must be 'paid' before unlocking"
-        )
-
-    if item.get("unlockToken"):
+    if item.get("status") == "unlocked" and item.get("unlockToken"):
         return ok(
             {
                 "chargeId": charge_id,
                 "unlockToken": item["unlockToken"],
+                "status": "unlocked",
                 "alreadyIssued": True,
             }
+        )
+
+    if item.get("status") != "paid":
+        return conflict(
+            f"El cobro está en «{item.get('status', 'desconocido')}»; "
+            "debe estar en «paid» antes de desbloquear"
         )
 
     unlock_token = f"ulk_{uuid.uuid4().hex}"
@@ -68,15 +65,16 @@ def handler(event: dict, context) -> dict:
             },
         )
     except Exception as exc:
-        print(f"[ERROR] DynamoDB update failed: {exc}")
-        return internal_error("Failed to issue unlock token")
+        print(f"[ERROR] DynamoDB update: {exc}")
+        return internal_error("No se pudo emitir el token")
 
-    print(f"[INFO] Unlock token issued for charge {charge_id}")
+    print(f"[INFO] Token emitido para {charge_id}")
 
     return ok(
         {
             "chargeId": charge_id,
             "unlockToken": unlock_token,
+            "status": "unlocked",
             "alreadyIssued": False,
         }
     )

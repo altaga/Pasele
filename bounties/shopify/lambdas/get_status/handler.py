@@ -1,12 +1,10 @@
-"""GET /charges/{chargeId} — return charge/order status."""
+"""GET /charges/{chargeId} — consulta el estado del cobro."""
 
 from __future__ import annotations
 
-import boto3
-from ddb import resource as ddb_resource
 import os
 
-
+from ddb import resource as ddb_resource
 from response import bad_request, internal_error, not_found, ok
 
 dynamodb = ddb_resource()
@@ -16,17 +14,19 @@ charges_table = dynamodb.Table(os.environ["CHARGES_TABLE"])
 def handler(event: dict, context) -> dict:
     charge_id = (event.get("pathParameters") or {}).get("chargeId", "")
     if not charge_id:
-        return bad_request("Missing chargeId path parameter")
+        return bad_request("Falta el parámetro chargeId")
 
     try:
         resp = charges_table.get_item(Key={"chargeId": charge_id})
     except Exception as exc:
-        print(f"[ERROR] DynamoDB get_item failed: {exc}")
-        return internal_error("Failed to fetch charge")
+        print(f"[ERROR] DynamoDB get_item: {exc}")
+        return internal_error("No se pudo leer el cobro")
 
     item = resp.get("Item")
     if not item:
-        return not_found(f"Charge {charge_id} not found")
+        return not_found(f"Cobro {charge_id} no encontrado")
+
+    qr = item.get("qrString") or item.get("qrData") or ""
 
     return ok(
         {
@@ -35,8 +35,11 @@ def handler(event: dict, context) -> dict:
             "amount": item.get("amount"),
             "orderId": item.get("orderId", ""),
             "shop": item.get("shop", ""),
-            "qrData": item.get("qrData", ""),
-            "qrImageUrl": item.get("qrImageUrl", ""),
+            "numRef": item.get("numRef", ""),
+            "peyQrId": item.get("peyQrId", ""),
+            "qrString": qr,
+            "qrData": qr,
+            "transactionId": item.get("transactionId", ""),
             "unlockToken": item.get("unlockToken", ""),
             "createdAt": item.get("createdAt", ""),
             "updatedAt": item.get("updatedAt", ""),

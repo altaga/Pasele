@@ -1,198 +1,92 @@
-# Pasele × Shopify — CoDi Locker/Pickup
+# Pasele × Shopify — Cobro CoDi / casillero
 
-> **Hackatón México 2026 — Shopify Bounty ($60k MXN)**
->
-> Shopify merchants accept CoDi payments via Pey; on webhook confirmation
-> the order is marked paid and a locker unlock token is issued.
+> **Hackatón México 2026 · Bounty Shopify ($60,000 MXN + kit MAX)**  
+> Merchant Shopify cobra con CoDi (API Pey). Al confirmarse el pago se emite un token de casillero / fulfillment.
 
-## Quick Start
+Humans: este README. Agentes: [`docs/arquitectura.md`](./docs/arquitectura.md) + [`docs/prueba.md`](./docs/prueba.md).
 
-### Prerequisites
+## Qué entrega
 
-- Python 3.12+, pip
-- Node.js 18+, npm
-- AWS CLI configured (`aws configure`)
-- AWS CDK CLI (`npm i -g aws-cdk`)
+| Pieza | Descripción |
+| --- | --- |
+| Backend | CDK + Lambda Python + API Gateway + DynamoDB |
+| App | Express + UI es-MX (demo de orden → QR → pago → unlock) |
+| Pey | Crear QR CoDi + webhook `codi.qr.payment_received` (idempotente) |
 
-### 1. Deploy Infrastructure
+IP (§15): solo el subtree `bounties/shopify/`. Independiente del MVP Next.js y de WordPress.
+
+## Arranque rápido (Docker, sin installs globales)
+
+```bash
+docker compose -f bounties/local/docker-compose.yml up --build
+```
+
+- UI: http://127.0.0.1:3457  
+- API: http://127.0.0.1:4101/health  
+
+Detalle: [`../local/README.md`](../local/README.md) · [`docs/prueba.md`](./docs/prueba.md)
+
+## Deploy AWS (CDK)
 
 ```bash
 cd bounties/shopify/infra
-
-# Create virtualenv and install CDK deps
 python -m venv .venv
-# Windows:
-.venv\Scripts\activate
-# macOS/Linux:
-# source .venv/bin/activate
-
+# Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
-# Vendor deps into each lambda (no Docker required)
+# Vendor deps por lambda (PowerShell)
 cd ../lambdas
-foreach ($d in create_charge,webhook_pey,get_status,unlock,mock_pay) {
-  # PowerShell:
-  pip install -r $d/requirements.txt -t $d
+foreach ($d in "create_charge","webhook_pey","get_status","unlock","mock_pay") {
+  pip install -r "$d/requirements.txt" -t $d
 }
-# bash: for d in create_charge webhook_pey get_status unlock mock_pay; do pip install -r $d/requirements.txt -t $d; done
 cd ../infra
-
-# Synthesize CloudFormation template
 cdk synth
-
-# Deploy (first time may require: cdk bootstrap)
 cdk deploy
 ```
 
-CDK outputs:
-- `PaseleShopifyStack.ApiUrl` — your API Gateway base URL
-- `PaseleShopifyStack.WebhookUrl` — register this in Pey dashboard
+Salidas: `ApiUrl`, `WebhookUrl`. Configura `PEY_API_KEY`, `PEY_WEBHOOK_SECRET` y `MOCK_PAYMENTS` en las Lambdas.
 
-### 2. Configure Environment
-
-After deploy, set Lambda env vars in the AWS Console or via CLI:
-
-```bash
-aws lambda update-function-configuration \
-  --function-name pasele-shopify-create-charge \
-  --environment "Variables={
-    CHARGES_TABLE=pasele-shopify-Charges,
-    PROCESSED_WEBHOOKS_TABLE=pasele-shopify-ProcessedWebhooks,
-    PEY_API_KEY=your_key,
-    PEY_API_BASE=https://api.pey.mx,
-    PEY_WEBHOOK_SECRET=your_secret,
-    MOCK_PAYMENTS=false
-  }"
-```
-
-Repeat for each Lambda, or use `MOCK_PAYMENTS=true` for demo mode.
-
-### 3. Run the Shopify App
+### App local apuntando a AWS
 
 ```bash
 cd bounties/shopify/shopify-app
-cp .env.example .env
-# Edit .env → set API_BASE_URL to the CDK ApiUrl output
+cp .env.example .env   # API_BASE_URL = ApiUrl
 npm install
-npm start
+npm start              # :3457
 ```
 
-Open http://localhost:3457 (puerto distinto al MVP Next.js en 3456)
+## API
 
-### 4. Register Webhook in Pey
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| `POST` | `/charges` | Crea cobro + QR (`amount` en MXN) |
+| `GET` | `/charges/{chargeId}` | Estado |
+| `POST` | `/charges/{chargeId}/mock-pay` | Demo sin Pey real |
+| `POST` | `/charges/{chargeId}/unlock` | Token casillero |
+| `POST` | `/webhooks/pey` | Callback Pey |
 
-In the Pey dashboard, add a webhook:
-- **URL:** `{ApiUrl}/webhooks/pey`
-- **Event:** `codi.qr.payment_received`
-- **Secret:** save as `PEY_WEBHOOK_SECRET`
+## Documentación
 
-## Demo Script (curl)
+| Doc | Contenido |
+| --- | --- |
+| [`docs/RETO.md`](./docs/RETO.md) | Contexto del bounty y criterios |
+| [`docs/arquitectura.md`](./docs/arquitectura.md) | Diseño, datos, seguridad |
+| [`docs/prueba.md`](./docs/prueba.md) | Smoke UI / curl / checklist |
 
-```bash
-API=https://xxxxxxxxxx.execute-api.us-east-1.amazonaws.com
-
-# 1. Create charge (amount = MXN pesos)
-curl -s -X POST "$API/charges" \
-  -H "Content-Type: application/json" \
-  -d '{"amount":1.0,"orderId":"5001","shop":"demo.myshopify.com"}'
-
-# 2. Poll
-curl -s "$API/charges/{chargeId}"
-
-# 3a. Mock pay (recomendado en demo)
-curl -s -X POST "$API/charges/{chargeId}/mock-pay"
-
-# 3b. O webhook flat estilo Pey
-curl -s -X POST "$API/webhooks/pey" \
-  -H "Content-Type: application/json" \
-  -d '{"type":"codi.qr.payment_received","transactionId":"tx_demo_001","codiQrId":"{peyQrId}","numRef":"{numRef}","amount":1}'
-
-# 4. Unlock
-curl -s -X POST "$API/charges/{chargeId}/unlock"
-```
-
-## Environment Variables
-
-| Variable | Where | Description |
-|---|---|---|
-| `PEY_API_KEY` | Lambdas | Pey API Bearer token |
-| `PEY_API_BASE` | Lambdas | Pey API base URL (`https://api.pey.mx`) |
-| `PEY_WEBHOOK_SECRET` | webhook Lambda | Standard Webhooks HMAC secret from Pey |
-| `MOCK_PAYMENTS` | Lambdas | `true` = fake QR, no Pey calls (demo) |
-| `CHARGES_TABLE` | Lambdas | DynamoDB table name (set by CDK) |
-| `PROCESSED_WEBHOOKS_TABLE` | webhook Lambda | Idempotency table name (set by CDK) |
-| `API_BASE_URL` | shopify-app | API Gateway URL for the Node frontend |
-
-## Project Structure
+## Estructura
 
 ```
 bounties/shopify/
-├── README.md                  ← you are here
-├── .env.example
-├── .gitignore
-├── infra/                     ← AWS CDK Python app
-│   ├── app.py
-│   ├── cdk.json
-│   ├── requirements.txt
-│   └── stacks/
-│       └── shopify_stack.py
-├── lambdas/
-│   ├── shared/                ← source-of-truth helpers
-│   │   ├── pey.py
-│   │   └── response.py
-│   ├── create_charge/         ← POST /charges
-│   │   ├── handler.py
-│   │   ├── pey.py
-│   │   ├── response.py
-│   │   └── requirements.txt
-│   ├── webhook_pey/           ← POST /webhooks/pey
-│   │   ├── handler.py
-│   │   ├── pey.py
-│   │   ├── response.py
-│   │   └── requirements.txt
-│   ├── get_status/            ← GET /charges/{chargeId}
-│   │   ├── handler.py
-│   │   ├── pey.py
-│   │   ├── response.py
-│   │   └── requirements.txt
-│   └── unlock/                ← POST /charges/{chargeId}/unlock
-│       ├── handler.py
-│       ├── pey.py
-│       ├── response.py
-│       └── requirements.txt
-├── shopify-app/               ← Node/Express frontend
-│   ├── package.json
-│   ├── server.js
-│   ├── shopify.app.toml
-│   ├── .env.example
-│   ├── README.md
-│   └── public/
-│       └── index.html
-└── docs/
-    └── RETO.md                ← bounty context
+├── README.md
+├── docs/
+├── infra/                 # CDK
+├── lambdas/               # Handlers Python
+└── shopify-app/           # Express + public/index.html
 ```
 
-## IP Note
+## Decisiones
 
-Per Hackatón México §15: this deliverable is **independent code** submitted
-specifically for the Shopify bounty.  The main Pasele Next.js app (repo root)
-competes in the general ranking separately.  Winning the Shopify bounty
-transfers IP of **this `bounties/shopify/` subtree only**.
-
-## API Endpoints
-
-| Method | Path | Description |
-|---|---|---|
-| `POST` | `/charges` | Create CoDi QR charge |
-| `GET` | `/charges/{chargeId}` | Get charge status |
-| `POST` | `/webhooks/pey` | Pey webhook callback |
-| `POST` | `/charges/{chargeId}/mock-pay` | Simular pago (MOCK) |
-| `POST` | `/charges/{chargeId}/unlock` | Issue unlock token |
-
-## Architecture Decisions
-
-- **DynamoDB** over RDS: serverless, pay-per-request, no cold-start penalty
-- **Idempotency table** with TTL: prevents duplicate webhook processing
-- **GSI on peyQrId**: webhook lookups by Pey's QR ID without scanning
-- **Mock mode**: full flow testable without Pey API credentials
-- **Separate from WordPress**: different prefixes, zero shared Lambda code
+- DynamoDB on-demand + GSI por `peyQrId` / `numRef`
+- Tabla de webhooks con TTL (idempotencia)
+- `MOCK_PAYMENTS=true` por defecto para demo
+- Prefijos `pasele-shopify-*` (cero overlap con WP)

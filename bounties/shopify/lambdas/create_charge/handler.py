@@ -1,9 +1,7 @@
-"""POST /charges — create a Pey CoDi QR charge for a Shopify order."""
+"""POST /charges — crea un cobro CoDi (Pey) ligado a una orden Shopify."""
 
 from __future__ import annotations
 
-import boto3
-from ddb import resource as ddb_resource
 import json
 import os
 import random
@@ -11,6 +9,7 @@ import time
 import uuid
 from decimal import Decimal
 
+from ddb import resource as ddb_resource
 from pey import create_codi_qr
 from response import bad_request, created, internal_error
 
@@ -22,23 +21,23 @@ def handler(event: dict, context) -> dict:
     try:
         body = json.loads(event.get("body") or "{}")
     except json.JSONDecodeError:
-        return bad_request("Invalid JSON body")
+        return bad_request("Cuerpo JSON inválido")
 
-    # Prefer MXN pesos (Pey). Accept legacy `amountCents` if sent.
+    # Preferimos MXN pesos (Pey). Aceptamos amountCents legado.
     if "amountCents" in body and "amount" not in body:
         amount = float(body["amountCents"]) / 100.0
     else:
         amount = body.get("amount")
 
-    concept = body.get("concept", "Pasele × Shopify · CoDi")
+    concept = str(body.get("concept") or "Pasele × Shopify · CoDi")[:40]
     order_id = body.get("orderId")
     shop = body.get("shop")
 
     if amount is None or not isinstance(amount, (int, float)):
-        return bad_request("'amount' is required (MXN pesos)")
+        return bad_request("'amount' es obligatorio (pesos MXN)")
     amount = float(amount)
     if amount <= 0:
-        return bad_request("'amount' must be positive")
+        return bad_request("'amount' debe ser mayor a 0")
 
     charge_id = f"ch_{uuid.uuid4().hex[:16]}"
     num_ref = str(random.randint(100000, 999999))
@@ -46,7 +45,7 @@ def handler(event: dict, context) -> dict:
     try:
         pey_resp = create_codi_qr(
             amount=amount,
-            concept=str(concept)[:40],
+            concept=concept,
             num_ref=num_ref,
             metadata={
                 "chargeId": charge_id,
@@ -56,8 +55,8 @@ def handler(event: dict, context) -> dict:
             },
         )
     except Exception as exc:
-        print(f"[ERROR] Pey create QR failed: {exc}")
-        return internal_error("Failed to create CoDi QR")
+        print(f"[ERROR] Falló crear QR Pey: {exc}")
+        return internal_error("No se pudo crear el QR CoDi")
 
     now_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     pey_qr_id = pey_resp.get("peyQrId") or pey_resp.get("id") or ""

@@ -1,32 +1,50 @@
 /**
- * Pasele CoDi — checkout / thank-you page styles.
+ * Pasele CoDi — estilos checkout / thank-you (es-MX).
  */
 
 .pasele-codi-wrapper {
-  max-width: 400px;
+  --pasele-ink: #1c1712;
+  --pasele-paper: #f7f0e6;
+  --pasele-brand: #0f6a5a;
+  --pasele-border: #cbbba3;
+  --pasele-muted: #6b5e50;
+  --pasele-ok: #1f7a3f;
+
+  max-width: 26rem;
   margin: 2rem auto;
-  padding: 1.5rem;
-  border: 1px solid #e2e2e8;
-  border-radius: 12px;
-  background: #fafafa;
+  padding: 1.5rem 1.25rem 1.75rem;
+  border: 1px solid var(--pasele-border);
+  border-radius: 1rem;
+  background:
+    radial-gradient(600px 200px at 10% 0%, color-mix(in oklab, var(--pasele-brand) 14%, transparent), transparent 60%),
+    var(--pasele-paper);
   text-align: center;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: var(--pasele-ink);
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+.pasele-codi-brand {
+  margin: 0 0 0.35rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--pasele-muted);
 }
 
 .pasele-codi-wrapper h3 {
-  margin-block-start: 0;
-  margin-block-end: 1rem;
-  font-size: 1.1rem;
-  color: #1a1a2e;
+  margin: 0 0 1rem;
+  font-size: 1.2rem;
+  font-weight: 650;
+  line-height: 1.25;
 }
 
 #pasele-qr-container {
   display: inline-block;
-  padding: 12px;
+  padding: 0.75rem;
   background: #fff;
-  border: 1px solid #e2e2e8;
-  border-radius: 8px;
-  margin-block-end: 1rem;
+  border: 1px solid var(--pasele-border);
+  border-radius: 0.75rem;
+  margin-bottom: 1rem;
 }
 
 #pasele-qr-container img,
@@ -35,49 +53,61 @@
 }
 
 .pasele-codi-amount {
-  font-size: 1.15rem;
-  margin-block-end: 0.5rem;
+  font-size: 1.05rem;
+  margin: 0 0 0.5rem;
 }
 
 .pasele-codi-status {
-  color: #666;
-  font-size: 0.9rem;
+  color: var(--pasele-muted);
+  font-size: 0.92rem;
+  margin: 0.25rem 0 0.75rem;
+}
+
+.pasele-codi-wrapper.is-paid .pasele-codi-status {
+  color: var(--pasele-ok);
+  font-weight: 600;
 }
 
 .pasele-codi-mock-note {
-  margin-block-start: 0.75rem;
-  padding: 0.5rem 0.75rem;
-  background: #fff8e1;
-  border: 1px solid #ffe082;
-  border-radius: 6px;
+  margin: 0.5rem 0 0.75rem;
+  padding: 0.55rem 0.75rem;
+  background: #fff8e8;
+  border: 1px solid #e8d3a8;
+  border-radius: 0.5rem;
   font-size: 0.85rem;
-  color: #795548;
+  color: #6a4f2a;
+}
+
+.pasele-codi-mock-btn,
+.pasele-codi-unlock-wrap .button {
+  margin-top: 0.35rem;
 }
 
 .pasele-codi-paid {
-  max-width: 400px;
+  max-width: 26rem;
   margin: 2rem auto;
   padding: 1.5rem;
-  border: 1px solid #c8e6c9;
-  border-radius: 12px;
-  background: #e8f5e9;
+  border: 1px solid color-mix(in oklab, var(--pasele-ok) 35%, white);
+  border-radius: 1rem;
+  background: color-mix(in oklab, var(--pasele-ok) 12%, white);
   text-align: center;
-}
-
-.pasele-codi-paid p {
-  margin: 0.5rem 0;
+  color: var(--pasele-ink);
 }
 
 .pasele-codi-unlock code {
   display: inline-block;
-  margin-block-start: 0.25rem;
-  padding: 0.3rem 0.75rem;
+  margin-top: 0.35rem;
+  padding: 0.35rem 0.85rem;
   background: #fff;
-  border: 1px solid #c8e6c9;
-  border-radius: 6px;
-  font-size: 1.3rem;
+  border: 1px solid var(--pasele-border);
+  border-radius: 0.5rem;
+  font-size: 1.25rem;
   font-weight: 700;
-  letter-spacing: 0.15em;
+  letter-spacing: 0.14em;
   font-variant-numeric: tabular-nums;
-  color: #2e7d32;
+  color: var(--pasele-brand);
+}
+
+.pasele-codi-unlock-wrap {
+  margin-top: 1rem;
 }

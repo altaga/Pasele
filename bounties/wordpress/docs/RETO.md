@@ -1,64 +1,70 @@
 # Reto WordPress / WooCommerce — Pasele CoDi
 
-## Descripción del reto
+## Descripción
 
-Construir un **plugin de WooCommerce** que permita a tiendas WordPress aceptar pagos con **CoDi (QR Banxico)** a través del **API de Pey**. El flujo completo:
+Plugin **WooCommerce** que acepta **CoDi (QR Banxico)** vía **API de Pey**, con backend serverless obligatorio del bounty.
 
-1. Cliente selecciona "Pago con CoDi (QR)" en checkout.
-2. El plugin llama al backend (Lambda + API Gateway) para crear un cobro CoDi.
-3. Se muestra un QR en la página de agradecimiento / pago.
-4. El cliente escanea desde su app bancaria.
-5. Pey envía un webhook `codi.qr.payment_received` al backend.
-6. El backend marca el cobro como pagado en DynamoDB.
-7. El plugin (polling) detecta el pago y marca el pedido como completado.
-8. Opcionalmente se genera un código de desbloqueo (casillero Pasele).
+1. Cliente elige «Pago con CoDi (QR)»
+2. Plugin → `POST /charges` → QR en thank-you
+3. Escaneo bancario (o simulación)
+4. Webhook `codi.qr.payment_received` → DynamoDB `paid`
+5. Polling AJAX → pedido pagado
+6. Opcional: código de casillero (`/unlock`)
 
-## Stack técnico (obligatorio por reglas del bounty)
+## Stack obligatorio
 
-| Componente | Tecnología |
+| Pieza | Tecnología |
 | --- | --- |
-| Infraestructura | **AWS CDK** (Python) — stack `PaseleWpBountyStack` |
-| Backend | **AWS Lambda** + **API Gateway** — handlers en **Python 3.12** |
-| Persistencia | **Amazon DynamoDB** — tabla `pasele-wp-charges` |
-| Frontend (tienda) | **Plugin WordPress/WooCommerce** — PHP 8.0+ |
-| Pagos | **API de Pey** — CoDi QR + webhook |
+| Infra | AWS CDK · stack `PaseleWpBountyStack` |
+| Backend | Lambda + API Gateway · Python 3.12 |
+| Datos | DynamoDB `pasele-wp-charges` |
+| Tienda | Plugin GPL-2.0+ · PHP 8.1+ · WC 7+ |
+| Pagos | Pey CoDi + Standard Webhooks |
 
-## Endpoints del API
+Detalle: [`arquitectura.md`](./arquitectura.md) · prueba: [`prueba.md`](./prueba.md).
 
-| Método | Ruta | Lambda | Descripción |
-| --- | --- | --- | --- |
-| `POST` | `/charges` | `create_charge` | Crea un cobro CoDi y devuelve chargeId + qrString |
-| `GET` | `/charges/{chargeId}` | `get_status` | Consulta el estado del cobro (pending/paid/unlocked) |
-| `POST` | `/charges/{chargeId}/mock-pay` | `mock_pay` | Simula un pago (solo con `MOCK_PAYMENTS=true`) |
-| `POST` | `/charges/{chargeId}/unlock` | `unlock` | Genera código de desbloqueo (casillero) |
-| `POST` | `/webhook/pey` | `webhook_pey` | Recibe webhook de Pey |
+## Endpoints
 
-## Esquema DynamoDB
+| Método | Ruta | Lambda |
+| --- | --- | --- |
+| `POST` | `/charges` | `create_charge` |
+| `GET` | `/charges/{chargeId}` | `get_status` |
+| `POST` | `/charges/{chargeId}/mock-pay` | `mock_pay` |
+| `POST` | `/charges/{chargeId}/unlock` | `unlock` |
+| `POST` | `/webhook/pey` | `webhook_pey` |
 
-Tabla única `pasele-wp-charges` con clave compuesta:
+## DynamoDB (single-table)
 
-| Tipo de registro | PK | SK |
+| Registro | PK | SK |
 | --- | --- | --- |
 | Cargo | `CHARGE#<uuid>` | `META` |
-| Desbloqueo | `CHARGE#<uuid>` | `UNLOCK` |
-| Webhook procesado | `WEBHOOK#<txnId>` | `META` |
+| Unlock | `CHARGE#<uuid>` | `UNLOCK` |
+| Webhook | `WEBHOOK#<txnId>` | `META` |
 
-GSIs: `GSI-NumRef` (numRef + SK), `GSI-PeyQrId` (peyQrId).
+GSI: `GSI-NumRef`, `GSI-PeyQrId`.
 
-## Diferencias con el bounty Shopify
+## Vs Shopify
 
-| Aspecto | Shopify (`bounties/shopify/`) | WordPress (`bounties/wordpress/`) |
+| | Shopify | WordPress |
 | --- | --- | --- |
-| Stack name | `pasele-shopify` | `pasele-wp-bounty` |
-| Prefijo recursos | `pasele-shopify-*` | `pasele-wp-*` |
-| DynamoDB table | `pasele-shopify-charges` | `pasele-wp-charges` |
-| Frontend | Shopify App (Remix + App Bridge) | WooCommerce gateway plugin (PHP) |
-| Integración | Shopify Payments API + webhooks | WC_Payment_Gateway + wp-admin AJAX |
+| Stack | `pasele-shopify` | `pasele-wp-bounty` |
+| Tabla | `pasele-shopify-Charges` | `pasele-wp-charges` |
+| Frontend | App Express | `WC_Payment_Gateway` |
+| Código compartido | Ninguno | Ninguno |
 
-## Criterios del hackatón cubiertos
+## Criterios cubiertos
 
-- **Uso de CoDi y del API de Pey (30%):** QR CoDi → pago → webhook → reacción.
-- **Impacto y relevancia (25%):** Permite a cualquier tienda WooCommerce en México aceptar CoDi sin intermediarios bancarios adicionales.
-- **Ejecución técnica (15%):** CDK, Lambda, DynamoDB, Gateway, webhook idempotente.
-- **Experiencia y diseño (15%):** QR inline en checkout, polling automático, estados claros.
-- **Originalidad (15%):** Integración casillero Pasele (unlock code) post-pago.
+| Criterio | Evidencia |
+| --- | --- |
+| CoDi + Pey | QR → webhook → pedido pagado |
+| Impacto | Cualquier Woo MXN puede cobrar CoDi |
+| Ejecución | CDK, Lambda, HPOS, AJAX con nonce |
+| UX | Thank-you con QR, estados y código legible |
+| Originalidad | Unlock de casillero Pasele post-pago |
+
+## Estado
+
+- [x] CDK + Lambdas + plugin 1.1.0
+- [x] Mock + Docker local
+- [x] Docs ES completas
+- [ ] Publicación WordPress.org (fuera de alcance del hackatón)

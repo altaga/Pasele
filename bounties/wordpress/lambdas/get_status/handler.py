@@ -29,6 +29,10 @@ def handler(event, _context):
             "status": charge["status"],
             "mock": charge.get("mock", False),
             "amount": charge.get("amount", 0),
+            "numRef": charge.get("numRef", ""),
+            "peyQrId": charge.get("peyQrId", ""),
+            "qrString": charge.get("qrString", ""),
+            "transactionId": charge.get("transactionId", ""),
             "paidAt": charge.get("paidAt"),
             "unlockCode": charge.get("unlockCode"),
         }

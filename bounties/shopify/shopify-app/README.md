@@ -1,41 +1,40 @@
-# Pasele × Shopify CoDi — App Frontend
+# App demo — Pasele × Shopify
 
-Minimal Node/Express app that shows a CoDi QR payment page for Shopify orders.
+UI + BFF Express para el bounty. El navegador **nunca** habla directo con Pey; solo con este servidor, que proxya al API (Lambda local o API Gateway).
 
-## Setup
+## Variables
+
+Copia `.env.example` → `.env`:
+
+| Variable | Default | Uso |
+| --- | --- | --- |
+| `PORT` | `3457` | Puerto HTTP |
+| `API_BASE_URL` | `http://127.0.0.1:4101` | Backend Pasele |
+| `FETCH_TIMEOUT_MS` | `15000` | Timeout hacia el API |
+
+En Docker Compose, `API_BASE_URL=http://shopify-api:8080`.
+
+## Arranque
 
 ```bash
-cd bounties/shopify/shopify-app
-cp .env.example .env
-# Edit .env → set API_BASE_URL to your CDK-deployed API Gateway URL
 npm install
 npm start
 ```
 
-Open `http://localhost:3456` in your browser.
+Abre http://127.0.0.1:3457
 
-## Shopify Partner Dashboard Setup
+## Rutas BFF
 
-1. Go to [partners.shopify.com](https://partners.shopify.com) → Apps → Create app
-2. Choose "Custom app" (or "Public app" for distribution)
-3. Set App URL to your tunnel (e.g. `https://your-tunnel.ngrok.io`)
-4. Set Allowed redirection URL(s) to `https://your-tunnel.ngrok.io/auth/callback`
-5. Copy the API key and secret into `.env`
-6. Update `shopify.app.toml` with your `client_id`
-7. Install on a development store for testing
+| Ruta app | Backend |
+| --- | --- |
+| `GET /api/health` | `GET /health` |
+| `POST /api/charges` | `POST /charges` |
+| `GET /api/charges/:id` | `GET /charges/:id` |
+| `POST /api/charges/:id/mock-pay` | igual |
+| `POST /api/charges/:id/unlock` | igual |
 
-## How It Works
+## Notas
 
-1. Merchant enters order ID + amount → "Generar QR CoDi"
-2. Frontend calls `POST /api/charges` → proxied to API Gateway → Lambda creates QR via Pey
-3. QR is displayed; page polls `GET /api/charges/{id}` every 2 seconds
-4. When Pey sends `codi.qr.payment_received` webhook → charge status flips to `paid`
-5. Merchant clicks "Generar token de desbloqueo" → `POST /api/charges/{id}/unlock`
-6. Unlock token is displayed (would trigger locker hardware in production)
-
-## Production Notes
-
-- Add Shopify App Bridge for embedded admin experience
-- Implement OAuth session tokens for multi-tenant auth
-- Replace polling with WebSocket or SSE for real-time updates
-- Connect unlock token to real locker/fulfillment API
+- Locale UI: `es-MX`
+- Validación de monto en el servidor
+- Sin secretos Pey en el cliente

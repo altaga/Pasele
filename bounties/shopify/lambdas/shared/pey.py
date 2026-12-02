@@ -1,7 +1,8 @@
 """Cliente real de Pey (CoDi) compartido por las lambdas de Shopify.
 
-Sin mock: si falta ``PEY_API_KEY`` se lanza ``PeyNotConfigured`` y el handler
-responde 503. La verificación de webhooks es fail-closed.
+La llave de Pey sale de AWS Secrets Manager (``PEY_SECRET_ID``) y nunca de
+variables de entorno en producción. Si falta, se lanza ``PeyNotConfigured`` y el
+handler responde 503. La verificación de webhooks es fail-closed.
 """
 
 from __future__ import annotations
@@ -9,12 +10,14 @@ from __future__ import annotations
 import os
 from typing import Any
 
+from config import SecretNotConfigured, pey_api_key
+
 PEY_DEFAULT_BASE = "https://api.pey.mx"
 PEY_TIMEOUT_SECONDS = 15
 
 
 class PeyNotConfigured(RuntimeError):
-    """Falta configuración real de Pey (p. ej. PEY_API_KEY)."""
+    """Falta la llave real de Pey (secreto PEY_SECRET_ID o PEY_API_KEY en desarrollo)."""
 
 
 class PeyUpstreamError(RuntimeError):
@@ -22,10 +25,10 @@ class PeyUpstreamError(RuntimeError):
 
 
 def _api_key() -> str:
-    key = os.environ.get("PEY_API_KEY", "").strip()
-    if not key:
-        raise PeyNotConfigured("PEY_API_KEY no está configurada")
-    return key
+    try:
+        return pey_api_key()
+    except SecretNotConfigured as exc:
+        raise PeyNotConfigured(str(exc)) from exc
 
 
 def create_codi_qr(

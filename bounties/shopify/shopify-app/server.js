@@ -14,21 +14,32 @@ const API_BASE = (process.env.API_BASE_URL || "http://127.0.0.1:4101").replace(
   ""
 );
 const FETCH_TIMEOUT_MS = Number(process.env.FETCH_TIMEOUT_MS || 15000);
+// Llave de comercio Shopify (pshp_…), emitida con ops/keys.py. Vive solo en el servidor.
+const PASELE_API_KEY = (process.env.PASELE_API_KEY || "").trim();
+const KEY_RE = /^pshp_(live|test)_[A-Za-z0-9_-]{43}$/;
 
 app.disable("x-powered-by");
 app.use(express.json({ limit: "32kb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
-async function proxyJson(res, method, apiPath, body) {
+async function proxyJson(res, method, apiPath, body, { authenticated = true } = {}) {
+  // Fail-closed: sin llave válida no se llama al API en rutas de comercio.
+  if (authenticated && !KEY_RE.test(PASELE_API_KEY)) {
+    return res.status(503).json({
+      error: "Falta PASELE_API_KEY válida en la configuración del servidor",
+    });
+  }
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
   try {
+    const headers = {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+    };
+    if (authenticated) headers.Authorization = `Bearer ${PASELE_API_KEY}`;
     const resp = await fetch(`${API_BASE}${apiPath}`, {
       method,
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-      },
+      headers,
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: ctrl.signal,
     });
@@ -56,7 +67,7 @@ async function proxyJson(res, method, apiPath, body) {
 }
 
 app.get("/api/health", async (_req, res) => {
-  return proxyJson(res, "GET", "/health");
+  return proxyJson(res, "GET", "/health", undefined, { authenticated: false });
 });
 
 app.post("/api/charges", async (req, res) => {

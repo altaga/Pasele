@@ -54,7 +54,8 @@ app.add_middleware(
 
 def _load_shopify_handler(module_dir: str) -> Callable:
     folder = LAMBDAS / module_dir
-    for helper in ("ddb", "pey", "response", "validation"):
+    # Orden: config antes que pey (pey lo importa); auth usa ddb.
+    for helper in ("ddb", "config", "auth", "response", "validation", "pey"):
         helper_path = folder / f"{helper}.py"
         if not helper_path.exists():
             continue

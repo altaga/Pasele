@@ -16,6 +16,7 @@ from aws_cdk import (
     aws_apigatewayv2_integrations as integrations,
     aws_dynamodb as dynamodb,
     aws_lambda as _lambda,
+    aws_secretsmanager as secretsmanager,
 )
 from constructs import Construct
 
@@ -61,12 +62,39 @@ class PaseleShopifyStack(cdk.Stack):
             time_to_live_attribute="ttl",
         )
 
+        # Llaves de comercio: hash SHA-256 por comercio; la llave en claro nunca se guarda.
+        api_keys_table = dynamodb.Table(
+            self,
+            "ApiKeysTable",
+            table_name="pasele-shopify-ApiKeys",
+            partition_key=dynamodb.Attribute(
+                name="keyHash", type=dynamodb.AttributeType.STRING
+            ),
+            billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
+            removal_policy=RemovalPolicy.RETAIN,
+            point_in_time_recovery_specification=dynamodb.PointInTimeRecoverySpecification(point_in_time_recovery_enabled=True),
+        )
+
+        # Secretos de Pey: el stack crea los contenedores SIN valor. El comercio carga la
+        # llave real en su cuenta (aws secretsmanager put-secret-value). Nada en el template.
+        pey_secret = secretsmanager.Secret(
+            self,
+            "PeyApiKeySecret",
+            description="Pasele Shopify: llave de API de Pey (cargar manualmente)",
+        )
+        webhook_secret = secretsmanager.Secret(
+            self,
+            "PeyWebhookSecret",
+            description="Pasele Shopify: secreto whsec_ del webhook de Pey (cargar manualmente)",
+        )
+
         shared_env = {
             "CHARGES_TABLE": charges_table.table_name,
             "PROCESSED_WEBHOOKS_TABLE": processed_webhooks_table.table_name,
-            "PEY_API_KEY": "",
+            "API_KEYS_TABLE": api_keys_table.table_name,
             "PEY_API_BASE": "https://api.pey.mx",
-            "PEY_WEBHOOK_SECRET": "",
+            "PEY_SECRET_ID": pey_secret.secret_name,
+            "PEY_WEBHOOK_SECRET_ID": webhook_secret.secret_name,
         }
 
         def _make_lambda(name: str, handler_dir: str, timeout: int = 15) -> _lambda.Function:
@@ -96,19 +124,20 @@ class PaseleShopifyStack(cdk.Stack):
         charges_table.grant_read_write_data(unlock_fn)
         processed_webhooks_table.grant_read_write_data(webhook_pey_fn)
 
+        # Autenticación: solo lectura de llaves, y solo en las rutas que autentican.
+        api_keys_table.grant_read_data(create_charge_fn)
+        api_keys_table.grant_read_data(get_status_fn)
+        api_keys_table.grant_read_data(unlock_fn)
+
+        # Secretos de Pey: cada función solo lee el que necesita.
+        pey_secret.grant_read(create_charge_fn)
+        webhook_secret.grant_read(webhook_pey_fn)
+
+        # Sin CORS: el único cliente es el BFF del comercio (servidor a servidor).
         api = apigwv2.HttpApi(
             self,
             "PaseleShopifyApi",
             api_name="pasele-shopify-api",
-            cors_preflight=apigwv2.CorsPreflightOptions(
-                allow_origins=["*"],
-                allow_methods=[
-                    apigwv2.CorsHttpMethod.GET,
-                    apigwv2.CorsHttpMethod.POST,
-                    apigwv2.CorsHttpMethod.OPTIONS,
-                ],
-                allow_headers=["Content-Type", "Authorization", "X-Shopify-Shop"],
-            ),
         )
 
         api.add_routes(
@@ -146,4 +175,17 @@ class PaseleShopifyStack(cdk.Stack):
             "WebhookUrl",
             value=f"{api.url}webhooks/pey",
             description="Pey webhook callback URL",
+        )
+        # Nombres de los secretos a cargar con: aws secretsmanager put-secret-value --secret-id <nombre>
+        CfnOutput(
+            self,
+            "PeyApiKeySecretName",
+            value=pey_secret.secret_name,
+            description="Secreto para la llave de API de Pey",
+        )
+        CfnOutput(
+            self,
+            "PeyWebhookSecretName",
+            value=webhook_secret.secret_name,
+            description="Secreto para el whsec_ del webhook de Pey",
         )

@@ -7,10 +7,11 @@ from typing import Any
 
 
 def _resp(status: int, body: Any, extra_headers: dict | None = None) -> dict:
+    # Sin CORS: el único cliente es el BFF del comercio (servidor a servidor).
     headers = {
         "Content-Type": "application/json",
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Shopify-Shop",
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
     }
     if extra_headers:
         headers.update(extra_headers)

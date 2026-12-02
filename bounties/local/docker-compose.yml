@@ -52,6 +52,7 @@ services:
       BOUNTY_ROOT: /bounties
       CHARGES_TABLE: pasele-shopify-Charges
       PROCESSED_WEBHOOKS_TABLE: pasele-shopify-ProcessedWebhooks
+      API_KEYS_TABLE: pasele-shopify-ApiKeys
     command: ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8080"]
     ports:
       - "4101:8080"
@@ -87,6 +88,7 @@ services:
       PORT: "3457"
       # Browser calls this host from your machine, so use published port
       API_BASE_URL: http://shopify-api:8080
+      PASELE_API_KEY: ${PASELE_API_KEY:-}
     command: sh -c "npm install && node server.js"
     ports:
       - "3457:3457"

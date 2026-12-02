@@ -44,7 +44,26 @@ cdk synth
 cdk deploy
 ```
 
-Salidas: `ApiUrl`, `WebhookUrl`. Los secretos de Pey se configuran en las Lambdas (`PEY_API_KEY`, `PEY_WEBHOOK_SECRET`). Sin ellos, los cobros y el webhook responden `503`; no hay modo simulado.
+Salidas: `ApiUrl`, `WebhookUrl`, `PeyApiKeySecretName`, `PeyWebhookSecretName`.
+
+### Configurar el comercio (en su propia cuenta AWS)
+
+1. **Llave de Pey** (en Secrets Manager, nunca en el template ni en el repo):
+   ```bash
+   aws secretsmanager put-secret-value --secret-id <PeyApiKeySecretName> --secret-string "<llave de Pey>"
+   aws secretsmanager put-secret-value --secret-id <PeyWebhookSecretName> --secret-string "whsec_..."
+   ```
+2. **Llave del comercio Shopify** (`pshp_live_…`), emitida con el CLI y guardada solo como hash SHA-256:
+   ```bash
+   set API_KEYS_TABLE=pasele-shopify-ApiKeys   # PowerShell: $env:API_KEYS_TABLE=...
+   python bounties/shopify/ops/keys.py issue --label "Tienda principal"
+   ```
+   La llave en claro se muestra una sola vez. Para revocarla: `python bounties/shopify/ops/keys.py revoke --key pshp_live_...`.
+3. **Shopify app (BFF)**: en `shopify-app/.env` define `API_BASE_URL=<ApiUrl>` y `PASELE_API_KEY=pshp_live_...`.
+
+Sin llave de Pey, los cobros responden `503`; sin `whsec_`, el webhook responde `503`. Sin `PASELE_API_KEY` válida, el BFF responde `503`. No hay modo simulado.
+
+La API no tiene CORS: el único cliente es el BFF del comercio (servidor a servidor), así que el navegador no llama a la API directamente.
 
 ### App local apuntando a AWS
 
@@ -62,7 +81,9 @@ npm start              # :3457
 | `POST` | `/charges` | Crea cobro + QR (`amount` en MXN) |
 | `GET` | `/charges/{chargeId}` | Estado |
 | `POST` | `/charges/{chargeId}/unlock` | Token casillero |
-| `POST` | `/webhooks/pey` | Callback Pey |
+| `POST` | `/webhooks/pey` | Callback Pey (firma Standard Webhooks, sin llave de comercio) |
+
+Las rutas de `/charges` exigen `Authorization: Bearer pshp_live_…`. Un cobro solo es visible para el comercio que lo creó; otro comercio recibe `404`, igual que si no existiera.
 
 ## Documentación
 
@@ -88,4 +109,5 @@ bounties/shopify/
 - DynamoDB on-demand + GSI por `peyQrId` / `numRef`
 - Tabla de webhooks con TTL (idempotencia)
 - Sin modo simulado: el pedido pasa a `paid` solo con el webhook firmado de Pey.
+- Autenticación por llave de comercio propia de Shopify (`pshp_`), independiente de la de WordPress (`psl_`). Solo se guarda el SHA-256.
 - Prefijos `pasele-shopify-*` (cero overlap con WP)

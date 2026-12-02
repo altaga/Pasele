@@ -84,6 +84,14 @@ def main() -> None:
 
     ensure_table(
         c,
+        TableName="pasele-shopify-ApiKeys",
+        AttributeDefinitions=[{"AttributeName": "keyHash", "AttributeType": "S"}],
+        KeySchema=[{"AttributeName": "keyHash", "KeyType": "HASH"}],
+        BillingMode="PAY_PER_REQUEST",
+    )
+
+    ensure_table(
+        c,
         TableName="pasele-wp-charges",
         AttributeDefinitions=[
             {"AttributeName": "PK", "AttributeType": "S"},

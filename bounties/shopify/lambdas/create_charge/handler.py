@@ -9,9 +9,10 @@ import time
 import uuid
 from decimal import Decimal, InvalidOperation
 
+from auth import AuthError, authenticate
 from ddb import resource as ddb_resource
 from pey import PeyNotConfigured, PeyUpstreamError, create_codi_qr
-from response import bad_gateway, bad_request, created, internal_error, service_unavailable
+from response import bad_gateway, bad_request, created, internal_error, service_unavailable, unauthorized
 from validation import ValidationError, clean_concept, parse_amount, validate_order_id, validate_shop
 
 dynamodb = ddb_resource()
@@ -42,6 +43,11 @@ def _parse_body(event: dict) -> dict:
 
 
 def handler(event: dict, context) -> dict:
+    try:
+        tenant_id = authenticate(event)
+    except AuthError:
+        return unauthorized("Llave de comercio inválida o ausente")
+
     try:
         body = _parse_body(event)
         amount = parse_amount(_amount_from_body(body))
@@ -80,6 +86,7 @@ def handler(event: dict, context) -> dict:
 
     item = {
         "chargeId": charge_id,
+        "tenantId": tenant_id,
         "numRef": num_ref,
         "peyQrId": pey_qr_id,
         "amount": Decimal(str(amount)),

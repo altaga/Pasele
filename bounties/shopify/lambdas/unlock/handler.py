@@ -14,8 +14,9 @@ import os
 import time
 import uuid
 
+from auth import AuthError, authenticate
 from ddb import resource as ddb_resource
-from response import bad_request, conflict, internal_error, not_found, ok
+from response import bad_request, conflict, internal_error, not_found, ok, unauthorized
 
 dynamodb = ddb_resource()
 charges_table = dynamodb.Table(os.environ["CHARGES_TABLE"])
@@ -34,6 +35,11 @@ def _already_issued(item: dict, charge_id: str) -> dict:
 
 
 def handler(event: dict, context) -> dict:
+    try:
+        tenant_id = authenticate(event)
+    except AuthError:
+        return unauthorized("Llave de comercio inválida o ausente")
+
     charge_id = (event.get("pathParameters") or {}).get("chargeId", "")
     if not charge_id:
         return bad_request("Falta el parámetro chargeId")
@@ -45,7 +51,8 @@ def handler(event: dict, context) -> dict:
         return internal_error("No se pudo leer el cobro")
 
     item = resp.get("Item")
-    if not item:
+    # Dueño por cobro (BOLA): sin esto cualquiera con un chargeId obtendría el token.
+    if not item or item.get("tenantId") != tenant_id:
         return not_found("Cobro no encontrado")
 
     if item.get("status") == "unlocked" and item.get("unlockToken"):

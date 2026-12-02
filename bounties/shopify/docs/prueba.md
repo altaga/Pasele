@@ -21,11 +21,24 @@ docker compose -f bounties/local/docker-compose.yml up --build
 $API = "http://127.0.0.1:4101"
 Invoke-RestMethod -Uri "$API/health"
 
-# Sin PEY_API_KEY en el gateway local: 503 explícito, no un cobro falso
-Invoke-RestMethod -Method POST -Uri "$API/charges" `
-  -ContentType "application/json" `
-  -Body '{"amount":1,"orderId":"5001","shop":"mi-tienda.myshopify.com"}'
+# Sin llave de comercio: 401
+Invoke-WebRequest -Method POST -Uri "$API/charges" -ContentType "application/json" -Body '{"amount":1,"orderId":"5001"}' -UseBasicParsing
+
+# Con llave de comercio (pshp_live_…) pero sin PEY_API_KEY en el gateway local: 503 explícito
+$h = @{ Authorization = "Bearer $env:PASELE_API_KEY" }
+Invoke-WebRequest -Method POST -Uri "$API/charges" -Headers $h -ContentType "application/json" -Body '{"amount":1,"orderId":"5001","shop":"mi-tienda.myshopify.com"}' -UseBasicParsing
 ```
+
+Para emitir una llave de comercio local contra DynamoDB Local (la tabla `pasele-shopify-ApiKeys` la crea `dynamodb-init`):
+
+```bash
+docker run --rm --add-host=host.docker.internal:host-gateway -v "<repo>/bounties/shopify/ops:/ops" -w /ops \
+  -e AWS_ENDPOINT_URL=http://host.docker.internal:8000 -e AWS_ACCESS_KEY_ID=local -e AWS_SECRET_ACCESS_KEY=local \
+  -e AWS_DEFAULT_REGION=us-east-1 -e API_KEYS_TABLE=pasele-shopify-ApiKeys \
+  python:3.12-slim sh -c "pip install -q boto3 && python keys.py issue --label 'Prueba local'"
+```
+
+Copia la llave que muestra (`pshp_live_…`) a `PASELE_API_KEY` en el entorno de `shopify-ui` antes de `docker compose up`. No la guardes en archivos del repo.
 
 Validaciones que deben responder `400`:
 
@@ -62,12 +75,16 @@ docker run --rm --add-host=host.docker.internal:host-gateway -v "<repo>:/repo" -
 1. `cd bounties/shopify/infra` → venv → `pip install -r requirements.txt`
 2. Vendor deps en cada carpeta de lambda (`pip install -r requirements.txt -t .`)
 3. `cdk deploy` → anotar `ApiUrl` / `WebhookUrl`
-4. Configurar `PEY_API_KEY` y `PEY_WEBHOOK_SECRET` en las Lambdas
-5. `shopify-app`: `API_BASE_URL=<ApiUrl>` → `npm start`
+4. Cargar la llave de Pey y el `whsec_` en Secrets Manager (`PeyApiKeySecretName`, `PeyWebhookSecretName` del output): `aws secretsmanager put-secret-value --secret-id <nombre> --secret-string "<valor>"`
+5. Emitir la llave de comercio: `python bounties/shopify/ops/keys.py issue --label "Tienda"` con `API_KEYS_TABLE=pasele-shopify-ApiKeys`
+6. `shopify-app/.env`: `API_BASE_URL=<ApiUrl>` y `PASELE_API_KEY=pshp_live_…` → `npm start`
 
 ## Checklist
 
 - [ ] Health 200
+- [ ] `POST /charges` sin llave de comercio → `401`; con llave de WordPress (`psl_`) → `401`
+- [ ] Llave revocada (`keys.py revoke`) → `401`
+- [ ] Cobro de otro comercio: `GET /charges/{id}` → `404`
 - [ ] Crear cobro sin llave de Pey → `503` (no un cobro falso)
 - [ ] Validaciones de monto, `orderId` y `shop` → `400`
 - [ ] Con llave real: QR visible y payload no vacío
@@ -80,8 +97,10 @@ docker run --rm --add-host=host.docker.internal:host-gateway -v "<repo>:/repo" -
 | Síntoma | Causa probable |
 | --- | --- |
 | 502 desde UI | API caído o `API_BASE_URL` apunta al host incorrecto en Docker |
-| 503 al crear cobro | Falta `PEY_API_KEY` (o `PEY_SECRET_ID` en AWS) |
-| 503 en webhook | Falta `PEY_WEBHOOK_SECRET` |
+| 401 desde UI | `PASELE_API_KEY` ausente, revocada o de otro producto (`psl_`) |
+| 503 desde UI | `PASELE_API_KEY` no configurada en el BFF |
+| 503 al crear cobro | Falta la llave de Pey (secreto `PEY_SECRET_ID` en AWS, o `PEY_API_KEY` en local) |
+| 503 en webhook | Falta el `whsec_` (secreto `PEY_WEBHOOK_SECRET_ID` en AWS, o `PEY_WEBHOOK_SECRET` en local) |
 | 401 en webhook | Firma inválida o reloj desfasado |
 | unlock 409 | Cobro aún `pending` |
 | tablas vacías | `dynamodb-init` no terminó |

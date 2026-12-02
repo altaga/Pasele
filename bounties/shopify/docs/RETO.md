@@ -31,7 +31,8 @@ Detalle: [`arquitectura.md`](./arquitectura.md).
 
 - Crear QR: `POST …/codi/qr` (monto en **MXN**)
 - Webhook: `codi.qr.payment_received` → `/webhooks/pey`
-- Verificación: Standard Webhooks si hay `PEY_WEBHOOK_SECRET`
+- Verificación: Standard Webhooks siempre; sin `whsec_` el webhook responde `503` (fail-closed)
+- Llave de Pey y `whsec_` en AWS Secrets Manager, cargados por el comercio; nunca en el repo
 - Idempotencia: tabla `ProcessedWebhooks` + TTL 7 días
 - Sin modo simulado: sin llave de Pey, los cobros responden `503`.
 
@@ -65,6 +66,8 @@ Detalle: [`arquitectura.md`](./arquitectura.md).
 - [x] CDK + Lambdas + DynamoDB + GSIs
 - [x] Webhook idempotente
 - [x] UI + BFF (sin modo simulado)
+- [x] Autenticación por llave de comercio (`pshp_`, hash SHA-256, revocable) y aislamiento por comercio
+- [x] Sin CORS abierto (la API solo la llama el BFF)
 - [x] Docs ES (README, RETO, arquitectura, prueba)
 - [ ] OAuth Shopify completo (no bloquea demo)
 - [ ] Hardware real de casillero

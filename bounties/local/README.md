@@ -35,7 +35,7 @@ Curl / PowerShell: ver [`../shopify/docs/prueba.md`](../shopify/docs/prueba.md).
 
 1. WP admin → Plugins: WooCommerce + **Pasele CoDi**  
 2. Pagos → Pasele CoDi → API `http://wordpress-api:8080`  
-3. Checkout con un cobro real de Pey (requiere `PEY_API_KEY` y `PEY_WEBHOOK_SECRET` en el gateway local) → QR → pago en la app bancaria → webhook → código de casillero. Sin llave de Pey el cobro responde 503; no hay pago simulado.
+3. Checkout con un cobro real de Pey (requiere `PEY_API_KEY` y `PEY_WEBHOOK_SECRET` en el gateway local, y `PASELE_API_KEY` en la UI de Shopify; esta última se emite con `bounties/shopify/ops/keys.py`) → QR → pago en la app bancaria → webhook → código de casillero. Sin llave de Pey el cobro responde 503; no hay pago simulado.
 
 Detalle: [`../wordpress/docs/prueba.md`](../wordpress/docs/prueba.md).
 

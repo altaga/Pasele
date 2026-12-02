@@ -16,6 +16,7 @@ import time
 from decimal import Decimal, InvalidOperation
 
 from boto3.dynamodb.conditions import Key
+from config import SecretNotConfigured, pey_webhook_secret
 from ddb import resource as ddb_resource
 from pey import verify_webhook_signature
 from response import bad_request, internal_error, ok, service_unavailable, unauthorized
@@ -24,18 +25,18 @@ from validation import amounts_match
 dynamodb = ddb_resource()
 charges_table = dynamodb.Table(os.environ["CHARGES_TABLE"])
 processed_table = dynamodb.Table(os.environ["PROCESSED_WEBHOOKS_TABLE"])
-WEBHOOK_SECRET: str = os.environ.get("PEY_WEBHOOK_SECRET", "")
 IDEMPOTENCY_TTL_SECONDS = 7 * 24 * 60 * 60
 
 
 def _verify(raw_body: str, headers: dict) -> bool:
+    """Lanza SecretNotConfigured si falta el secreto (el handler responde 503)."""
     headers_lc = {k.lower(): v for k, v in (headers or {}).items()}
     sig_headers = {
         "webhook-id": headers_lc.get("webhook-id", ""),
         "webhook-signature": headers_lc.get("webhook-signature", ""),
         "webhook-timestamp": headers_lc.get("webhook-timestamp", ""),
     }
-    return verify_webhook_signature(raw_body.encode("utf-8"), sig_headers, WEBHOOK_SECRET)
+    return verify_webhook_signature(raw_body.encode("utf-8"), sig_headers, pey_webhook_secret())
 
 
 def _claim(transaction_id: str) -> bool:
@@ -113,11 +114,12 @@ def _paid_amount(payload_amount) -> Decimal | None:
 
 
 def handler(event: dict, context) -> dict:
-    if not WEBHOOK_SECRET:
-        return service_unavailable("Webhook no configurado en el servidor")
-
     raw_body = event.get("body", "") or ""
-    if not _verify(raw_body, event.get("headers", {})):
+    try:
+        signature_ok = _verify(raw_body, event.get("headers", {}))
+    except SecretNotConfigured:
+        return service_unavailable("Webhook no configurado en el servidor")
+    if not signature_ok:
         return unauthorized("Firma de webhook inválida")
 
     try:

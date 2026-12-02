@@ -60,11 +60,15 @@ Evita procesar dos veces el mismo pago Pey.
 
 ## Seguridad
 
-- Secretos solo en env de Lambda / SSM (nunca en el plugin o el HTML).
-- El browser habla con Express; Express llama al API.
-- Webhook: firma Standard Webhooks siempre. Sin `PEY_WEBHOOK_SECRET` responde `503`; firma inválida `401`.
+- Llave de Pey: AWS Secrets Manager (`PEY_SECRET_ID`), cargada por el comercio. El stack no contiene valores. En desarrollo local se usa `PEY_API_KEY` del entorno (credencial real, nunca simulada).
+- `whsec_` del webhook: Secrets Manager (`PEY_WEBHOOK_SECRET_ID`). Cache de 300 s por proceso.
+- Autenticación del comercio: llave `pshp_live_<43>` emitida con `ops/keys.py`. Solo se guarda el SHA-256 en `pasele-shopify-ApiKeys` (PK `keyHash`, campo `revoked`, `tenantId`). Sin llave válida → `401`; llave revocada → `401`.
+- Autorización por objeto (BOLA): cada cobro guarda `tenantId`. Otro comercio recibe `404`, idéntico a "no existe". `get_status` no devuelve el token de desbloqueo; solo `unlock` lo entrega, y solo tras `paid`.
+- El browser habla con Express; Express llama al API con `Authorization: Bearer` desde `PASELE_API_KEY` (solo en servidor). Sin `PASELE_API_KEY` válida responde `503`.
+- Webhook: firma Standard Webhooks siempre. Sin `whsec_` responde `503`; firma inválida `401`.
 - No hay modo simulado: un cobro solo pasa a `paid` con el webhook firmado.
-- **Pendiente:** API Gateway tiene CORS con `allow_origins=["*"]` (`infra/stacks/shopify_stack.py`). El navegador no lo necesita porque el BFF es el único cliente; debe retirarse o restringirse antes de producción.
+- CORS: retirado. La API no tiene `Access-Control-Allow-Origin`; el único cliente es el BFF servidor a servidor.
+- Pendiente antes de producción: idempotencia por pedido en `create_charge` (WordPress ya la tiene con `ORDER#`); hoy un reintento del mismo `orderId` crea un QR nuevo.
 
 ## Separación de IP
 

@@ -8,14 +8,20 @@ from __future__ import annotations
 
 import os
 
+from auth import AuthError, authenticate
 from ddb import resource as ddb_resource
-from response import bad_request, internal_error, not_found, ok
+from response import bad_request, internal_error, not_found, ok, unauthorized
 
 dynamodb = ddb_resource()
 charges_table = dynamodb.Table(os.environ["CHARGES_TABLE"])
 
 
 def handler(event: dict, context) -> dict:
+    try:
+        tenant_id = authenticate(event)
+    except AuthError:
+        return unauthorized("Llave de comercio inválida o ausente")
+
     charge_id = (event.get("pathParameters") or {}).get("chargeId", "")
     if not charge_id:
         return bad_request("Falta el parámetro chargeId")
@@ -27,7 +33,8 @@ def handler(event: dict, context) -> dict:
         return internal_error("No se pudo leer el cobro")
 
     item = resp.get("Item")
-    if not item:
+    # Dueño por cobro (BOLA): otro comercio recibe 404, igual que un cobro inexistente.
+    if not item or item.get("tenantId") != tenant_id:
         return not_found("Cobro no encontrado")
 
     qr = item.get("qrString") or item.get("qrData") or ""

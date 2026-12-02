@@ -8,7 +8,7 @@
 
 Ejecución (desde la raíz del repo):
     AWS_ENDPOINT_URL=http://host.docker.internal:8000 AWS_ACCESS_KEY_ID=local \
-    AWS_SECRET_ACCESS_KEY=local python -m unittest bounties/tests/test_shopify_engine.py
+    AWS_SECRET_ACCESS_KEY=local python -m unittest discover -s bounties/shopify/tests -p "test_*.py" -v
 """
 
 from __future__ import annotations
@@ -25,10 +25,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-BOUNTIES = Path(__file__).resolve().parents[1]
-SHOPIFY_LAMBDAS = BOUNTIES / "shopify" / "lambdas"
+BOUNTIES = Path(__file__).resolve().parents[1]  # bounties/shopify
+SHOPIFY_LAMBDAS = BOUNTIES / "lambdas"
 SHOPIFY_SHARED = SHOPIFY_LAMBDAS / "shared"
-SHOPIFY_OPS = BOUNTIES / "shopify" / "ops"
+SHOPIFY_OPS = BOUNTIES / "ops"
 
 INTEGRATION = bool(os.environ.get("AWS_ENDPOINT_URL"))
 HELPERS = ("ddb", "config", "auth", "response", "validation", "pey")

@@ -69,7 +69,7 @@ Los tests cubren la firma Standard Webhooks, el rechazo de firmas inválidas, la
 # Backend Python + integración DynamoDB Local
 docker run --rm --add-host=host.docker.internal:host-gateway -v "<repo>:/repo" -w /repo \
   -e AWS_ENDPOINT_URL=http://host.docker.internal:8000 -e AWS_ACCESS_KEY_ID=local -e AWS_SECRET_ACCESS_KEY=local \
-  python:3.12-slim sh -c "pip install -q -r bounties/wordpress/lambdas/requirements.txt fastapi httpx && python -m unittest discover -s bounties/tests -p 'test_*.py' -v"
+  python:3.12-slim sh -c "pip install -q -r bounties/shopify/lambdas/webhook_pey/requirements.txt && python -m unittest discover -s bounties/shopify/tests -p 'test_*.py' -v"
 
 # App BFF Node (8 pruebas)
 docker run --rm -v "<repo>/bounties/shopify/shopify-app:/app" -w /app node:22-alpine \

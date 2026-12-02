@@ -6,7 +6,7 @@ Esta guía separa lo que se puede verificar **sin** llave de Pey (estructura, se
 
 ```bash
 docker run --rm --add-host=host.docker.internal:host-gateway -v "<repo>:/repo" -w /repo python:3.12-slim \
-  sh -c "pip install -q -r bounties/wordpress/lambdas/requirements.txt && python -m unittest discover -s bounties/tests -p 'test_*.py'"
+  sh -c "pip install -q -r bounties/wordpress/lambdas/requirements.txt && python -m unittest discover -s bounties/wordpress/tests -p 'test_*.py'"
 ```
 
 Con DynamoDB Local en `localhost:8000` añade `-e AWS_ENDPOINT_URL=http://host.docker.internal:8000 -e AWS_ACCESS_KEY_ID=local -e AWS_SECRET_ACCESS_KEY=local`. Sin ese endpoint, las pruebas de integración se omiten (se reportan como `skipped`).
@@ -74,7 +74,7 @@ Sin llave de Pey real, el paso 7 no llega a «pagado»: el pedido queda en esper
 
 ## 5 · Checklist
 
-- [x] Tests Python: 66 OK (contrato 2026 del plugin + DynamoDB Local; ejecutado 2 dic 2026)
+- [x] Tests Python WordPress: 28 OK (motor, contrato 2026 del plugin, firma de webhook, DynamoDB Local; ejecutado 2 dic 2026)
 - [x] Registro del método en Checkout Blocks y en WooCommerce (verificado en vivo con WooCommerce 9.8.5)
 - [ ] Checkout en navegador: pedido → QR → confirmación (pendiente)
 - [ ] Cobro real con Pey y webhook firmado (pendiente de llave real de Pey)

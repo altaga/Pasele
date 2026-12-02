@@ -15,7 +15,7 @@ import re
 import unittest
 from pathlib import Path
 
-PLUGIN_DIR = Path(__file__).resolve().parents[1] / "wordpress" / "plugin" / "pasele-codi"
+PLUGIN_DIR = Path(__file__).resolve().parents[1] / "plugin" / "pasele-codi"
 
 
 class WordPressPlugin2026ContractTests(unittest.TestCase):

@@ -69,7 +69,7 @@ GSI: `GSI-NumRef`, `GSI-PeyQrId`.
 - [x] Backend: `whoami`, cobros idempotentes, unlock, webhook firmado, validación de entrada, ownership, throttling y PITR
 - [x] Plugin 1.3.0: `WC_Payment_Gateway` + integración Checkout Blocks (`AbstractPaymentMethodType` + JS `registerPaymentMethod`), HPOS, `Requires Plugins: woocommerce`, cifrado libsodium, reconciliación Action Scheduler, `wp_safe_remote_*`, política de privacidad, ZIP (`dist/pasele-codi-1.3.0.zip`)
 - [x] Verificado en WordPress 6.7.2 + WooCommerce 9.8.5 local: registro en `WC_Payment_Gateways`, registro en `PaymentMethodRegistry` de Checkout Blocks, compatibilidad HPOS y Blocks declarada, fail-closed sin llave de comercio
-- [x] Pruebas Python: 66 en suite global (incluye contrato 2026 del plugin e integración con DynamoDB Local)
+- [x] Pruebas Python WordPress: 28 (motor, contrato 2026 del plugin, firma de webhook; integración con DynamoDB Local)
 - [x] Lint PHP (9 archivos) y JS
 - [ ] Cobro real de extremo a punta con llave de Pey (pendiente de credenciales reales de Pey)
 - [ ] Prueba de checkout completa en navegador (crear pedido → QR → webhook real → pedido pagado)

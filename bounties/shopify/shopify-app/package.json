@@ -2,7 +2,7 @@
   "name": "pasele-shopify-codi",
   "version": "1.1.0",
   "private": true,
-  "description": "Pasele × Shopify — demo de cobro CoDi (Bounty Hackatón México 2026)",
+  "description": "Pasele × Shopify — BFF de cobro CoDi (Bounty Hackatón México 2026)",
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",

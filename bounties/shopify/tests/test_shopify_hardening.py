@@ -1,10 +1,11 @@
-"""Pruebas de endurecimiento de los bounties (Shopify y WordPress).
+"""Pruebas de endurecimiento del bounty Shopify.
 
 Sin mocks: la validación se prueba directamente y la firma Standard Webhooks
 se genera y verifica con la librería real `standardwebhooks`.
 
 Ejecución (desde la raíz del repo):
-    python -m unittest discover -s bounties/tests -p "test_*.py" -v
+    pip install -r bounties/shopify/lambdas/webhook_pey/requirements.txt
+    python -m unittest discover -s bounties/shopify/tests -p "test_*.py" -v
 """
 
 from __future__ import annotations
@@ -19,9 +20,8 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 
-BOUNTIES = Path(__file__).resolve().parents[1]
-SHOPIFY_SHARED = BOUNTIES / "shopify" / "lambdas" / "shared"
-WP_SHARED = BOUNTIES / "wordpress" / "lambdas" / "shared"
+BOUNTIES = Path(__file__).resolve().parents[1]  # bounties/shopify
+SHOPIFY_SHARED = BOUNTIES / "lambdas" / "shared"
 sys.path.insert(0, str(SHOPIFY_SHARED))
 
 from validation import (  # noqa: E402
@@ -102,16 +102,13 @@ class AmountsMatchTests(unittest.TestCase):
 
 
 class SharedCopiesTests(unittest.TestCase):
-    """Las copias de validation.py en cada Lambda de Shopify deben ser idénticas a su fuente.
-
-    WordPress es un entregable independiente y no comparte archivos con Shopify.
-    """
+    """Las copias de validation.py en cada Lambda de Shopify deben ser idénticas a su fuente."""
 
     def test_lambda_copies_are_identical(self) -> None:
         source = SHOPIFY_SHARED / "validation.py"
         copies = [
-            BOUNTIES / "shopify" / "lambdas" / "create_charge" / "validation.py",
-            BOUNTIES / "shopify" / "lambdas" / "webhook_pey" / "validation.py",
+            BOUNTIES / "lambdas" / "create_charge" / "validation.py",
+            BOUNTIES / "lambdas" / "webhook_pey" / "validation.py",
         ]
         for copy in copies:
             with self.subTest(copy=str(copy)):
@@ -166,65 +163,6 @@ class WebhookSignatureTests(unittest.TestCase):
 
     def test_missing_headers_rejected(self) -> None:
         self.assertFalse(self.pey.verify_webhook_signature(b"{}", {}, self.secret))
-
-
-class WordPressWebhookSignatureTests(unittest.TestCase):
-    """Regresión: standardwebhooks v1 devuelve el dict ya parseado; el handler debe aceptarlo."""
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        try:
-            from standardwebhooks import Webhook  # noqa: F401
-            import boto3  # noqa: F401
-        except ImportError as exc:  # pragma: no cover
-            raise unittest.SkipTest("standardwebhooks/boto3 no instalados") from exc
-        import importlib.util
-
-        wp_dir = BOUNTIES / "wordpress" / "lambdas"
-        sys.path.insert(0, str(wp_dir))
-        spec = importlib.util.spec_from_file_location(
-            "pasele_wp_webhook_handler", wp_dir / "webhook_pey" / "handler.py"
-        )
-        assert spec and spec.loader
-        cls.module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(cls.module)
-        cls.secret = "whsec_" + base64.b64encode(b"clave-de-prueba-wp-0123456789abcdef").decode()
-
-    def setUp(self) -> None:
-        self._old = os.environ.get("PEY_WEBHOOK_SECRET")
-        os.environ["PEY_WEBHOOK_SECRET"] = self.secret
-
-    def tearDown(self) -> None:
-        if self._old is None:
-            os.environ.pop("PEY_WEBHOOK_SECRET", None)
-        else:
-            os.environ["PEY_WEBHOOK_SECRET"] = self._old
-
-    def _signed(self, body: str) -> dict[str, str]:
-        from standardwebhooks import Webhook
-
-        ts = datetime.now(timezone.utc)
-        return {
-            "webhook-id": "msg_wp_test",
-            "webhook-timestamp": str(int(ts.timestamp())),
-            "webhook-signature": Webhook(self.secret).sign("msg_wp_test", ts, body),
-        }
-
-    def test_valid_signature_returns_payload_dict(self) -> None:
-        body = json.dumps({"type": "codi.qr.payment_received", "transactionId": "t1", "amount": 150})
-        payload = self.module._verify_signature(body, self._signed(body))
-        self.assertIsInstance(payload, dict)
-        self.assertEqual(payload["transactionId"], "t1")
-
-    def test_tampered_body_returns_none(self) -> None:
-        body = json.dumps({"type": "codi.qr.payment_received", "transactionId": "t1", "amount": 150})
-        headers = self._signed(body)
-        self.assertIsNone(self.module._verify_signature(body.replace("150", "1"), headers))
-
-    def test_missing_secret_raises_runtime_error(self) -> None:
-        os.environ.pop("PEY_WEBHOOK_SECRET", None)
-        with self.assertRaises(RuntimeError):
-            self.module._verify_signature("{}", {})
 
 
 if __name__ == "__main__":

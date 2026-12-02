@@ -21,9 +21,9 @@ import unittest
 from decimal import Decimal
 from pathlib import Path
 
-BOUNTIES = Path(__file__).resolve().parents[1]
-WP_LAMBDAS = BOUNTIES / "wordpress" / "lambdas"
-WP_OPS = BOUNTIES / "wordpress" / "ops"
+BOUNTIES = Path(__file__).resolve().parents[1]  # bounties/wordpress
+WP_LAMBDAS = BOUNTIES / "lambdas"
+WP_OPS = BOUNTIES / "ops"
 
 for _k in ("PEY_API_KEY", "PEY_SECRET_ID", "PEY_WEBHOOK_SECRET", "PEY_WEBHOOK_SECRET_ID"):
     os.environ.pop(_k, None)

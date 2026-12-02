@@ -74,7 +74,10 @@ Sin llave de Pey real, el paso 7 no llega a «pagado»: el pedido queda en esper
 
 ## 5 · Checklist
 
-- [ ] Tests Python: 42 OK (con DynamoDB Local, sin `skipped`)
+- [x] Tests Python: 66 OK (contrato 2026 del plugin + DynamoDB Local; ejecutado 2 dic 2026)
+- [x] Registro del método en Checkout Blocks y en WooCommerce (verificado en vivo con WooCommerce 9.8.5)
+- [ ] Checkout en navegador: pedido → QR → confirmación (pendiente)
+- [ ] Cobro real con Pey y webhook firmado (pendiente de llave real de Pey)
 - [ ] `php -l` OK en todos los archivos del plugin
 - [ ] `node --check` OK en `pasele-codi-checkout.js`
 - [ ] ZIP generado con carpeta raíz `pasele-codi/`

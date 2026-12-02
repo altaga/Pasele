@@ -23,7 +23,7 @@ flowchart TB
 
 | Capa | Tecnología | Responsabilidad |
 | --- | --- | --- |
-| Tienda | PHP 8.1+, WooCommerce 7+, HPOS | UI, meta del pedido, AJAX con nonce y clave del pedido |
+| Tienda | WordPress 6.5+, PHP 8.1+, WooCommerce 8.5+, HPOS, Checkout Blocks | UI, meta del pedido, AJAX con nonce y clave del pedido |
 | Cliente API (plugin) | `Pasele_CoDi_API` | HTTP al backend, sin redirecciones, Bearer, errores tipados |
 | Secretos (plugin) | `Pasele_CoDi_Secrets` | Llave de comercio cifrada con libsodium |
 | Backend | Lambda Python 3.12 + API Gateway REST | Auth por llave, cobros, webhook, unlock |
@@ -112,4 +112,5 @@ Prefijos `pasele-wp-*`. Sin código compartido con `bounties/shopify`.
 - `numRef` de 6 dígitos puede colisionar a volumen alto.
 - **El backend no consulta a Pey para confirmar pagos.** `GET /charges` lee DynamoDB; solo el webhook firmado pasa un cobro a `paid`. Si Pey no entrega el evento, el pedido queda en espera. Un reconciliador contra un endpoint de estado de Pey requiere confirmar ese endpoint en la documentación de Pey; no está implementado.
 - El reconciliador del plugin solo aplica en WooCommerce pagos ya confirmados por el backend, en pedidos de las últimas 24 h.
-- No hay prueba E2E con WooCommerce real ni con llave de Pey real en esta entrega.
+- **Verificado en vivo (local):** WordPress 6.7.2 + WooCommerce 9.8.5 + `pasele-codi` 1.3.0: registro en `WC_Payment_Gateways` y en el `PaymentMethodRegistry` de Checkout Blocks, HPOS y Blocks declarados, fail-closed sin llave.
+- **No verificado todavía:** recorrido de checkout en navegador (pedido → QR → confirmación) y cobro real con Pey (webhook firmado con llave real). Ninguno de los dos está probado en esta entrega.

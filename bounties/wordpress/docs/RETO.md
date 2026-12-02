@@ -18,7 +18,7 @@ Plugin **WooCommerce** que acepta **CoDi (QR Banxico)** vía **API de Pey**, con
 | Infra | AWS CDK · stack `PaseleWpBountyStack` |
 | Backend | Lambda + API Gateway REST · Python 3.12 |
 | Datos | DynamoDB `pasele-wp-charges` |
-| Tienda | Plugin GPL-2.0+ · PHP 8.1+ · WooCommerce 7+ · HPOS |
+| Tienda | Plugin GPL-2.0+ · WordPress 6.5+ · PHP 8.1+ · WooCommerce 8.5+ · HPOS · Checkout Blocks |
 | Pagos | Pey CoDi + Standard Webhooks |
 
 Detalle: [`arquitectura.md`](./arquitectura.md) · prueba: [`prueba.md`](./prueba.md).

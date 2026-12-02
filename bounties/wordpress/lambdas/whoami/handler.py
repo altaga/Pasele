@@ -15,7 +15,7 @@ from shared.config import SecretNotConfigured, pey_api_key, pey_webhook_secret
 from shared.response import ok, unauthorized
 
 logger = logging.getLogger(__name__)
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 
 
 def _configured(getter) -> bool:

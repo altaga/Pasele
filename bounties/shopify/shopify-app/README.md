@@ -1,4 +1,4 @@
-# App demo — Pasele × Shopify
+# App — Pasele × Shopify
 
 UI + BFF Express para el bounty. El navegador **nunca** habla directo con Pey; solo con este servidor, que proxya al API (Lambda local o API Gateway).
 
@@ -30,7 +30,6 @@ Abre http://127.0.0.1:3457
 | `GET /api/health` | `GET /health` |
 | `POST /api/charges` | `POST /charges` |
 | `GET /api/charges/:id` | `GET /charges/:id` |
-| `POST /api/charges/:id/mock-pay` | igual |
 | `POST /api/charges/:id/unlock` | igual |
 
 ## Notas

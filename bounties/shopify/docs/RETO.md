@@ -24,7 +24,6 @@ Detalle: [`arquitectura.md`](./arquitectura.md).
 | `lambdas/create_charge` | Python 3.12 | QR CoDi + persistencia |
 | `lambdas/webhook_pey` | Python 3.12 | Firma + idempotencia + `paid` |
 | `lambdas/get_status` | Python 3.12 | Polling |
-| `lambdas/mock_pay` | Python 3.12 | Demo sin Pey |
 | `lambdas/unlock` | Python 3.12 | Token casillero |
 | `shopify-app/` | Node / Express | UI es-MX + BFF |
 
@@ -34,13 +33,13 @@ Detalle: [`arquitectura.md`](./arquitectura.md).
 - Webhook: `codi.qr.payment_received` → `/webhooks/pey`
 - Verificación: Standard Webhooks si hay `PEY_WEBHOOK_SECRET`
 - Idempotencia: tabla `ProcessedWebhooks` + TTL 7 días
-- Demo: `MOCK_PAYMENTS=true`
+- Sin modo simulado: sin llave de Pey, los cobros responden `503`.
 
 ## Flujo de demo
 
 1. Merchant abre la app → orden + monto → QR
-2. Cliente paga (o **Simular pago**)
-3. Webhook / mock → `paid`
+2. Cliente paga con su app bancaria CoDi
+3. Webhook firmado de Pey → `paid`
 4. **Emitir token** → casillero / fulfillment
 
 ## Diferencia vs WordPress
@@ -58,14 +57,14 @@ Detalle: [`arquitectura.md`](./arquitectura.md).
 | CoDi + Pey (~30%) | QR → pago → webhook → reacción |
 | Impacto (~25%) | Pickup / casillero en México sin fricción de tarjeta |
 | Ejecución (~15%) | CDK, Lambda, DynamoDB, idempotencia |
-| UX (~15%) | UI es-MX, estados claros, mock-pay |
+| UX (~15%) | UI es-MX, estados claros, errores explícitos |
 | Originalidad (~15%) | Token de casillero post-pago |
 
 ## Estado
 
 - [x] CDK + Lambdas + DynamoDB + GSIs
 - [x] Webhook idempotente
-- [x] Mock mode + UI + BFF
+- [x] UI + BFF (sin modo simulado)
 - [x] Docs ES (README, RETO, arquitectura, prueba)
 - [ ] OAuth Shopify completo (no bloquea demo)
 - [ ] Hardware real de casillero

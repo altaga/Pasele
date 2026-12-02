@@ -36,7 +36,7 @@ pip install -r requirements.txt
 
 # Vendor deps por lambda (PowerShell)
 cd ../lambdas
-foreach ($d in "create_charge","webhook_pey","get_status","unlock","mock_pay") {
+foreach ($d in "create_charge","webhook_pey","get_status","unlock") {
   pip install -r "$d/requirements.txt" -t $d
 }
 cd ../infra
@@ -44,7 +44,7 @@ cdk synth
 cdk deploy
 ```
 
-Salidas: `ApiUrl`, `WebhookUrl`. Configura `PEY_API_KEY`, `PEY_WEBHOOK_SECRET` y `MOCK_PAYMENTS` en las Lambdas.
+Salidas: `ApiUrl`, `WebhookUrl`. Los secretos de Pey se configuran en las Lambdas (`PEY_API_KEY`, `PEY_WEBHOOK_SECRET`). Sin ellos, los cobros y el webhook responden `503`; no hay modo simulado.
 
 ### App local apuntando a AWS
 
@@ -61,7 +61,6 @@ npm start              # :3457
 | --- | --- | --- |
 | `POST` | `/charges` | Crea cobro + QR (`amount` en MXN) |
 | `GET` | `/charges/{chargeId}` | Estado |
-| `POST` | `/charges/{chargeId}/mock-pay` | Demo sin Pey real |
 | `POST` | `/charges/{chargeId}/unlock` | Token casillero |
 | `POST` | `/webhooks/pey` | Callback Pey |
 
@@ -88,5 +87,5 @@ bounties/shopify/
 
 - DynamoDB on-demand + GSI por `peyQrId` / `numRef`
 - Tabla de webhooks con TTL (idempotencia)
-- `MOCK_PAYMENTS=true` por defecto para demo
+- Sin modo simulado: el pedido pasa a `paid` solo con el webhook firmado de Pey.
 - Prefijos `pasele-shopify-*` (cero overlap con WP)

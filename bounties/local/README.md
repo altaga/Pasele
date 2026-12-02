@@ -16,7 +16,7 @@ La primera vez tarda (pull de imágenes + `npm install` + setup WP).
 
 | Qué | URL |
 | --- | --- |
-| Shopify UI (demo CoDi) | http://127.0.0.1:3457 |
+| Shopify UI (CoDi) | http://127.0.0.1:3457 |
 | Shopify API health | http://127.0.0.1:4101/health |
 | WordPress | http://127.0.0.1:8085 |
 | WP admin | http://127.0.0.1:8085/wp-admin · `admin` / `adminadmin` |
@@ -26,7 +26,7 @@ La primera vez tarda (pull de imágenes + `npm install` + setup WP).
 
 1. Abre http://127.0.0.1:3457  
 2. Orden + monto MXN → **Generar QR CoDi**  
-3. **Simular pago** → `paid`  
+3. Pago real en la app bancaria (requiere llave de Pey) → webhook firmado → `paid`  
 4. **Emitir token de casillero**
 
 Curl / PowerShell: ver [`../shopify/docs/prueba.md`](../shopify/docs/prueba.md).

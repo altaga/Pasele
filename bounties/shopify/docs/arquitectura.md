@@ -11,14 +11,12 @@ flowchart LR
   UI["Shopify App<br/>Express :3457"] -->|BFF /api/*| GW["API Gateway<br/>o gateway local"]
   GW --> LC["create_charge"]
   GW --> LS["get_status"]
-  GW --> LM["mock_pay"]
   GW --> LU["unlock"]
   GW --> LW["webhook_pey"]
   LC --> Pey["API Pey /codi/qr"]
   Pey -->|codi.qr.payment_received| LW
   LC --> DDB[(DynamoDB Charges)]
   LS --> DDB
-  LM --> DDB
   LU --> DDB
   LW --> DDB
   LW --> IDEM[(ProcessedWebhooks)]
@@ -28,9 +26,9 @@ flowchart LR
 
 | Pieza | Rol |
 | --- | --- |
-| `infra/` | CDK Python: HTTP API, 5 Lambdas, 2 tablas, IAM |
+| `infra/` | CDK Python: HTTP API, 4 Lambdas, 2 tablas, IAM |
 | `lambdas/*` | Handlers Python 3.12 (copia local de `ddb`/`pey`/`response` por asset) |
-| `shopify-app/` | UI demo + BFF Express (no expone secretos Pey al browser) |
+| `shopify-app/` | UI + BFF Express (no expone secretos Pey al browser) |
 | `local/` (repo) | DynamoDB Local + mismo código Lambda vía FastAPI |
 
 ## Modelo de datos
@@ -43,7 +41,7 @@ flowchart LR
 | `numRef` | Referencia 6 dígitos · GSI |
 | `peyQrId` | Id QR Pey · GSI |
 | `status` | `pending` → `paid` → `unlocked` |
-| `qrString` | Payload Banxico / mock |
+| `qrString` | Payload CoDi devuelto por Pey |
 | `unlockToken` | Token de casillero |
 | `transactionId` | Idempotencia de pago |
 
@@ -57,7 +55,6 @@ Evita procesar dos veces el mismo pago Pey.
 | --- | --- | --- |
 | `POST` | `/charges` | Body: `amount` (MXN), `orderId`, `shop`, `concept` |
 | `GET` | `/charges/{chargeId}` | Polling UI |
-| `POST` | `/charges/{chargeId}/mock-pay` | Solo si `MOCK_PAYMENTS=true` |
 | `POST` | `/charges/{chargeId}/unlock` | Requiere `paid` |
 | `POST` | `/webhooks/pey` | Firma Standard Webhooks si hay secreto |
 
@@ -65,8 +62,9 @@ Evita procesar dos veces el mismo pago Pey.
 
 - Secretos solo en env de Lambda / SSM (nunca en el plugin o el HTML).
 - El browser habla con Express; Express llama al API.
-- Webhook: verificación HMAC salvo modo mock.
-- CORS abierto en demo; en producción restringir orígenes Shopify.
+- Webhook: firma Standard Webhooks siempre. Sin `PEY_WEBHOOK_SECRET` responde `503`; firma inválida `401`.
+- No hay modo simulado: un cobro solo pasa a `paid` con el webhook firmado.
+- **Pendiente:** API Gateway tiene CORS con `allow_origins=["*"]` (`infra/stacks/shopify_stack.py`). El navegador no lo necesita porque el BFF es el único cliente; debe retirarse o restringirse antes de producción.
 
 ## Separación de IP
 

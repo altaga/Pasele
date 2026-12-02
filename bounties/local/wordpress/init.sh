@@ -26,10 +26,15 @@ if ! wp core is-installed --allow-root 2>/dev/null; then
     --allow-root
 fi
 
-wp plugin install woocommerce --activate --allow-root || true
+# Pin WooCommerce 9.8.5 (compatible with wordpress:6.7-php8.2-apache; newer WC requires WP 7.0+)
+wp plugin install woocommerce --version=9.8.5 --activate --allow-root || true
 wp plugin activate pasele-codi --allow-root || true
 
+# Allow http:// to local Docker DNS (wordpress-api) in development only
+wp config set PASELE_CODI_ALLOW_HTTP true --raw --allow-root || true
+
 # WooCommerce basic pages / options (idempotent-ish)
+wp option update woocommerce_currency 'MXN' --allow-root || true
 wp option update woocommerce_onboarding_profile '{"skipped":true}' --format=json --allow-root || true
 wp option update woocommerce_coming_soon 'no' --allow-root || true
 wp option update woocommerce_task_list_hidden 'yes' --allow-root || true

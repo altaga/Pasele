@@ -62,9 +62,12 @@ add_filter( 'woocommerce_payment_gateways', static function ( array $gateways ):
 	return $gateways;
 } );
 
-add_action( 'plugins_loaded', static function (): void {
+/**
+ * Carga idempotente de clases núcleo cuando WooCommerce ya está disponible.
+ */
+function pasele_codi_load_core(): bool {
 	if ( ! class_exists( 'WC_Payment_Gateway' ) ) {
-		return;
+		return false;
 	}
 
 	require_once PASELE_CODI_PLUGIN_DIR . 'includes/class-pasele-codi-secrets.php';
@@ -72,23 +75,35 @@ add_action( 'plugins_loaded', static function (): void {
 	require_once PASELE_CODI_PLUGIN_DIR . 'includes/class-wc-gateway-pasele-codi.php';
 	require_once PASELE_CODI_PLUGIN_DIR . 'includes/class-pasele-codi-reconciler.php';
 
+	return true;
+}
+
+add_action( 'plugins_loaded', static function (): void {
+	if ( ! pasele_codi_load_core() ) {
+		return;
+	}
+
 	Pasele_CoDi_Reconciler::register();
 }, 11 );
 
 /**
  * Registro del método de pago en WooCommerce Checkout Blocks.
+ *
+ * Nota de orden de hooks: `woocommerce_blocks_loaded` puede dispararse en
+ * `plugins_loaded` prioridad 10 (antes que nuestra carga en prioridad 11), por lo
+ * que diferimos la comprobación de clases a `woocommerce_blocks_payment_method_type_registration`.
  */
 add_action( 'woocommerce_blocks_loaded', static function (): void {
 	if ( ! class_exists( \Automattic\WooCommerce\Blocks\Payments\Integrations\AbstractPaymentMethodType::class ) ) {
 		return;
 	}
-	if ( ! class_exists( 'WC_Gateway_Pasele_CoDi' ) ) {
-		return;
-	}
-	require_once PASELE_CODI_PLUGIN_DIR . 'includes/class-pasele-codi-blocks.php';
 	add_action(
 		'woocommerce_blocks_payment_method_type_registration',
 		static function ( \Automattic\WooCommerce\Blocks\Payments\PaymentMethodRegistry $registry ): void {
+			if ( ! pasele_codi_load_core() ) {
+				return;
+			}
+			require_once PASELE_CODI_PLUGIN_DIR . 'includes/class-pasele-codi-blocks.php';
 			$registry->register( new Pasele_CoDi_Blocks() );
 		}
 	);

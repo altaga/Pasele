@@ -61,14 +61,32 @@ Validaciones que deben responder `400`:
 5. `POST /charges/{chargeId}/unlock` → `unlockToken` no vacío; `status = unlocked`.
 6. Un segundo `unlock` devuelve el mismo token.
 
-## Verificación automatizada de firma e idempotencia
+## Verificación automatizada (Python + Node BFF)
 
-Los tests cubren la firma Standard Webhooks, el rechazo de firmas inválidas, la deduplicación por `transactionId` y la transición condicionada, sin enviar eventos falsos a un sistema en ejecución:
+Los tests cubren la firma Standard Webhooks, el rechazo de firmas inválidas, la idempotencia atómica de cobros (`Idempotency-Key` / `orderId`: `200` + `Idempotent-Replayed: true`, `409` si cambia el monto, liberación del claim si Pey falla), la deduplicación por `transactionId` y los controles del BFF (HMAC de cumplimiento, Session Token JWT HS256, anti-SSRF, CSP, CSRF `Sec-Fetch-Site`, rate limit `429` y fail-closed `503`):
 
 ```bash
-docker run --rm --add-host=host.docker.internal:host-gateway -v "<repo>:/repo" -w /repo python:3.12-slim \
-  sh -c "pip install -q -r bounties/wordpress/lambdas/requirements.txt && python -m unittest discover -s bounties/tests -p 'test_*.py'"
+# Backend Python + integración DynamoDB Local
+docker run --rm --add-host=host.docker.internal:host-gateway -v "<repo>:/repo" -w /repo \
+  -e AWS_ENDPOINT_URL=http://host.docker.internal:8000 -e AWS_ACCESS_KEY_ID=local -e AWS_SECRET_ACCESS_KEY=local \
+  python:3.12-slim sh -c "pip install -q -r bounties/wordpress/lambdas/requirements.txt fastapi httpx && python -m unittest discover -s bounties/tests -p 'test_*.py' -v"
+
+# App BFF Node (8 pruebas)
+docker run --rm -v "<repo>/bounties/shopify/shopify-app:/app" -w /app node:22-alpine \
+  sh -c "npm install --no-audit --no-fund -s && npm test"
 ```
+
+### Variables de entorno del BFF (`shopify-app/.env`)
+
+- `PASELE_API_KEY`: llave `pshp_live_…` (obligatoria para `/api/charges*`; sin ella responde `503`).
+- `API_BASE_URL`: URL del backend (`https://` en producción; bloquea IPs privadas y `169.254.0.0/16`).
+- `ALLOW_HTTP_DEV`: `true` únicamente en desarrollo local con hosts locales (`127.0.0.1`, `localhost`, `shopify-api`, `host.docker.internal`).
+- `SHOPIFY_API_SECRET`: secreto del app para verificar `X-Shopify-Hmac-Sha256` en `POST /webhooks/shopify/compliance` (sin él responde `503`). El endpoint devuelve `200` sin lógica de borrado porque la app no guarda PII de compradores.
+
+### Alcance de pruebas y límites
+
+- **Pendiente de llave real de Pey:** las pruebas de QR y pago de extremo a punta contra Pey real todavía no se han ejecutado.
+- **No implementado:** flujo de instalación OAuth de Shopify y extensión nativa de Shopify Payments (`payments.offsite.render` / mTLS / Payments Apps API). `shopify.app.toml` es una plantilla sin `client_id` y sin validar con Shopify CLI.
 
 ## Opción B · CDK en AWS
 

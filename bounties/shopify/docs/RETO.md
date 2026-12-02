@@ -63,11 +63,14 @@ Detalle: [`arquitectura.md`](./arquitectura.md).
 
 ## Estado
 
-- [x] CDK + Lambdas + DynamoDB + GSIs
-- [x] Webhook idempotente
-- [x] UI + BFF (sin modo simulado)
+- [x] CDK + 4 Lambdas + 4 tablas DynamoDB (`Charges`, `ProcessedWebhooks`, `ApiKeys`, `Idempotency`) + GSIs + throttling + PITR
+- [x] Idempotencia atómica de cobros (`Idempotency-Key` / `orderId`) y deduplicación de webhooks (`ProcessedWebhooks`)
+- [x] UI + BFF endurecido (CSP estricta sin inline, CSRF `Sec-Fetch-Site`, rate limit, anti-SSRF, sin modo simulado)
 - [x] Autenticación por llave de comercio (`pshp_`, hash SHA-256, revocable) y aislamiento por comercio
 - [x] Sin CORS abierto (la API solo la llama el BFF)
+- [x] Webhook de cumplimiento Shopify (`/webhooks/shopify/compliance` con HMAC-SHA256; sin borrado porque no guarda PII) + verificador JWT HS256 de Session Tokens
 - [x] Docs ES (README, RETO, arquitectura, prueba)
-- [ ] OAuth Shopify completo (no bloquea demo)
+- [ ] Prueba de pago QR de extremo a punta con Pey real (pendiente de API key real de Pey)
+- [ ] Flujo de instalación OAuth Shopify (el comercio configura su llave `pshp_` en el BFF)
+- [ ] Extensión nativa Shopify Payments (`payments.offsite.render`, Payments Apps GraphQL API y mTLS — requiere aprobación de Shopify Payments Partner; no implementada)
 - [ ] Hardware real de casillero

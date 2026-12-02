@@ -1,5 +1,10 @@
-# Manifiesto de aplicación Shopify (estándar 2026)
-# Referencia: https://shopify.dev/docs/apps/build/cli-for-apps/app-configuration
+# PLANTILLA de manifiesto de aplicación Shopify (estándar 2026)
+# IMPORTANTE:
+# - Este archivo es una plantilla de referencia: falta `client_id` (lo asigna el Partner Dashboard)
+#   y NO ha sido validado contra el esquema de Shopify CLI (`shopify app config link`).
+# - Este entregable corre como BFF independiente con llave de comercio (`pshp_`), sin OAuth ni
+#   extensión nativa de Shopify Payments (que requiere aprobación de Payments Partner + mTLS).
+# - Referencia: https://shopify.dev/docs/apps/build/cli-for-apps/app-configuration
 #
 # NOTA DE CLASIFICACIÓN 2026:
 # - Las Payments Apps oficiales de Shopify NO deben ser embebidas (`embedded = false`).

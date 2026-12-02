@@ -26,17 +26,18 @@ flowchart LR
 
 | Pieza | Rol |
 | --- | --- |
-| `infra/` | CDK Python: HTTP API, 4 Lambdas, 2 tablas, IAM |
-| `lambdas/*` | Handlers Python 3.12 (copia local de `ddb`/`pey`/`response` por asset) |
+| `infra/` | CDK Python: HTTP API (con throttling), 4 Lambdas, 4 tablas DynamoDB, Secrets Manager, IAM |
+| `lambdas/*` | Handlers Python 3.12 (copia local de `ddb`/`pey`/`response`/`auth`/`config`/`validation` por asset) |
 | `shopify-app/` | UI + BFF Express (no expone secretos Pey al browser) |
 | `local/` (repo) | DynamoDB Local + mismo código Lambda vía FastAPI |
 
 ## Modelo de datos
 
-**Tabla `pasele-shopify-Charges`** (PK `chargeId`)
+**Tabla `pasele-shopify-Charges`** (PK `chargeId`, PITR, `RETAIN`)
 
 | Campo | Uso |
 | --- | --- |
+| `tenantId` | Propietario del cobro (aislamiento BOLA) |
 | `amount` | MXN (Decimal) |
 | `numRef` | Referencia 6 dígitos · GSI |
 | `peyQrId` | Id QR Pey · GSI |
@@ -48,6 +49,14 @@ flowchart LR
 **Tabla `pasele-shopify-ProcessedWebhooks`** (PK `transactionId`, TTL 7d)
 
 Evita procesar dos veces el mismo pago Pey.
+
+**Tabla `pasele-shopify-ApiKeys`** (PK `keyHash`, PITR, `RETAIN`)
+
+Guarda únicamente el hash SHA-256 de cada llave `pshp_live_…` junto con `tenantId`, `label` y `revoked`.
+
+**Tabla `pasele-shopify-Idempotency`** (PK `idempotencyKey`, PITR, `RETAIN`)
+
+Clave `tenantId#<Idempotency-Key|order:orderId>` con transición atómica `creating` → `created`. Si un reintento coincide en monto responde `200` + `Idempotent-Replayed: true`; si el monto difiere responde `409 Conflict`; si Pey falla el claim se libera.
 
 ## Contratos HTTP
 
@@ -66,11 +75,11 @@ Evita procesar dos veces el mismo pago Pey.
 - Idempotencia de cobros (estándar Shopify Payments): tabla `pasele-shopify-Idempotency` (PK `tenantId#clave`, sin expiración, PITR). Acepta cabecera `Idempotency-Key` o usa `order:<orderId>`. Reintento con mismo monto → `200` (`Idempotent-Replayed: true`); mismo key con otro monto → `409 Conflict`. Si Pey falla, el claim temporal se libera.
 - Autorización por objeto (BOLA): cada cobro guarda `tenantId`. Otro comercio recibe `404`, idéntico a "no existe". `get_status` no devuelve el token de desbloqueo; solo `unlock` lo entrega, y solo tras `paid`.
 - BFF Express (`shopify-app/server.js`): CSP estricta sin `unsafe-inline`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, defensa CSRF (`Sec-Fetch-Site` + `Content-Type: application/json`), rate limiting en mutaciones (`429` + `Retry-After`), validación anti-SSRF de `API_BASE_URL` (bloquea `169.254.0.0/16` y redes privadas en producción), y fail-closed `503` si falta `PASELE_API_KEY`.
-- Cumplimiento Shopify 2026: `POST /webhooks/shopify/compliance` verifica `X-Shopify-Hmac-Sha256` sobre cuerpo crudo con `timingSafeEqual` (`customers/data_request`, `customers/redact`, `shop/redact`; fail-closed `503` si falta `SHOPIFY_API_SECRET`). `lib/shopify-auth.js` incluye verificador JWT HS256 de Session Tokens (bloquea `alg: none`, valida `aud`/`exp`/`dest`/`iss`).
+- Cumplimiento Shopify 2026: `POST /webhooks/shopify/compliance` verifica `X-Shopify-Hmac-Sha256` sobre cuerpo crudo con `timingSafeEqual` (`customers/data_request`, `customers/redact`, `shop/redact`; fail-closed `503` si falta `SHOPIFY_API_SECRET`). Devuelve `200` sin lógica de borrado porque esta app no almacena PII de compradores (solo `chargeId`, monto, referencia CoDi y `orderId`); si en el futuro se almacenara PII, habrá que añadir borrado/exportación real. `lib/shopify-auth.js` incluye verificador JWT HS256 de Session Tokens (bloquea `alg: none`, valida `aud`/`exp`/`dest`/`iss`).
 - Webhook de Pey: firma Standard Webhooks siempre. Sin `whsec_` responde `503`; firma inválida `401`.
 - No hay modo simulado: un cobro solo pasa a `paid` con el webhook firmado.
 - CORS: retirado. La API no tiene `Access-Control-Allow-Origin`; el único cliente es el BFF servidor a servidor.
-- Límites de plataforma Shopify: activar `payments.offsite.render` y la Payments Apps GraphQL API (`paymentSessionResolve`/`Reject`) en el checkout nativo de Shopify requiere aprobación oficial de Shopify Payments Partner y mTLS con el CA de Shopify.
+- Alcance respecto a Shopify Payments: este módulo se entrega como **BFF independiente con llave de comercio (`pshp_`)**, sin flujo de instalación OAuth. La extensión nativa de Shopify Payments (`payments.offsite.render`, Payments Apps GraphQL API `paymentSessionResolve`/`Reject` y mTLS con CA de Shopify) **no está implementada** y requiere aprobación oficial de Shopify Payments Partner. `shopify.app.toml` es una plantilla (sin `client_id`, pendiente de validar con Shopify CLI).
 
 ## Separación de IP
 

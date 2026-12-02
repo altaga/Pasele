@@ -3,33 +3,39 @@
  * Plugin Name:       Pasele CoDi
  * Plugin URI:        https://github.com/altaga/Pasele
  * Description:       Pasarela WooCommerce para cobros CoDi (QR). Conecta tu tienda con el backend Pasele desplegado en tu cuenta AWS, que usa tu propia llave de comercio de Pey.
- * Version:           1.2.0
- * Requires at least: 6.0
+ * Version:           1.3.0
+ * Requires at least: 6.5
  * Requires PHP:      8.1
+ * Requires Plugins:  woocommerce
  * Author:            Pasele · Hackatón México 2026
  * Author URI:        https://hackatonmexico.com/
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       pasele-codi
  * Domain Path:       /languages
- * WC requires at least: 7.0
- * WC tested up to:   9.6
+ * WC requires at least: 8.5
+ * WC tested up to:   9.8
  */
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'PASELE_CODI_VERSION', '1.2.0' );
+define( 'PASELE_CODI_VERSION', '1.3.0' );
 define( 'PASELE_CODI_PLUGIN_FILE', __FILE__ );
 define( 'PASELE_CODI_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'PASELE_CODI_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
 /**
- * Compatibilidad HPOS (tablas personalizadas de pedidos).
+ * Compatibilidad oficial WooCommerce: HPOS y Cart/Checkout Blocks.
  */
 add_action( 'before_woocommerce_init', static function (): void {
 	if ( class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
 		\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility(
 			'custom_order_tables',
+			PASELE_CODI_PLUGIN_FILE,
+			true
+		);
+		\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility(
+			'cart_checkout_blocks',
 			PASELE_CODI_PLUGIN_FILE,
 			true
 		);
@@ -68,6 +74,39 @@ add_action( 'plugins_loaded', static function (): void {
 
 	Pasele_CoDi_Reconciler::register();
 }, 11 );
+
+/**
+ * Registro del método de pago en WooCommerce Checkout Blocks.
+ */
+add_action( 'woocommerce_blocks_loaded', static function (): void {
+	if ( ! class_exists( \Automattic\WooCommerce\Blocks\Payments\Integrations\AbstractPaymentMethodType::class ) ) {
+		return;
+	}
+	if ( ! class_exists( 'WC_Gateway_Pasele_CoDi' ) ) {
+		return;
+	}
+	require_once PASELE_CODI_PLUGIN_DIR . 'includes/class-pasele-codi-blocks.php';
+	add_action(
+		'woocommerce_blocks_payment_method_type_registration',
+		static function ( \Automattic\WooCommerce\Blocks\Payments\PaymentMethodRegistry $registry ): void {
+			$registry->register( new Pasele_CoDi_Blocks() );
+		}
+	);
+} );
+
+/**
+ * Texto sugerido para la política de privacidad de WordPress (Herramientas → Privacidad).
+ */
+add_action( 'admin_init', static function (): void {
+	if ( ! function_exists( 'wp_add_privacy_policy_content' ) ) {
+		return;
+	}
+	$content = '<p>' . esc_html__(
+		'Al elegir Pago con CoDi (Pasele), esta tienda envía el número de pedido, el monto en MXN y el concepto del pedido al backend de cobros CoDi operado por el comercio para generar el código QR y confirmar el pago con Pey. No se recopilan ni almacenan datos de tarjeta bancaria.',
+		'pasele-codi'
+	) . '</p>';
+	wp_add_privacy_policy_content( 'Pasele CoDi', wp_kses_post( $content ) );
+} );
 
 /**
  * Activación/desactivación: el job de reconciliación se gestiona con Action Scheduler.

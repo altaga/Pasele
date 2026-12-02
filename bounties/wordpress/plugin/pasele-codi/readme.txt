@@ -1,10 +1,10 @@
 === Pasele CoDi ===
 Contributors: pasele
 Tags: woocommerce, codi, mexico, pagos, pey, qr
-Requires at least: 6.0
-Tested up to: 6.7
+Requires at least: 6.5
+Tested up to: 6.8
 Requires PHP: 8.1
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,16 +15,20 @@ Pasarela WooCommerce para cobros CoDi (QR). Conecta tu tienda con el backend Pas
 Pasele CoDi cobra pedidos WooCommerce con un QR CoDi generado por el backend de tu comercio.
 El plugin solo necesita dos datos: la URL del backend (salida del despliegue CDK) y tu llave de comercio `psl_live_…`.
 
+* Compatible con **WooCommerce Checkout Blocks** (predeterminado en WooCommerce moderno) y Checkout clásico
+* Compatible con **HPOS** (almacenamiento de pedidos de alto rendimiento)
+* Declara dependencia nativa `Requires Plugins: woocommerce`
 * Checkout en español (México), solo MXN (configurable)
-* Compatible con HPOS (almacenamiento de pedidos personalizado)
 * La llave de comercio se guarda cifrada (libsodium) y nunca se muestra de nuevo
+* Sin `<script>` inline en el HTML de checkout (compatible con CSP estricta y WordPress Plugin Check)
+* Registro estructurado opcional en WooCommerce → Estado → Registros (`wc_get_logger`, sin llaves)
 * Aplica pagos confirmados por el backend también si el cliente cierra la página (Action Scheduler cada 5 minutos)
 * Sin modo simulado: el pedido solo pasa a pagado cuando el backend confirma el cobro con Pey
 * Código de acceso (casillero) solo después de confirmar el pago
 
 == Requirements ==
 
-* WooCommerce 7.0 o superior (con Action Scheduler activo, incluido en WooCommerce)
+* WordPress 6.5 o superior y WooCommerce 8.5 o superior (con Action Scheduler activo, incluido en WooCommerce)
 * PHP 8.1 o superior con la extensión sodium (libsodium)
 * URL base `https` del backend desplegado en tu cuenta AWS
 * Llave de comercio `psl_live_…` emitida por tu backend
@@ -76,6 +80,14 @@ Ejemplo, notificar a un sistema externo cuando el pedido se paga:
 Para webhooks salientes de pedidos hacia otras herramientas, WooCommerce ya incluye WooCommerce → Ajustes → Avanzado → Webhooks (evento `order.updated`), sin código adicional.
 
 == Changelog ==
+
+= 1.3.0 =
+* Integración oficial con WooCommerce Cart & Checkout Blocks (`AbstractPaymentMethodType` + `registerPaymentMethod` en `assets/js/pasele-codi-blocks.js`) y declaración `cart_checkout_blocks`.
+* Encabezado nativo `Requires Plugins: woocommerce` (WordPress 6.5+) y texto sugerido en Herramientas → Privacidad (`wp_add_privacy_policy_content`).
+* Eliminado el `<script>` inline en la página de agradecimiento: configuración pasada vía atributos `data-*` (compatible con CSP estricta y Plugin Check).
+* Protección SSRF en producción con `wp_safe_remote_*` y cabecera `Idempotency-Key` en creación de cobros.
+* Registro estructurado opcional vía `wc_get_logger()` (sin credenciales) y reemplazo de `wc_reduce_stock_levels()` por `wc_maybe_reduce_stock_levels()`.
+* Estilos actualizados a tokens OKLCH, propiedades lógicas CSS y accesibilidad WCAG 2.2 AA (`:focus-visible`, objetivos táctiles ≥44px, `prefers-reduced-motion`).
 
 = 1.2.0 =
 * Motor de cobros rediseñado: el plugin ya no conoce la llave de Pey; solo usa la llave de comercio Pasele y la URL del backend.

@@ -94,6 +94,12 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 				'label'   => __( 'Ocultar el método si la moneda de la tienda no es MXN', 'pasele-codi' ),
 				'default' => 'yes',
 			],
+			'debug_log'    => [
+				'title'       => __( 'Registro de diagnóstico', 'pasele-codi' ),
+				'type'        => 'checkbox',
+				'label'       => __( 'Guardar eventos de cobro en WooCommerce → Estado → Registros (nunca registra llaves)', 'pasele-codi' ),
+				'default'     => 'no',
+			],
 		];
 	}
 
@@ -236,6 +242,27 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 		return $this->api;
 	}
 
+	/**
+	 * Registro estructurado en WooCommerce (wc_get_logger). Nunca escribe llaves ni tokens.
+	 *
+	 * @param array<string,scalar> $context Datos no sensibles (order_id, charge_id, status).
+	 */
+	private function log( string $level, string $message, array $context = [] ): void {
+		if ( 'error' !== $level && 'yes' !== $this->get_option( 'debug_log', 'no' ) ) {
+			return;
+		}
+		if ( ! function_exists( 'wc_get_logger' ) ) {
+			return;
+		}
+		$logger = wc_get_logger();
+		$ctx    = array_merge( [ 'source' => 'pasele-codi' ], $context );
+		if ( method_exists( $logger, $level ) ) {
+			$logger->{$level}( $message, $ctx );
+		} else {
+			$logger->info( $message, $ctx );
+		}
+	}
+
 	// ── Checkout ────────────────────────────────────────────────────
 
 	public function process_payment( $order_id ): array {
@@ -250,6 +277,12 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 			return [ 'result' => 'success', 'redirect' => $this->get_return_url( $order ) ];
 		}
 
+		$total = (float) $order->get_total();
+		if ( $total <= 0 ) {
+			wc_add_notice( __( 'El monto del pedido debe ser mayor a cero para cobrar con CoDi.', 'pasele-codi' ), 'error' );
+			return [ 'result' => 'failure' ];
+		}
+
 		$concept = (string) apply_filters(
 			'pasele_codi_concept',
 			/* translators: %s: order number */
@@ -257,8 +290,13 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 			$order
 		);
 
-		$result = $this->build_api()->create_charge( (int) $order_id, (float) $order->get_total(), $concept );
+		$result = $this->build_api()->create_charge( (int) $order_id, $total, $concept );
 		if ( is_wp_error( $result ) ) {
+			$this->log(
+				'error',
+				'Error al crear cobro CoDi: ' . $result->get_error_code(),
+				[ 'order_id' => (int) $order_id ]
+			);
 			wc_add_notice(
 				/* translators: %s: error */
 				sprintf( __( 'No se pudo crear el cobro CoDi: %s', 'pasele-codi' ), $result->get_error_message() ),
@@ -270,6 +308,7 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 		$charge_id = sanitize_text_field( (string) ( $result['chargeId'] ?? '' ) );
 		$qr_string = (string) ( $result['qrString'] ?? '' );
 		if ( '' === $charge_id || '' === $qr_string ) {
+			$this->log( 'error', 'Backend devolvió cobro incompleto', [ 'order_id' => (int) $order_id ] );
 			wc_add_notice( __( 'El backend no devolvió el cobro completo.', 'pasele-codi' ), 'error' );
 			return [ 'result' => 'failure' ];
 		}
@@ -283,10 +322,18 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 		);
 		$order->save();
 
-		wc_reduce_stock_levels( $order_id );
+		if ( function_exists( 'wc_maybe_reduce_stock_levels' ) ) {
+			wc_maybe_reduce_stock_levels( $order_id );
+		}
 		if ( WC()->cart ) {
 			WC()->cart->empty_cart();
 		}
+
+		$this->log(
+			'info',
+			'Cobro CoDi creado',
+			[ 'order_id' => (int) $order_id, 'charge_id' => $charge_id ]
+		);
 
 		do_action( 'pasele_codi_charge_created', $order, $charge_id, $qr_string );
 
@@ -310,8 +357,29 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 		}
 
 		$nonce = wp_create_nonce( self::AJAX_NONCE_PREFIX . (int) $order_id );
+		$i18n  = wp_json_encode(
+			[
+				'waiting'       => __( 'Esperando pago…', 'pasele-codi' ),
+				'paid'          => __( '¡Pago recibido!', 'pasele-codi' ),
+				'expired'       => __( 'Tiempo de espera agotado. Recarga la página si ya pagaste.', 'pasele-codi' ),
+				'error'         => __( 'No se pudo consultar el estado. Reintentando…', 'pasele-codi' ),
+				'unlockLabel'   => __( 'Código de acceso', 'pasele-codi' ),
+				'unlockPending' => __( 'El código aún no está disponible.', 'pasele-codi' ),
+			]
+		);
 		?>
-		<section id="pasele-codi-pay" class="pasele-codi-wrapper" aria-live="polite">
+		<section
+			id="pasele-codi-pay"
+			class="pasele-codi-wrapper"
+			aria-live="polite"
+			data-charge-id="<?php echo esc_attr( $charge_id ); ?>"
+			data-qr-string="<?php echo esc_attr( $qr_string ); ?>"
+			data-ajax-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>"
+			data-nonce="<?php echo esc_attr( $nonce ); ?>"
+			data-order-id="<?php echo esc_attr( (string) (int) $order_id ); ?>"
+			data-order-key="<?php echo esc_attr( (string) $order->get_order_key() ); ?>"
+			data-i18n="<?php echo esc_attr( (string) $i18n ); ?>"
+		>
 			<h3><?php echo esc_html__( 'Escanea el QR para pagar con CoDi', 'pasele-codi' ); ?></h3>
 			<div id="pasele-qr-container" role="img" aria-label="<?php echo esc_attr__( 'Código QR CoDi', 'pasele-codi' ); ?>"></div>
 			<p class="pasele-codi-amount">
@@ -326,23 +394,6 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 				<p class="pasele-codi-unlock" id="pasele-unlock-code" hidden></p>
 			</div>
 		</section>
-		<script>
-			window.paseleCoDiConfig = {
-				chargeId: <?php echo wp_json_encode( $charge_id ); ?>,
-				qrString: <?php echo wp_json_encode( $qr_string ); ?>,
-				ajaxUrl: <?php echo wp_json_encode( admin_url( 'admin-ajax.php' ) ); ?>,
-				nonce: <?php echo wp_json_encode( $nonce ); ?>,
-				orderId: <?php echo (int) $order_id; ?>,
-				orderKey: <?php echo wp_json_encode( $order->get_order_key() ); ?>,
-				i18n: {
-					waiting: <?php echo wp_json_encode( __( 'Esperando pago…', 'pasele-codi' ) ); ?>,
-					paid: <?php echo wp_json_encode( __( '¡Pago recibido!', 'pasele-codi' ) ); ?>,
-					expired: <?php echo wp_json_encode( __( 'Tiempo de espera agotado. Recarga la página si ya pagaste.', 'pasele-codi' ) ); ?>,
-					error: <?php echo wp_json_encode( __( 'No se pudo consultar el estado. Reintentando…', 'pasele-codi' ) ); ?>,
-					unlockLabel: <?php echo wp_json_encode( __( 'Código de acceso', 'pasele-codi' ) ); ?>
-				}
-			};
-		</script>
 		<?php
 	}
 
@@ -457,6 +508,11 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 		$order->add_order_note(
 			/* translators: %s: transaction id */
 			sprintf( __( 'Pago CoDi confirmado. transactionId: %s', 'pasele-codi' ), $txn )
+		);
+		$this->log(
+			'info',
+			'Pedido marcado como pagado por CoDi',
+			[ 'order_id' => $order->get_id(), 'transaction_id' => $txn ]
 		);
 		do_action( 'pasele_codi_paid', $order, $data );
 	}

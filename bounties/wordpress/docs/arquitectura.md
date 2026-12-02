@@ -77,18 +77,23 @@ En WooCommerce: pedido `on-hold` → `payment_complete()` al detectar `paid` / `
 | Sin CORS en API Gateway (la tienda llama al backend desde PHP) | `infra/stacks/wordpress_stack.py` |
 | Límites: throttling de stage, body de 8 KB | `infra`, `shared/http.py` |
 
-## Plugin (v1.2.0)
+## Plugin (v1.3.0 — estándares WooCommerce 2026)
+
+Clasificación oficial: **WooCommerce Payment Gateway Extension** (pasarela asíncrona QR sin manejo de tarjetas / fuera de alcance PCI SAQ-D), con registro dual para Checkout clásico (`WC_Payment_Gateway`) y **Checkout Blocks** (`AbstractPaymentMethodType`).
 
 | Archivo | Rol |
 | --- | --- |
-| `pasele-codi.php` | Bootstrap, HPOS, assets, carga de clases, hook de desactivación |
-| `includes/class-pasele-codi-api.php` | Cliente HTTP del backend |
-| `includes/class-pasele-codi-secrets.php` | Cifrado de la llave de comercio |
-| `includes/class-wc-gateway-pasele-codi.php` | Pasarela, ajustes, checkout, confirmación, AJAX |
+| `pasele-codi.php` | Bootstrap, `Requires Plugins: woocommerce`, HPOS + `cart_checkout_blocks`, privacidad, assets |
+| `includes/class-pasele-codi-blocks.php` | Integración servidor para WooCommerce Checkout Blocks (`AbstractPaymentMethodType`) |
+| `assets/js/pasele-codi-blocks.js` | Registro cliente (`wc.wcBlocksRegistry.registerPaymentMethod`) con `content` y `edit` |
+| `includes/class-pasele-codi-api.php` | Cliente HTTP del backend (`wp_safe_remote_*` en prod, `Idempotency-Key`) |
+| `includes/class-pasele-codi-secrets.php` | Cifrado de la llave de comercio (libsodium) |
+| `includes/class-wc-gateway-pasele-codi.php` | Pasarela, ajustes, `wc_get_logger`, checkout, confirmación sin `<script>` inline, AJAX |
 | `includes/class-pasele-codi-reconciler.php` | Job de Action Scheduler cada 5 min |
-| `assets/js/pasele-codi-checkout.js` | QR, polling de 3 s, código de casillero |
+| `assets/js/pasele-codi-checkout.js` | QR, polling de 3 s, lectura `data-*` CSP-safe, código de casillero |
+| `assets/css/pasele-codi.css` | Tokens OKLCH, propiedades lógicas CSS, WCAG 2.2 AA (`:focus-visible`, ≥44px) |
 | `uninstall.php` | Borra ajustes y llave cifrada |
-| `build_zip.py` (en `plugin/`) | Empaqueta el ZIP instalable |
+| `build_zip.py` (en `plugin/`) | Empaqueta el ZIP instalable (`pasele-codi-1.3.0.zip`) |
 
 Reglas del plugin:
 

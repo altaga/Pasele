@@ -7,12 +7,17 @@ Cada comercio despliega el backend en **su propia cuenta AWS** y usa **su propia
 
 Humans: este README. Agentes: [`docs/arquitectura.md`](./docs/arquitectura.md) + [`docs/prueba.md`](./docs/prueba.md).
 
-## Plugin `pasele-codi` 1.2.0
+## Plugin `pasele-codi` 1.3.0
 
-- Pasarela `WC_Payment_Gateway` compatible con **HPOS**
+**Clasificación oficial WordPress / WooCommerce 2026:** *WooCommerce Payment Gateway Extension* (pasarela de pago push/QR asíncrona) con doble registro obligatorio: `WC_Payment_Gateway` (procesamiento + checkout clásico) e integración nativa de **Cart & Checkout Blocks** (`AbstractPaymentMethodType` + `wc.wcBlocksRegistry.registerPaymentMethod`).
+
+- Compatible con **WooCommerce Checkout Blocks** (predeterminado en WooCommerce moderno) y **HPOS** (`custom_order_tables` + `cart_checkout_blocks`)
+- Encabezado nativo `Requires Plugins: woocommerce` (WordPress 6.5+) y aviso de privacidad (`wp_add_privacy_policy_content`)
 - Checkout / confirmación en **español (México)**, solo MXN (configurable)
-- QR en página (librería local `qrcode.min.js`, con respaldo de texto del cobro)
+- QR en página (librería local `qrcode.min.js`, con respaldo de texto del cobro) sin `<script>` inline (compatible con CSP estricta y WordPress Plugin Check)
 - Llave de comercio **cifrada** (libsodium) · nunca se devuelve al navegador
+- Protección SSRF en producción (`wp_safe_remote_*`) + cabecera `Idempotency-Key`
+- Registro estructurado opcional en WooCommerce → Estado → Registros (`wc_get_logger`, sin llaves)
 - Verificación de conexión al guardar ajustes (`GET /whoami`)
 - Polling AJAX con **nonce + clave del pedido** · código de casillero solo tras pago confirmado
 - Job cada 5 min (Action Scheduler) que aplica en WooCommerce los pagos ya confirmados por el webhook, para pedidos de las últimas 24 h (no consulta a Pey)
@@ -88,7 +93,7 @@ La llave se imprime una sola vez. Solo se guarda su SHA-256 (`KEY#<hash>`).
 
 ```powershell
 cd bounties/wordpress/plugin
-python build_zip.py          # genera dist/pasele-codi-1.2.0.zip
+python build_zip.py          # genera dist/pasele-codi-1.3.0.zip
 ```
 
 Sube el ZIP en **Plugins → Añadir nuevo**, o monta la carpeta `pasele-codi/` en `wp-content/plugins/`.

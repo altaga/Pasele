@@ -83,6 +83,9 @@ final class Pasele_CoDi_API {
 				'orderId' => (string) $order_id,
 				'amount'  => round( $amount, 2 ),
 				'concept' => mb_substr( $concept, 0, 40 ),
+			],
+			[
+				'Idempotency-Key' => 'wp-order-' . $order_id,
 			]
 		);
 	}
@@ -102,10 +105,11 @@ final class Pasele_CoDi_API {
 	}
 
 	/**
-	 * @param array<string,mixed>|null $body
+	 * @param array<string,mixed>|null  $body
+	 * @param array<string,string>      $extra_headers
 	 * @return array<string,mixed>|WP_Error
 	 */
-	private function request( string $method, string $path, ?array $body = null ) {
+	private function request( string $method, string $path, ?array $body = null, array $extra_headers = [] ) {
 		if ( '' === $this->api_key ) {
 			return new WP_Error( 'pasele_key_missing', __( 'Falta la llave de comercio de Pasele en los ajustes.', 'pasele-codi' ) );
 		}
@@ -115,23 +119,27 @@ final class Pasele_CoDi_API {
 		}
 
 		$args = [
-			'timeout'             => self::TIMEOUT,
-			'redirection'         => 0,
-			'reject_unsafe_urls'  => ! self::allows_insecure_dev(),
-			'headers'             => [
-				'Accept'        => 'application/json',
-				'Content-Type'  => 'application/json',
-				'Authorization' => 'Bearer ' . $this->api_key,
-				'User-Agent'    => 'PaseleCoDi-WooCommerce/' . PASELE_CODI_VERSION,
-			],
+			'timeout'            => self::TIMEOUT,
+			'redirection'        => 0,
+			'reject_unsafe_urls' => ! self::allows_insecure_dev(),
+			'headers'            => array_merge(
+				[
+					'Accept'        => 'application/json',
+					'Content-Type'  => 'application/json',
+					'Authorization' => 'Bearer ' . $this->api_key,
+					'User-Agent'    => 'PaseleCoDi-WooCommerce/' . PASELE_CODI_VERSION,
+				],
+				$extra_headers
+			),
 		];
 
 		$url = $base . $path;
+		// En producción usa wp_safe_remote_* (bloquea IPs privadas y metadatos cloud 169.254.169.254).
 		if ( 'GET' === $method ) {
-			$response = wp_remote_get( $url, $args );
+			$response = self::allows_insecure_dev() ? wp_remote_get( $url, $args ) : wp_safe_remote_get( $url, $args );
 		} else {
 			$args['body'] = wp_json_encode( $body ?? new stdClass() );
-			$response     = wp_remote_post( $url, $args );
+			$response     = self::allows_insecure_dev() ? wp_remote_post( $url, $args ) : wp_safe_remote_post( $url, $args );
 		}
 
 		return $this->parse_response( $response );

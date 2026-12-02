@@ -13,8 +13,32 @@
 
   document.addEventListener("DOMContentLoaded", init);
 
+  function readConfig() {
+    var root = document.getElementById("pasele-codi-pay");
+    if (root && root.dataset && root.dataset.chargeId) {
+      var i18n = {};
+      if (root.dataset.i18n) {
+        try {
+          i18n = JSON.parse(root.dataset.i18n);
+        } catch (_) {
+          i18n = {};
+        }
+      }
+      return {
+        chargeId: root.dataset.chargeId,
+        qrString: root.dataset.qrString || "",
+        ajaxUrl: root.dataset.ajaxUrl || "",
+        nonce: root.dataset.nonce || "",
+        orderId: Number(root.dataset.orderId || 0),
+        orderKey: root.dataset.orderKey || "",
+        i18n: i18n,
+      };
+    }
+    return window.paseleCoDiConfig || null;
+  }
+
   function init() {
-    var cfg = window.paseleCoDiConfig;
+    var cfg = readConfig();
     if (!cfg || !cfg.chargeId) return;
 
     renderQR(cfg.qrString);

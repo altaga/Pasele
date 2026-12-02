@@ -1,22 +1,26 @@
 /**
  * Pasele CoDi — estilos checkout / thank-you (es-MX).
+ * Tokens perceptuales OKLCH, propiedades lógicas CSS y accesibilidad WCAG 2.2 AA.
  */
 
 .pasele-codi-wrapper {
-  --pasele-ink: #1c1712;
-  --pasele-paper: #f7f0e6;
-  --pasele-brand: #0f6a5a;
-  --pasele-border: #cbbba3;
-  --pasele-muted: #6b5e50;
-  --pasele-ok: #1f7a3f;
+  --pasele-ink: oklch(21% 0.018 55);
+  --pasele-paper: oklch(95.5% 0.014 75);
+  --pasele-surface: oklch(99% 0.004 75);
+  --pasele-brand: oklch(45% 0.09 175);
+  --pasele-border: oklch(79% 0.028 70);
+  --pasele-muted: oklch(48% 0.022 65);
+  --pasele-ok: oklch(49% 0.12 150);
 
-  max-width: 26rem;
-  margin: 2rem auto;
-  padding: 1.5rem 1.25rem 1.75rem;
+  max-inline-size: 26rem;
+  margin-block: 2rem;
+  margin-inline: auto;
+  padding-block: 1.5rem 1.75rem;
+  padding-inline: 1.25rem;
   border: 1px solid var(--pasele-border);
   border-radius: 1rem;
   background:
-    radial-gradient(600px 200px at 10% 0%, color-mix(in oklab, var(--pasele-brand) 14%, transparent), transparent 60%),
+    radial-gradient(600px 200px at 10% 0%, color-mix(in oklab, var(--pasele-brand) 12%, transparent), transparent 60%),
     var(--pasele-paper);
   text-align: center;
   color: var(--pasele-ink);
@@ -24,7 +28,8 @@
 }
 
 .pasele-codi-brand {
-  margin: 0 0 0.35rem;
+  margin-block: 0 0.35rem;
+  margin-inline: 0;
   font-size: 0.75rem;
   letter-spacing: 0.22em;
   text-transform: uppercase;
@@ -32,7 +37,8 @@
 }
 
 .pasele-codi-wrapper h3 {
-  margin: 0 0 1rem;
+  margin-block: 0 1rem;
+  margin-inline: 0;
   font-size: 1.2rem;
   font-weight: 650;
   line-height: 1.25;
@@ -41,10 +47,10 @@
 #pasele-qr-container {
   display: inline-block;
   padding: 0.75rem;
-  background: #fff;
+  background: var(--pasele-surface);
   border: 1px solid var(--pasele-border);
   border-radius: 0.75rem;
-  margin-bottom: 1rem;
+  margin-block-end: 1rem;
 }
 
 #pasele-qr-container img,
@@ -54,13 +60,16 @@
 
 .pasele-codi-amount {
   font-size: 1.05rem;
-  margin: 0 0 0.5rem;
+  font-variant-numeric: tabular-nums;
+  margin-block: 0 0.5rem;
+  margin-inline: 0;
 }
 
 .pasele-codi-status {
   color: var(--pasele-muted);
   font-size: 0.92rem;
-  margin: 0.25rem 0 0.75rem;
+  margin-block: 0.25rem 0.75rem;
+  margin-inline: 0;
 }
 
 .pasele-codi-wrapper.is-paid .pasele-codi-status {
@@ -70,33 +79,49 @@
 
 .pasele-codi-qr-text {
   display: block;
-  max-width: 26rem;
+  max-inline-size: 26rem;
   padding: 0.75rem;
   overflow-wrap: anywhere;
   word-break: break-all;
   font-size: 0.8rem;
 }
 
+.pasele-codi-unlock-wrap {
+  margin-block-start: 1rem;
+}
+
 .pasele-codi-unlock-wrap .button {
-  margin-top: 0.35rem;
+  min-block-size: 44px;
+  margin-block-start: 0.35rem;
+}
+
+.pasele-codi-unlock-wrap .button:focus-visible {
+  outline: 2px solid var(--pasele-brand);
+  outline-offset: 2px;
 }
 
 .pasele-codi-paid {
-  max-width: 26rem;
-  margin: 2rem auto;
+  --pasele-ink: oklch(21% 0.018 55);
+  --pasele-ok: oklch(49% 0.12 150);
+  --pasele-surface: oklch(99% 0.004 75);
+
+  max-inline-size: 26rem;
+  margin-block: 2rem;
+  margin-inline: auto;
   padding: 1.5rem;
-  border: 1px solid color-mix(in oklab, var(--pasele-ok) 35%, white);
+  border: 1px solid color-mix(in oklab, var(--pasele-ok) 35%, var(--pasele-surface));
   border-radius: 1rem;
-  background: color-mix(in oklab, var(--pasele-ok) 12%, white);
+  background: color-mix(in oklab, var(--pasele-ok) 12%, var(--pasele-surface));
   text-align: center;
   color: var(--pasele-ink);
 }
 
 .pasele-codi-unlock code {
   display: inline-block;
-  margin-top: 0.35rem;
-  padding: 0.35rem 0.85rem;
-  background: #fff;
+  margin-block-start: 0.35rem;
+  padding-block: 0.35rem;
+  padding-inline: 0.85rem;
+  background: var(--pasele-surface);
   border: 1px solid var(--pasele-border);
   border-radius: 0.5rem;
   font-size: 1.25rem;
@@ -106,6 +131,10 @@
   color: var(--pasele-brand);
 }
 
-.pasele-codi-unlock-wrap {
-  margin-top: 1rem;
+@media (prefers-reduced-motion: reduce) {
+  .pasele-codi-wrapper,
+  .pasele-codi-wrapper * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

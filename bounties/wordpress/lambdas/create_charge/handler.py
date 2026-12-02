@@ -1,17 +1,16 @@
-"""POST /charges — create a CoDi QR charge for a WooCommerce order.
+"""POST /charges — crea un cobro CoDi (Pey) para un pedido WooCommerce.
 
-Expected JSON body (contrato Pasele Connect v1 + alias legado):
+Cuerpo JSON (contrato Pasele Connect v1; ``order_id`` se acepta como alias legado):
     {
-        "orderId": "12345",          // alias legado: order_id
-        "amount": 150.00,            // pesos MXN
-        "concept": "Pasele · Orden #12345"   // opcional
+        "orderId": "12345",
+        "amount": 150.00,                       // pesos MXN, máx. 2 decimales
+        "concept": "Pasele · Pedido #12345"     // opcional, máx. 40 caracteres
     }
 """
 
 import json
 import os
-import random
-import string
+import secrets
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -19,32 +18,31 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from shared.db import create_charge
 from shared.pey_client import PeyNotConfigured, PeyUpstreamError, create_codi_qr
 from shared.response import error, ok
+from shared.validation import ValidationError, clean_concept, parse_amount, validate_order_id
 
 
-def _make_num_ref() -> str:
-    return "".join(random.choices(string.digits, k=6))
+def _parse_body(event) -> dict:
+    try:
+        body = json.loads(event.get("body") or "{}")
+    except (json.JSONDecodeError, TypeError) as exc:
+        raise ValidationError("Cuerpo JSON inválido") from exc
+    if not isinstance(body, dict):
+        raise ValidationError("El cuerpo debe ser un objeto JSON")
+    return body
 
 
 def handler(event, _context):
     try:
-        body = json.loads(event.get("body") or "{}")
-    except (json.JSONDecodeError, TypeError):
-        return error("Cuerpo JSON inválido", 400)
+        body = _parse_body(event)
+        raw_order = body.get("orderId", body.get("order_id"))
+        order_id = validate_order_id(raw_order, required=True)
+        amount = float(parse_amount(body.get("amount")))
+        concept = clean_concept(body.get("concept"), default=f"Pasele · Pedido #{order_id}"[:40])
+    except ValidationError as exc:
+        return error(str(exc), 400)
 
-    order_id = str(body.get("orderId") or body.get("order_id") or "").strip()
-    amount = body.get("amount")
-    concept = str(body.get("concept", "")).strip()
-
-    if not order_id:
-        return error("orderId es obligatorio", 400)
-    if not isinstance(amount, (int, float)) or isinstance(amount, bool) or amount <= 0:
-        return error("amount debe ser un número mayor a 0 (pesos MXN)", 400)
-
-    amount = float(amount)
-    if not concept:
-        concept = f"Pasele · Orden #{order_id}"[:40]
-
-    num_ref = _make_num_ref()
+    # Referencia numérica de 6 dígitos con CSPRNG.
+    num_ref = f"{secrets.randbelow(900000) + 100000}"
 
     try:
         qr = create_codi_qr(

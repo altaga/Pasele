@@ -53,7 +53,7 @@ app.add_middleware(
 
 def _load_shopify_handler(module_dir: str) -> Callable:
     folder = LAMBDAS / module_dir
-    for helper in ("ddb", "pey", "response"):
+    for helper in ("ddb", "pey", "response", "validation"):
         helper_path = folder / f"{helper}.py"
         if not helper_path.exists():
             continue

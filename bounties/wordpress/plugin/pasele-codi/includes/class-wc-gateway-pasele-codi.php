@@ -299,11 +299,7 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 			);
 		}
 
-		if ( ! empty( $data['unlockCode'] ) ) {
-			$order->update_meta_data( '_pasele_unlock_code', sanitize_text_field( (string) $data['unlockCode'] ) );
-			$order->save();
-		}
-
+		// El código de casillero nunca viaja por el polling: solo lo entrega ajax_unlock().
 		wp_send_json_success( $data );
 	}
 

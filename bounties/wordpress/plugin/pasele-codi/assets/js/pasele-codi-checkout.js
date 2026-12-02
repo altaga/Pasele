@@ -121,7 +121,6 @@
     if (wrap) wrap.classList.add("is-paid");
     var unlockWrap = document.getElementById("pasele-codi-unlock-wrap");
     if (unlockWrap) unlockWrap.hidden = false;
-    if (data.unlockCode) showUnlock(cfg, data.unlockCode);
   }
 
   function showUnlock(cfg, code) {

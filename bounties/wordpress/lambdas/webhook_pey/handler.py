@@ -1,16 +1,22 @@
-"""POST /webhook/pey — receive Pey CoDi payment webhook.
+"""POST /webhook/pey — evento ``codi.qr.payment_received`` (Standard Webhooks).
 
-Pey sends ``codi.qr.payment_received`` with Standard Webhooks headers.
-We verify the signature, deduplicate by transactionId, match to a charge,
-and mark it paid.
+Garantías:
+- Firma verificada siempre (fail-closed).
+- Idempotencia: el evento se registra solo DESPUÉS de marcar el cobro como pagado;
+  si la escritura falla, Pey reintenta sin perder el pago.
+- Solo transiciona cobros en ``pending`` (condición en DynamoDB).
+- El monto pagado debe coincidir con el monto del cobro.
 """
 
+import json
 import os
 import sys
+from decimal import Decimal, InvalidOperation
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from shared.db import (
+    ChargeStateConflict,
     find_charge_by_num_ref,
     find_charge_by_qr_id,
     is_webhook_processed,
@@ -18,32 +24,56 @@ from shared.db import (
     record_webhook,
 )
 from shared.response import error, ok
+from shared.validation import amounts_match
 
 
-def _verify_signature(raw_body: str, headers: dict) -> dict:
-    """Verify Standard Webhooks signature (fail-closed). Returns parsed payload."""
+def _verify_signature(raw_body: str, headers: dict) -> dict | None:
+    """Standard Webhooks (fail-closed).
+
+    Devuelve el payload verificado, o None si la firma no es válida. Lanza
+    RuntimeError si el servidor no tiene secreto configurado.
+    """
     secret = os.environ.get("PEY_WEBHOOK_SECRET", "")
     if not secret:
-        raise ValueError("PEY_WEBHOOK_SECRET no configurado")
+        raise RuntimeError("PEY_WEBHOOK_SECRET no configurado")
 
     from standardwebhooks import Webhook
 
-    wh = Webhook(secret)
-    normalised = {k.lower(): v for k, v in headers.items()}
-    return wh.verify(raw_body, normalised)
+    normalised = {k.lower(): v for k, v in (headers or {}).items()}
+    try:
+        payload = Webhook(secret).verify(raw_body, normalised)
+    except Exception as exc:  # noqa: BLE001 - cualquier fallo de firma = rechazo
+        print(f"[WARN] Firma de webhook rechazada: {type(exc).__name__}")
+        return None
+    # standardwebhooks devuelve el JSON ya parseado (dict) en v1.x; se acepta también str/bytes.
+    if isinstance(payload, (str, bytes)):
+        try:
+            payload = json.loads(payload)
+        except ValueError:
+            return None
+    return payload if isinstance(payload, dict) else None
+
+
+def _paid_amount(raw) -> Decimal | None:
+    if isinstance(raw, bool) or raw is None:
+        return None
+    try:
+        value = Decimal(str(raw))
+    except InvalidOperation:
+        return None
+    return value if value.is_finite() else None
 
 
 def handler(event, _context):
-    raw_body = event.get("body", "")
+    raw_body = event.get("body", "") or ""
     headers = event.get("headers", {}) or {}
 
     try:
         payload = _verify_signature(raw_body, headers)
-    except ValueError as exc:
-        if "PEY_WEBHOOK_SECRET" in str(exc):
-            return error("Webhook no configurado en el servidor", 503)
-        return error("Firma inválida", 401)
-    except Exception:  # noqa: BLE001 - cualquier fallo de firma = rechazo
+    except RuntimeError:
+        return error("Webhook no configurado en el servidor", 503)
+
+    if payload is None:
         return error("Firma inválida", 401)
 
     event_type = str(payload.get("type", ""))
@@ -51,35 +81,39 @@ def handler(event, _context):
         return ok({"ok": True, "ignored": True, "type": event_type})
 
     transaction_id = str(payload.get("transactionId", ""))
-    codi_qr_id = str(payload.get("codiQrId", ""))
-    num_ref = str(payload.get("numRef", ""))
-    amount = float(payload.get("amount", 0))
+    if not transaction_id or len(transaction_id) > 128:
+        return error("transactionId inválido", 400)
 
-    if not transaction_id:
-        return error("transactionId requerido", 400)
+    paid = _paid_amount(payload.get("amount"))
+    if paid is None or paid <= 0:
+        return error("amount inválido en el evento de pago", 400)
 
     if is_webhook_processed(transaction_id):
         return ok({"ok": True, "duplicate": True})
 
     charge = None
+    codi_qr_id = str(payload.get("codiQrId", ""))
+    num_ref = str(payload.get("numRef", ""))
     if codi_qr_id:
         charge = find_charge_by_qr_id(codi_qr_id)
     if not charge and num_ref:
         charge = find_charge_by_num_ref(num_ref)
-
-    webhook_id = headers.get("webhook-id", "")
-    record_webhook(transaction_id, webhook_id)
-
     if not charge:
         return ok({"ok": True, "unmatched": True})
 
-    if charge.get("status") == "paid":
-        return ok({"ok": True, "alreadyPaid": True})
+    expected = Decimal(str(charge.get("amount", "0")))
+    if not amounts_match(paid, expected):
+        print(f"[WARN] Monto no coincide para {charge['chargeId']}")
+        return ok({"ok": True, "status": "amount_mismatch", "chargeId": charge["chargeId"]})
 
-    result = mark_charge_paid(
-        charge["chargeId"],
-        transaction_id,
-        amount if amount > 0 else charge.get("amount", 0),
-    )
+    try:
+        result = mark_charge_paid(charge["chargeId"], transaction_id, float(paid))
+    except ChargeStateConflict:
+        return ok({"ok": True, "alreadyProcessed": True, "chargeId": charge["chargeId"]})
+    except Exception as exc:  # noqa: BLE001
+        print(f"[ERROR] Update DynamoDB: {type(exc).__name__}")
+        return error("No se pudo actualizar el cobro", 500)
 
+    # Solo tras escribir con éxito se registra el evento (si falla antes, Pey reintenta).
+    record_webhook(transaction_id, headers.get("webhook-id", ""))
     return ok({"ok": True, **result})

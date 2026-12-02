@@ -1,7 +1,6 @@
-"""GET /charges/{chargeId} — poll charge payment status.
+"""GET /charges/{chargeId} — estado del cobro para el polling del plugin.
 
-The WP plugin polls this endpoint every few seconds to detect when the
-customer's CoDi payment arrives via webhook.
+No devuelve el código de casillero: solo sale por POST /charges/{chargeId}/unlock.
 """
 
 import os
@@ -34,6 +33,5 @@ def handler(event, _context):
             "qrString": charge.get("qrString", ""),
             "transactionId": charge.get("transactionId", ""),
             "paidAt": charge.get("paidAt"),
-            "unlockCode": charge.get("unlockCode"),
         }
     )

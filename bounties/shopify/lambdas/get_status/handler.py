@@ -1,4 +1,8 @@
-"""GET /charges/{chargeId} — consulta el estado del cobro."""
+"""GET /charges/{chargeId} — estado del cobro.
+
+Deliberadamente NO devuelve el código de casillero: ese dato solo sale por
+POST /charges/{chargeId}/unlock, que exige que el cobro esté pagado.
+"""
 
 from __future__ import annotations
 
@@ -24,16 +28,14 @@ def handler(event: dict, context) -> dict:
 
     item = resp.get("Item")
     if not item:
-        return not_found(f"Cobro {charge_id} no encontrado")
+        return not_found("Cobro no encontrado")
 
     qr = item.get("qrString") or item.get("qrData") or ""
-    unlock = item.get("unlockToken", "")
-
     return ok(
         {
             "chargeId": item["chargeId"],
             "status": item.get("status", "unknown"),
-            "amount": item.get("amount"),
+            "amount": float(item["amount"]) if item.get("amount") is not None else None,
             "currency": "MXN",
             "orderId": item.get("orderId", ""),
             "shop": item.get("shop", ""),
@@ -42,9 +44,6 @@ def handler(event: dict, context) -> dict:
             "qrString": qr,
             "qrData": qr,
             "transactionId": item.get("transactionId", ""),
-            # unlockCode es el nombre v1; unlockToken se mantiene como alias histórico.
-            "unlockCode": unlock,
-            "unlockToken": unlock,
             "createdAt": item.get("createdAt", ""),
             "updatedAt": item.get("updatedAt", ""),
         }

@@ -1,16 +1,25 @@
-"""POST /webhooks/pey — evento ``codi.qr.payment_received`` (plano o anidado)."""
+"""POST /webhooks/pey — evento ``codi.qr.payment_received`` (Standard Webhooks).
+
+Garantías:
+- Firma verificada siempre (fail-closed).
+- Idempotencia: el transactionId se reclama antes de procesar y se libera si la
+  escritura falla, para que Pey reintente sin perder el pago.
+- Solo transiciona cobros en ``pending`` (nunca degrada ``unlocked`` a ``paid``).
+- El monto pagado debe coincidir con el monto del cobro.
+"""
 
 from __future__ import annotations
 
 import json
 import os
 import time
+from decimal import Decimal, InvalidOperation
 
 from boto3.dynamodb.conditions import Key
-
 from ddb import resource as ddb_resource
 from pey import verify_webhook_signature
 from response import bad_request, internal_error, ok, service_unavailable, unauthorized
+from validation import amounts_match
 
 dynamodb = ddb_resource()
 charges_table = dynamodb.Table(os.environ["CHARGES_TABLE"])
@@ -19,55 +28,18 @@ WEBHOOK_SECRET: str = os.environ.get("PEY_WEBHOOK_SECRET", "")
 IDEMPOTENCY_TTL_SECONDS = 7 * 24 * 60 * 60
 
 
-def handler(event: dict, context) -> dict:
-    raw_body = event.get("body", "") or ""
-    try:
-        body = json.loads(raw_body)
-    except json.JSONDecodeError:
-        return bad_request("Cuerpo JSON inválido")
-
-    if not WEBHOOK_SECRET:
-        return service_unavailable("PEY_WEBHOOK_SECRET no configurado; webhook rechazado")
-
-    headers_raw = event.get("headers", {}) or {}
-    headers_lc = {k.lower(): v for k, v in headers_raw.items()}
+def _verify(raw_body: str, headers: dict) -> bool:
+    headers_lc = {k.lower(): v for k, v in (headers or {}).items()}
     sig_headers = {
         "webhook-id": headers_lc.get("webhook-id", ""),
         "webhook-signature": headers_lc.get("webhook-signature", ""),
         "webhook-timestamp": headers_lc.get("webhook-timestamp", ""),
     }
-    if not verify_webhook_signature(raw_body.encode("utf-8"), sig_headers, WEBHOOK_SECRET):
-        return unauthorized("Firma de webhook inválida")
+    return verify_webhook_signature(raw_body.encode("utf-8"), sig_headers, WEBHOOK_SECRET)
 
-    event_type = body.get("type", "")
-    if event_type != "codi.qr.payment_received":
-        return ok(
-            {
-                "ignored": True,
-                "reason": f"Tipo de evento no manejado: {event_type}",
-            }
-        )
 
-    data = body.get("data") if isinstance(body.get("data"), dict) else {}
-    transaction_id = str(
-        body.get("transactionId")
-        or data.get("transactionId")
-        or data.get("id")
-        or ""
-    )
-    pey_qr_id = str(
-        body.get("codiQrId")
-        or body.get("peyQrId")
-        or data.get("codiQrId")
-        or data.get("qrId")
-        or data.get("peyQrId")
-        or ""
-    )
-    num_ref = str(body.get("numRef") or data.get("numRef") or "")
-
-    if not transaction_id:
-        return bad_request("Falta transactionId")
-
+def _claim(transaction_id: str) -> bool:
+    """True si esta invocación reclama el evento; False si ya fue procesado."""
     now_epoch = int(time.time())
     try:
         processed_table.put_item(
@@ -79,63 +51,124 @@ def handler(event: dict, context) -> dict:
             ConditionExpression="attribute_not_exists(transactionId)",
         )
     except dynamodb.meta.client.exceptions.ConditionalCheckFailedException:
-        return ok({"duplicate": True, "transactionId": transaction_id})
+        return False
+    return True
 
-    charge = None
+
+def _release(transaction_id: str) -> None:
     try:
-        if pey_qr_id:
-            query_resp = charges_table.query(
-                IndexName="peyQrId-index",
-                KeyConditionExpression=Key("peyQrId").eq(pey_qr_id),
-                Limit=1,
-            )
-            items = query_resp.get("Items", [])
-            if items:
-                charge = items[0]
-        if not charge and num_ref:
-            query_resp = charges_table.query(
-                IndexName="numRef-index",
-                KeyConditionExpression=Key("numRef").eq(num_ref),
-                Limit=1,
-            )
-            items = query_resp.get("Items", [])
-            if items:
-                charge = items[0]
-    except Exception as exc:
-        print(f"[ERROR] Consulta DynamoDB: {exc}")
-        return internal_error("No se pudo localizar el cobro")
+        processed_table.delete_item(Key={"transactionId": transaction_id})
+    except Exception as exc:  # noqa: BLE001 - se registra; el TTL libera el claim igualmente
+        print(f"[ERROR] No se pudo liberar el claim {type(exc).__name__}")
 
-    if not charge:
-        return ok(
-            {
-                "ok": True,
-                "unmatched": True,
-                "transactionId": transaction_id,
-            }
-        )
 
-    charge_id = charge["chargeId"]
-    now_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+def _find_charge(pey_qr_id: str, num_ref: str) -> dict | None:
+    if pey_qr_id:
+        items = charges_table.query(
+            IndexName="peyQrId-index",
+            KeyConditionExpression=Key("peyQrId").eq(pey_qr_id),
+            Limit=1,
+        ).get("Items", [])
+        if items:
+            return items[0]
+    if num_ref:
+        items = charges_table.query(
+            IndexName="numRef-index",
+            KeyConditionExpression=Key("numRef").eq(num_ref),
+            Limit=1,
+        ).get("Items", [])
+        if items:
+            return items[0]
+    return None
+
+
+def _mark_paid(charge_id: str, transaction_id: str, now_iso: str) -> bool:
+    """True si la transición pending -> paid ocurrió; False si el cobro ya no estaba pending."""
     try:
         charges_table.update_item(
             Key={"chargeId": charge_id},
             UpdateExpression="SET #s = :paid, transactionId = :txid, updatedAt = :now",
+            ConditionExpression="#s = :pending",
             ExpressionAttributeNames={"#s": "status"},
             ExpressionAttributeValues={
                 ":paid": "paid",
+                ":pending": "pending",
                 ":txid": transaction_id,
                 ":now": now_iso,
             },
         )
-    except Exception as exc:
-        print(f"[ERROR] Update DynamoDB: {exc}")
+    except dynamodb.meta.client.exceptions.ConditionalCheckFailedException:
+        return False
+    return True
+
+
+def _paid_amount(payload_amount) -> Decimal | None:
+    if isinstance(payload_amount, bool) or payload_amount is None:
+        return None
+    try:
+        value = Decimal(str(payload_amount))
+    except InvalidOperation:
+        return None
+    return value if value.is_finite() else None
+
+
+def handler(event: dict, context) -> dict:
+    if not WEBHOOK_SECRET:
+        return service_unavailable("Webhook no configurado en el servidor")
+
+    raw_body = event.get("body", "") or ""
+    if not _verify(raw_body, event.get("headers", {})):
+        return unauthorized("Firma de webhook inválida")
+
+    try:
+        body = json.loads(raw_body)
+    except json.JSONDecodeError:
+        return bad_request("Cuerpo JSON inválido")
+    if not isinstance(body, dict):
+        return bad_request("Cuerpo JSON inválido")
+
+    if body.get("type", "") != "codi.qr.payment_received":
+        return ok({"ignored": True, "reason": f"Tipo de evento no manejado: {body.get('type', '')}"})
+
+    data = body.get("data") if isinstance(body.get("data"), dict) else {}
+    transaction_id = str(body.get("transactionId") or data.get("transactionId") or data.get("id") or "")
+    if not transaction_id or len(transaction_id) > 128:
+        return bad_request("transactionId inválido")
+
+    pey_qr_id = str(body.get("codiQrId") or body.get("peyQrId") or data.get("codiQrId") or data.get("qrId") or "")
+    num_ref = str(body.get("numRef") or data.get("numRef") or "")
+    paid = _paid_amount(body.get("amount", data.get("amount")))
+    if paid is None or paid <= 0:
+        return bad_request("amount inválido en el evento de pago")
+
+    if not _claim(transaction_id):
+        return ok({"duplicate": True, "transactionId": transaction_id})
+
+    try:
+        charge = _find_charge(pey_qr_id, num_ref)
+    except Exception as exc:  # noqa: BLE001
+        print(f"[ERROR] Consulta DynamoDB: {type(exc).__name__}")
+        _release(transaction_id)
+        return internal_error("No se pudo localizar el cobro")
+
+    if not charge:
+        return ok({"ok": True, "unmatched": True, "transactionId": transaction_id})
+
+    charge_id = charge["chargeId"]
+    expected = Decimal(str(charge.get("amount", "0")))
+    if not amounts_match(paid, expected):
+        # Pago distinto al cobro: no se marca pagado; queda para revisión manual.
+        print(f"[WARN] Monto no coincide para {charge_id}")
+        return ok({"ok": True, "status": "amount_mismatch", "chargeId": charge_id, "transactionId": transaction_id})
+
+    try:
+        transitioned = _mark_paid(charge_id, transaction_id, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+    except Exception as exc:  # noqa: BLE001
+        print(f"[ERROR] Update DynamoDB: {type(exc).__name__}")
+        _release(transaction_id)
         return internal_error("No se pudo actualizar el cobro")
 
-    return ok(
-        {
-            "chargeId": charge_id,
-            "status": "paid",
-            "transactionId": transaction_id,
-            "orderId": charge.get("orderId", ""),
-        }
-    )
+    if not transitioned:
+        return ok({"ok": True, "alreadyProcessed": True, "chargeId": charge_id})
+
+    return ok({"ok": True, "chargeId": charge_id, "status": "paid", "transactionId": transaction_id})

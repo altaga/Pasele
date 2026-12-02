@@ -4,53 +4,66 @@ from __future__ import annotations
 
 import json
 import os
-import random
+import secrets
 import time
 import uuid
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from ddb import resource as ddb_resource
 from pey import PeyNotConfigured, PeyUpstreamError, create_codi_qr
 from response import bad_gateway, bad_request, created, internal_error, service_unavailable
+from validation import ValidationError, clean_concept, parse_amount, validate_order_id, validate_shop
 
 dynamodb = ddb_resource()
 charges_table = dynamodb.Table(os.environ["CHARGES_TABLE"])
 
 
-def handler(event: dict, context) -> dict:
+def _amount_from_body(body: dict) -> object:
+    # Legado: amountCents (centavos). Preferido: amount (pesos MXN).
+    if "amountCents" in body and "amount" not in body:
+        raw = body.get("amountCents")
+        if isinstance(raw, bool) or not isinstance(raw, (int, float, str)):
+            raise ValidationError("'amountCents' debe ser numérico")
+        try:
+            return Decimal(str(raw)) / Decimal("100")
+        except InvalidOperation as exc:
+            raise ValidationError("'amountCents' debe ser numérico") from exc
+    return body.get("amount")
+
+
+def _parse_body(event: dict) -> dict:
     try:
         body = json.loads(event.get("body") or "{}")
-    except json.JSONDecodeError:
-        return bad_request("Cuerpo JSON inválido")
+    except json.JSONDecodeError as exc:
+        raise ValidationError("Cuerpo JSON inválido") from exc
+    if not isinstance(body, dict):
+        raise ValidationError("El cuerpo debe ser un objeto JSON")
+    return body
 
-    # Preferimos MXN pesos (Pey). Aceptamos amountCents legado.
-    if "amountCents" in body and "amount" not in body:
-        amount = float(body["amountCents"]) / 100.0
-    else:
-        amount = body.get("amount")
 
-    concept = str(body.get("concept") or "Pasele × Shopify · CoDi")[:40]
-    order_id = body.get("orderId")
-    shop = body.get("shop")
-
-    if amount is None or not isinstance(amount, (int, float)):
-        return bad_request("'amount' es obligatorio (pesos MXN)")
-    amount = float(amount)
-    if amount <= 0:
-        return bad_request("'amount' debe ser mayor a 0")
+def handler(event: dict, context) -> dict:
+    try:
+        body = _parse_body(event)
+        amount = parse_amount(_amount_from_body(body))
+        order_id = validate_order_id(body.get("orderId"), required=False)
+        shop = validate_shop(body.get("shop"))
+        concept = clean_concept(body.get("concept"))
+    except ValidationError as exc:
+        return bad_request(str(exc))
 
     charge_id = f"ch_{uuid.uuid4().hex[:16]}"
-    num_ref = str(random.randint(100000, 999999))
+    # Referencia numérica de 6 dígitos generada con CSPRNG (no adivinable).
+    num_ref = f"{secrets.randbelow(900000) + 100000}"
 
     try:
         pey_resp = create_codi_qr(
-            amount=amount,
+            amount=float(amount),
             concept=concept,
             num_ref=num_ref,
             metadata={
                 "chargeId": charge_id,
-                "orderId": str(order_id or ""),
-                "shop": str(shop or ""),
+                "orderId": order_id,
+                "shop": shop,
                 "product": "pasele-shopify",
             },
         )
@@ -71,8 +84,8 @@ def handler(event: dict, context) -> dict:
         "peyQrId": pey_qr_id,
         "amount": Decimal(str(amount)),
         "concept": concept,
-        "orderId": order_id or "",
-        "shop": shop or "",
+        "orderId": order_id,
+        "shop": shop,
         "status": "pending",
         "qrString": qr_string,
         "qrData": qr_string,
@@ -90,7 +103,7 @@ def handler(event: dict, context) -> dict:
         {
             "chargeId": charge_id,
             "status": "pending",
-            "amount": amount,
+            "amount": float(amount),
             "currency": "MXN",
             "numRef": num_ref,
             "peyQrId": pey_qr_id,

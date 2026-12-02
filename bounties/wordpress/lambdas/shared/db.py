@@ -109,34 +109,50 @@ def find_charge_by_num_ref(num_ref: str) -> dict[str, Any] | None:
     return {k: (float(v) if isinstance(v, Decimal) else v) for k, v in item.items()}
 
 
+class ChargeStateConflict(Exception):
+    """El cobro ya no estaba en el estado esperado (transición rechazada)."""
+
+
 def mark_charge_paid(charge_id: str, transaction_id: str, amount: float) -> dict:
+    """Transición pending -> paid. Lanza ChargeStateConflict si el cobro no estaba pending."""
     now = _now_iso()
-    _table.update_item(
-        Key={"PK": f"CHARGE#{charge_id}", "SK": "META"},
-        UpdateExpression="SET #s = :s, transactionId = :tid, paidAt = :pa, paidAmount = :amt",
-        ExpressionAttributeNames={"#s": "status"},
-        ExpressionAttributeValues={
-            ":s": "paid",
-            ":tid": transaction_id,
-            ":pa": now,
-            ":amt": Decimal(str(amount)),
-        },
-    )
+    try:
+        _table.update_item(
+            Key={"PK": f"CHARGE#{charge_id}", "SK": "META"},
+            UpdateExpression="SET #s = :s, transactionId = :tid, paidAt = :pa, paidAmount = :amt",
+            ConditionExpression="#s = :pending",
+            ExpressionAttributeNames={"#s": "status"},
+            ExpressionAttributeValues={
+                ":s": "paid",
+                ":pending": "pending",
+                ":tid": transaction_id,
+                ":pa": now,
+                ":amt": Decimal(str(amount)),
+            },
+        )
+    except _table.meta.client.exceptions.ConditionalCheckFailedException as exc:
+        raise ChargeStateConflict(charge_id) from exc
     return {"chargeId": charge_id, "status": "paid", "paidAt": now}
 
 
 def mark_charge_unlocked(charge_id: str, unlock_code: str) -> dict:
+    """Transición paid -> unlocked, una sola vez. Lanza ChargeStateConflict si ya no es paid."""
     now = _now_iso()
-    _table.update_item(
-        Key={"PK": f"CHARGE#{charge_id}", "SK": "META"},
-        UpdateExpression="SET #s = :s, unlockCode = :uc, unlockedAt = :ua",
-        ExpressionAttributeNames={"#s": "status"},
-        ExpressionAttributeValues={
-            ":s": "unlocked",
-            ":uc": unlock_code,
-            ":ua": now,
-        },
-    )
+    try:
+        _table.update_item(
+            Key={"PK": f"CHARGE#{charge_id}", "SK": "META"},
+            UpdateExpression="SET #s = :s, unlockCode = :uc, unlockedAt = :ua",
+            ConditionExpression="#s = :paid",
+            ExpressionAttributeNames={"#s": "status"},
+            ExpressionAttributeValues={
+                ":s": "unlocked",
+                ":paid": "paid",
+                ":uc": unlock_code,
+                ":ua": now,
+            },
+        )
+    except _table.meta.client.exceptions.ConditionalCheckFailedException as exc:
+        raise ChargeStateConflict(charge_id) from exc
     _table.put_item(
         Item={
             "PK": f"CHARGE#{charge_id}",

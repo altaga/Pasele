@@ -10,7 +10,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from shared.db import get_charge, mark_charge_unlocked
+from shared.db import ChargeStateConflict, get_charge, mark_charge_unlocked
 from shared.response import error, ok
 
 
@@ -44,6 +44,20 @@ def handler(event, _context):
         )
 
     unlock_code = _generate_code()
-    result = mark_charge_unlocked(charge_id, unlock_code)
+    try:
+        result = mark_charge_unlocked(charge_id, unlock_code)
+    except ChargeStateConflict:
+        # Otra petición ganó la carrera: se devuelve el código ya emitido, nunca se sobrescribe.
+        current = get_charge(charge_id) or {}
+        if current.get("status") == "unlocked":
+            return ok(
+                {
+                    "chargeId": charge_id,
+                    "status": "unlocked",
+                    "unlockCode": current.get("unlockCode", ""),
+                    "alreadyUnlocked": True,
+                }
+            )
+        return error("El cobro cambió de estado; vuelve a consultarlo", 409)
 
     return ok({**result, "alreadyUnlocked": False})

@@ -44,7 +44,9 @@ class PaseleWpBountyStack(cdk.Stack):
             sort_key=ddb.Attribute(name="SK", type=ddb.AttributeType.STRING),
             billing_mode=ddb.BillingMode.PAY_PER_REQUEST,
             encryption=ddb.TableEncryption.AWS_MANAGED,
-            point_in_time_recovery=True,
+            point_in_time_recovery_specification=ddb.PointInTimeRecoverySpecification(
+                point_in_time_recovery_enabled=True
+            ),
             removal_policy=RemovalPolicy.RETAIN,
             time_to_live_attribute="ttl",
         )

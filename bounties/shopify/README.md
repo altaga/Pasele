@@ -5,13 +5,21 @@
 
 Humans: este README. Agentes: [`docs/arquitectura.md`](./docs/arquitectura.md) + [`docs/prueba.md`](./docs/prueba.md).
 
+## Clasificación oficial Shopify (2026)
+
+En Shopify existen **5 targets oficiales de `payments_extension`**: `payments.offsite.render` (el exacto para CoDi QR), `payments.credit-card.render`, `payments.custom-credit-card.render`, `payments.custom-onsite.render` y `payments.redeemable.render`.
+
+- **Ruta Payments Partner (oficial Checkout):** `shopify-app/extensions/codi-offsite-payments/shopify.extension.toml` define el manifiesto `payments.offsite.render` (`api_version = "2026-10"`, `embedded = false`). Activar la Payments Apps GraphQL API en producción requiere aprobación de Shopify Payments Partner + **mTLS** con la CA de Shopify.
+- **Ruta comercio sin aprobación Payments Partner (operativa hoy):** método de pago manual (`manualPayment`) o superficie de pickup + este BFF (`shopify-app/server.js`) con verificación real de webhooks de cumplimiento (`/webhooks/shopify/compliance`, HMAC-SHA256) y verificador de Session Tokens JWT HS256 (`lib/shopify-auth.js`) listo para Checkout/Order Status UI Extensions.
+
 ## Qué entrega
 
 | Pieza | Descripción |
 | --- | --- |
-| Backend | CDK + Lambda Python + API Gateway + DynamoDB |
-| App | Express + UI es-MX (demo de orden → QR → pago → unlock) |
-| Pey | Crear QR CoDi + webhook `codi.qr.payment_received` (idempotente) |
+| Backend | CDK + Lambda Python 3.12 + HTTP API (con throttling) + DynamoDB (Charges, ProcessedWebhooks, ApiKeys, Idempotency) + Secrets Manager |
+| App BFF | Express endurecido (CSP estricta sin inline, CSRF `Sec-Fetch-Site`, rate limit, anti-SSRF, HMAC webhooks cumplimiento Shopify, Session Token JWT HS256) + UI es-MX accesible (OKLCH, WCAG 2.2 AA) |
+| Manifiestos 2026 | `shopify-app/shopify.app.toml` + `extensions/codi-offsite-payments/shopify.extension.toml` |
+| Pey | Crear QR CoDi (idempotente por `Idempotency-Key` / `orderId`) + webhook `codi.qr.payment_received` (Standard Webhooks, idempotente) |
 
 IP (§15): solo el subtree `bounties/shopify/`. Independiente del MVP Next.js y de WordPress.
 

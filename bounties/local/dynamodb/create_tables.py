@@ -92,6 +92,14 @@ def main() -> None:
 
     ensure_table(
         c,
+        TableName="pasele-shopify-Idempotency",
+        AttributeDefinitions=[{"AttributeName": "idempotencyKey", "AttributeType": "S"}],
+        KeySchema=[{"AttributeName": "idempotencyKey", "KeyType": "HASH"}],
+        BillingMode="PAY_PER_REQUEST",
+    )
+
+    ensure_table(
+        c,
         TableName="pasele-wp-charges",
         AttributeDefinitions=[
             {"AttributeName": "PK", "AttributeType": "S"},

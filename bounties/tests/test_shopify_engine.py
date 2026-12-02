@@ -189,6 +189,7 @@ class OwnershipIntegrationTests(unittest.TestCase):
             "CHARGES_TABLE": f"pasele-shopify-test-charges-{cls.suffix}",
             "PROCESSED_WEBHOOKS_TABLE": f"pasele-shopify-test-processed-{cls.suffix}",
             "API_KEYS_TABLE": f"pasele-shopify-test-keys-{cls.suffix}",
+            "IDEMPOTENCY_TABLE": f"pasele-shopify-test-idem-{cls.suffix}",
         }
         # Entorno de la clase: tablas temporales y secreto de prueba (desarrollo local).
         cls._env = patch.dict(
@@ -253,7 +254,11 @@ class OwnershipIntegrationTests(unittest.TestCase):
             ],
             BillingMode="PAY_PER_REQUEST",
         ).wait_until_exists()
-        for name, attr in (("PROCESSED_WEBHOOKS_TABLE", "transactionId"), ("API_KEYS_TABLE", "keyHash")):
+        for name, attr in (
+            ("PROCESSED_WEBHOOKS_TABLE", "transactionId"),
+            ("API_KEYS_TABLE", "keyHash"),
+            ("IDEMPOTENCY_TABLE", "idempotencyKey"),
+        ):
             cls.ddb.create_table(
                 TableName=cls.names[name],
                 KeySchema=[{"AttributeName": attr, "KeyType": "HASH"}],
@@ -343,8 +348,60 @@ class OwnershipIntegrationTests(unittest.TestCase):
         charge = self._seed_pending_charge("tenant-rev")
         resp = self.status(_event(raw, path_params={"chargeId": charge["chargeId"]}), None)
         self.assertEqual(_status(resp), 401)
+        self.assertEqual(resp["headers"].get("WWW-Authenticate"), "Bearer")
+        self.assertIn("Strict-Transport-Security", resp["headers"])
         with self.assertRaises(AuthError):
             authenticate(_event(raw))
+
+    def test_idempotency_replay_conflict_and_release_on_pey_missing(self) -> None:
+        # 1) Si ya existe un claim completado para una orden/clave, reintentar con el mismo
+        #    monto devuelve el mismo cobro (200 + Idempotent-Replayed: true) sin tocar Pey.
+        charge = self._seed_pending_charge(self.tenant_a)
+        idem_table = self.ddb.Table(self.names["IDEMPOTENCY_TABLE"])
+        idem_key = f"order-replay-{secrets.token_hex(4)}"
+        idem_table.put_item(
+            Item={
+                "idempotencyKey": f"{self.tenant_a}#{idem_key}",
+                "tenantId": self.tenant_a,
+                "chargeId": charge["chargeId"],
+                "amount": 150,
+                "status": "created",
+            }
+        )
+
+        ev = _event(self.key_a, {"amount": 150, "orderId": "5001"})
+        ev["headers"]["Idempotency-Key"] = idem_key
+        replay = self.create(ev, None)
+        self.assertEqual(_status(replay), 200)
+        self.assertEqual(replay["headers"].get("Idempotent-Replayed"), "true")
+        self.assertEqual(json.loads(replay["body"])["chargeId"], charge["chargeId"])
+
+        # 2) Misma clave con monto distinto -> 409 Conflict (fail-closed).
+        ev_diff = _event(self.key_a, {"amount": 200, "orderId": "5001"})
+        ev_diff["headers"]["Idempotency-Key"] = idem_key
+        conflict = self.create(ev_diff, None)
+        self.assertEqual(_status(conflict), 409)
+
+        # 3) Sin llave de Pey -> 503 y el claim temporal se libera (no queda atascado en 409).
+        fresh_key = f"fresh-{secrets.token_hex(4)}"
+        ev_fresh = _event(self.key_a, {"amount": 99, "orderId": "5002"})
+        ev_fresh["headers"]["Idempotency-Key"] = fresh_key
+        first_fail = self.create(ev_fresh, None)
+        self.assertEqual(_status(first_fail), 503)
+        second_fail = self.create(ev_fresh, None)
+        self.assertEqual(_status(second_fail), 503)
+
+    def test_rejects_oversized_body_and_invalid_idempotency_key(self) -> None:
+        ev_bad_key = _event(self.key_a, {"amount": 10})
+        ev_bad_key["headers"]["Idempotency-Key"] = "clave con espacios!!"
+        self.assertEqual(_status(self.create(ev_bad_key, None)), 400)
+
+        ev_big = {
+            "headers": {"Authorization": f"Bearer {self.key_a}"},
+            "body": json.dumps({"amount": 10, "concept": "x" * 40000}),
+            "pathParameters": {},
+        }
+        self.assertEqual(_status(self.create(ev_big, None)), 413)
 
 
 if __name__ == "__main__":

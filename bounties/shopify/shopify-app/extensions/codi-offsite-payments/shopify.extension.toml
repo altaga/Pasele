@@ -1,0 +1,32 @@
+# Manifiesto oficial de extensión de pagos Offsite para Shopify (estándar 2026)
+# Referencia: https://shopify.dev/docs/apps/build/payments/configuration
+#
+# REQUISITO DE PLATAFORMA SHOPIFY:
+# El target `payments.offsite.render` y la Payments Apps GraphQL API
+# (`https://{shop}/payments_apps/api/2026-10/graphql.json`) requieren aprobación de
+# Shopify Payments Partner y autenticación mTLS con el certificado CA de Shopify.
+# Sin aprobación de Payments Partner, el comercio opera mediante método de pago manual
+# + BFF/extensión de estado de pedido.
+
+api_version = "2026-10"
+
+[[extensions]]
+name = "Pasele CoDi (QR bancario)"
+handle = "pasele-codi-offsite"
+type = "payments_extension"
+
+  [[extensions.targeting]]
+  target = "payments.offsite.render"
+
+  # Reemplazar por el dominio HTTPS del backend propio del comercio / partner con mTLS.
+  payment_session_url = "https://payments.example.com/shopify/payment-session"
+  refund_session_url = "https://payments.example.com/shopify/refund-session"
+
+  buyer_label = "CoDi (QR bancario)"
+  supported_countries = [ "MX" ]
+  supported_payment_methods = [ "codi" ]
+  supports_3ds = false
+  supports_installments = false
+  supports_deferred_payments = false
+  # Sin modo simulado: CoDi requiere confirmación real de Pey.
+  test_mode_available = false

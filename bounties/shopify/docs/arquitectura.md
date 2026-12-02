@@ -62,13 +62,15 @@ Evita procesar dos veces el mismo pago Pey.
 
 - Llave de Pey: AWS Secrets Manager (`PEY_SECRET_ID`), cargada por el comercio. El stack no contiene valores. En desarrollo local se usa `PEY_API_KEY` del entorno (credencial real, nunca simulada).
 - `whsec_` del webhook: Secrets Manager (`PEY_WEBHOOK_SECRET_ID`). Cache de 300 s por proceso.
-- Autenticación del comercio: llave `pshp_live_<43>` emitida con `ops/keys.py`. Solo se guarda el SHA-256 en `pasele-shopify-ApiKeys` (PK `keyHash`, campo `revoked`, `tenantId`). Sin llave válida → `401`; llave revocada → `401`.
+- Autenticación del comercio: llave `pshp_live_<43>` emitida con `ops/keys.py`. Solo se guarda el SHA-256 en `pasele-shopify-ApiKeys` (PK `keyHash`, campo `revoked`, `tenantId`). Sin llave válida → `401` (`WWW-Authenticate: Bearer`); llave revocada → `401`.
+- Idempotencia de cobros (estándar Shopify Payments): tabla `pasele-shopify-Idempotency` (PK `tenantId#clave`, sin expiración, PITR). Acepta cabecera `Idempotency-Key` o usa `order:<orderId>`. Reintento con mismo monto → `200` (`Idempotent-Replayed: true`); mismo key con otro monto → `409 Conflict`. Si Pey falla, el claim temporal se libera.
 - Autorización por objeto (BOLA): cada cobro guarda `tenantId`. Otro comercio recibe `404`, idéntico a "no existe". `get_status` no devuelve el token de desbloqueo; solo `unlock` lo entrega, y solo tras `paid`.
-- El browser habla con Express; Express llama al API con `Authorization: Bearer` desde `PASELE_API_KEY` (solo en servidor). Sin `PASELE_API_KEY` válida responde `503`.
-- Webhook: firma Standard Webhooks siempre. Sin `whsec_` responde `503`; firma inválida `401`.
+- BFF Express (`shopify-app/server.js`): CSP estricta sin `unsafe-inline`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, defensa CSRF (`Sec-Fetch-Site` + `Content-Type: application/json`), rate limiting en mutaciones (`429` + `Retry-After`), validación anti-SSRF de `API_BASE_URL` (bloquea `169.254.0.0/16` y redes privadas en producción), y fail-closed `503` si falta `PASELE_API_KEY`.
+- Cumplimiento Shopify 2026: `POST /webhooks/shopify/compliance` verifica `X-Shopify-Hmac-Sha256` sobre cuerpo crudo con `timingSafeEqual` (`customers/data_request`, `customers/redact`, `shop/redact`; fail-closed `503` si falta `SHOPIFY_API_SECRET`). `lib/shopify-auth.js` incluye verificador JWT HS256 de Session Tokens (bloquea `alg: none`, valida `aud`/`exp`/`dest`/`iss`).
+- Webhook de Pey: firma Standard Webhooks siempre. Sin `whsec_` responde `503`; firma inválida `401`.
 - No hay modo simulado: un cobro solo pasa a `paid` con el webhook firmado.
 - CORS: retirado. La API no tiene `Access-Control-Allow-Origin`; el único cliente es el BFF servidor a servidor.
-- Pendiente antes de producción: idempotencia por pedido en `create_charge` (WordPress ya la tiene con `ORDER#`); hoy un reintento del mismo `orderId` crea un QR nuevo.
+- Límites de plataforma Shopify: activar `payments.offsite.render` y la Payments Apps GraphQL API (`paymentSessionResolve`/`Reject`) en el checkout nativo de Shopify requiere aprobación oficial de Shopify Payments Partner y mTLS con el CA de Shopify.
 
 ## Separación de IP
 

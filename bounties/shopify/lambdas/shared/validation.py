@@ -17,6 +17,7 @@ MAX_CONCEPT_LENGTH = 40
 
 _ORDER_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 _SHOP_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,60}\.myshopify\.com$")
+_IDEMPOTENCY_RE = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
 
 
 class ValidationError(ValueError):
@@ -61,6 +62,17 @@ def validate_shop(raw: Any) -> str:
 def clean_concept(raw: Any, default: str = DEFAULT_CONCEPT) -> str:
     text = str(raw or "").strip()[:MAX_CONCEPT_LENGTH]
     return text or default
+
+
+def validate_idempotency_key(raw: Any) -> str:
+    text = "" if raw is None else str(raw).strip()
+    if not text:
+        return ""
+    if not _IDEMPOTENCY_RE.match(text):
+        raise ValidationError(
+            "'Idempotency-Key' inválido: 1-128 caracteres (letras, números, . _ : -)"
+        )
+    return text
 
 
 def amounts_match(paid: Decimal, expected: Decimal) -> bool:

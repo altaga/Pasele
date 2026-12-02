@@ -102,14 +102,16 @@ class AmountsMatchTests(unittest.TestCase):
 
 
 class SharedCopiesTests(unittest.TestCase):
-    """Las copias de validation.py en cada Lambda deben ser idénticas a la fuente."""
+    """Las copias de validation.py en cada Lambda de Shopify deben ser idénticas a su fuente.
+
+    WordPress es un entregable independiente y no comparte archivos con Shopify.
+    """
 
     def test_lambda_copies_are_identical(self) -> None:
         source = SHOPIFY_SHARED / "validation.py"
         copies = [
             BOUNTIES / "shopify" / "lambdas" / "create_charge" / "validation.py",
             BOUNTIES / "shopify" / "lambdas" / "webhook_pey" / "validation.py",
-            WP_SHARED / "validation.py",
         ]
         for copy in copies:
             with self.subTest(copy=str(copy)):

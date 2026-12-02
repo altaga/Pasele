@@ -53,6 +53,7 @@ services:
       CHARGES_TABLE: pasele-shopify-Charges
       PROCESSED_WEBHOOKS_TABLE: pasele-shopify-ProcessedWebhooks
       API_KEYS_TABLE: pasele-shopify-ApiKeys
+      IDEMPOTENCY_TABLE: pasele-shopify-Idempotency
     command: ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8080"]
     ports:
       - "4101:8080"

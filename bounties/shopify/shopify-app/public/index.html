@@ -4,298 +4,46 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Pasele × Shopify — Cobro CoDi</title>
-  <style>
-    :root {
-      --ink: #1c1712;
-      --paper: #f3ebe0;
-      --surface: #f7f0e6;
-      --border: #cbbba3;
-      --muted: #6b5e50;
-      --brand: #0f6a5a;
-      --brand-fg: #f4fff9;
-      --ok: #1f7a3f;
-      --danger: #a3322a;
-      --accent: #c45c26;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100dvh;
-      font-family: "Segoe UI", system-ui, sans-serif;
-      color: var(--ink);
-      background:
-        radial-gradient(900px 420px at 8% -10%, color-mix(in oklab, var(--brand) 22%, transparent), transparent 55%),
-        radial-gradient(700px 360px at 100% 0%, color-mix(in oklab, var(--accent) 16%, transparent), transparent 50%),
-        linear-gradient(180deg, #f6eee3, var(--paper));
-      display: grid;
-      place-items: center;
-      padding: 1.5rem;
-    }
-    .card {
-      width: min(100%, 26rem);
-      background: color-mix(in oklab, var(--surface) 92%, white);
-      border: 1px solid var(--border);
-      border-radius: 1.1rem;
-      padding: 1.6rem 1.35rem 1.5rem;
-      box-shadow: 0 18px 40px color-mix(in oklab, var(--ink) 8%, transparent);
-    }
-    .eyebrow {
-      margin: 0 0 0.35rem;
-      font-size: 0.72rem;
-      letter-spacing: 0.2em;
-      text-transform: uppercase;
-      color: var(--muted);
-    }
-    h1 {
-      margin: 0 0 0.35rem;
-      font-size: 1.65rem;
-      letter-spacing: -0.02em;
-    }
-    .lede {
-      margin: 0 0 1.25rem;
-      color: var(--muted);
-      font-size: 0.95rem;
-      line-height: 1.45;
-    }
-    label {
-      display: block;
-      font-size: 0.8rem;
-      color: var(--muted);
-      margin: 0 0 0.3rem;
-    }
-    input {
-      width: 100%;
-      margin-bottom: 0.85rem;
-      padding: 0.7rem 0.8rem;
-      border-radius: 0.65rem;
-      border: 1px solid var(--border);
-      background: #fff;
-      color: var(--ink);
-      font-size: 0.95rem;
-    }
-    input:focus {
-      outline: 2px solid color-mix(in oklab, var(--brand) 55%, white);
-      border-color: transparent;
-    }
-    button {
-      width: 100%;
-      border: 0;
-      border-radius: 0.7rem;
-      padding: 0.8rem 1rem;
-      font-weight: 650;
-      font-size: 0.95rem;
-      cursor: pointer;
-    }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .btn-primary { background: var(--brand); color: var(--brand-fg); }
-    .btn-secondary {
-      margin-top: 0.55rem;
-      background: color-mix(in oklab, var(--brand) 12%, white);
-      color: var(--brand);
-      border: 1px solid color-mix(in oklab, var(--brand) 25%, var(--border));
-    }
-    .btn-danger {
-      margin-top: 0.55rem;
-      background: color-mix(in oklab, var(--danger) 12%, white);
-      color: var(--danger);
-    }
-    #qr-section { display: none; text-align: center; margin-top: 0.5rem; }
-    .qr-box {
-      display: inline-block; min-height: 220px; min-width: 220px;
-      overflow-wrap: anywhere; word-break: break-all;
-    }
-    .qr-box img, .qr-box canvas, .qr-box table, .qr-box svg {
-      width: 220px; height: 220px;
-      border-radius: 0.75rem;
-      border: 1px solid var(--border);
-      background: #fff;
-      margin-bottom: 0.75rem;
-    }
-    .badge {
-      display: inline-block;
-      padding: 0.25rem 0.7rem;
-      border-radius: 999px;
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-    }
-    .badge-pending { background: #fff1d6; color: #8a5a00; }
-    .badge-paid { background: #ddf5e5; color: var(--ok); }
-    .badge-unlocked { background: #d9eefc; color: #0b5f8a; }
-    #unlock-section { display: none; margin-top: 0.75rem; }
-    .token-box {
-      margin-top: 0.55rem;
-      padding: 0.7rem;
-      border-radius: 0.65rem;
-      border: 1px solid var(--border);
-      background: #fff;
-      font-family: ui-monospace, monospace;
-      font-size: 0.82rem;
-      word-break: break-all;
-      display: none;
-    }
-    .info { margin: 0.85rem 0 0; font-size: 0.78rem; color: var(--muted); }
-    .err { color: var(--danger); font-size: 0.85rem; margin: 0.4rem 0 0; }
-  </style>
+  <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <main class="card">
-    <p class="eyebrow">Hackatón México 2026 · Bounty Shopify</p>
+    <p class="eyebrow">Shopify · Cobro CoDi</p>
     <h1>Pasele</h1>
-    <p class="lede">Cobro CoDi para pickup / casillero. El pago libera el acceso; la cara solo importa cuando el contenido lo exige en el producto principal.</p>
+    <p class="lede">Genera un QR CoDi para órdenes Shopify. Al confirmarse el pago vía webhook de Pey, se habilita el token de casillero o fulfillment.</p>
 
-    <section id="form-section">
+    <section id="form-section" aria-label="Datos del cobro">
       <label for="orderId">ID de orden Shopify</label>
-      <input id="orderId" placeholder="ej. 5001" autocomplete="off" />
+      <input id="orderId" name="orderId" placeholder="ej. 5001" autocomplete="off" maxlength="64" />
 
       <label for="amount">Monto (MXN)</label>
-      <input id="amount" type="number" step="0.01" min="0.01" value="1" />
+      <input id="amount" name="amount" type="number" step="0.01" min="0.01" max="100000" value="1" inputmode="decimal" />
 
       <label for="shop">Tienda</label>
-      <input id="shop" placeholder="mi-tienda.myshopify.com" />
+      <input id="shop" name="shop" placeholder="mi-tienda.myshopify.com" autocomplete="off" maxlength="128" />
 
       <button class="btn-primary" id="createBtn" type="button">Generar QR CoDi</button>
-      <p class="err" id="formError" hidden></p>
+      <p class="err" id="formError" role="alert" hidden></p>
     </section>
 
-    <section id="qr-section">
+    <section id="qr-section" aria-live="polite" hidden>
       <div id="qrBox" class="qr-box" role="img" aria-label="Código QR CoDi"></div>
-      <p>Escanea con tu app bancaria</p>
-      <p>Estado: <span id="statusBadge" class="badge badge-pending">pending</span></p>
+      <p class="hint">Escanea con tu aplicación bancaria CoDi</p>
+      <p class="status-line">Estado: <span id="statusBadge" class="badge badge-pending">pending</span></p>
+      <p class="err" id="statusError" role="alert" hidden></p>
       <button class="btn-danger" id="resetBtn" type="button">Nueva orden</button>
     </section>
 
-    <section id="unlock-section">
+    <section id="unlock-section" aria-live="polite" hidden>
       <button class="btn-primary" id="unlockBtn" type="button">Emitir token de casillero</button>
-      <div id="tokenBox" class="token-box"></div>
+      <p class="err" id="unlockError" role="alert" hidden></p>
+      <div id="tokenBox" class="token-box" hidden></div>
     </section>
 
-    <p class="info" id="infoLine">API vía proxy BFF</p>
+    <p class="info" id="infoLine">API vía proxy BFF del comercio</p>
   </main>
 
-<script src="/vendor/qrcode.min.js"></script>
-<script>
-  let currentChargeId = null;
-  let pollTimer = null;
-
-  const $ = (id) => document.getElementById(id);
-
-  function showError(msg) {
-    const el = $("formError");
-    el.hidden = !msg;
-    el.textContent = msg || "";
-  }
-
-  async function createCharge() {
-    showError("");
-    const orderId = $("orderId").value.trim();
-    const amount = parseFloat($("amount").value);
-    const shop = $("shop").value.trim();
-    if (!Number.isFinite(amount) || amount <= 0) {
-      showError("Ingresa un monto MXN válido");
-      return;
-    }
-
-    $("createBtn").disabled = true;
-    $("createBtn").textContent = "Creando…";
-
-    try {
-      const res = await fetch("/api/charges", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderId, amount, shop }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "No se pudo crear el cobro");
-
-      currentChargeId = data.chargeId;
-      const payload = data.qrString || data.qrData || "";
-      renderQr(payload);
-      $("qr-section").style.display = "block";
-      $("form-section").style.display = "none";
-      $("infoLine").textContent = `chargeId ${data.chargeId} · ref ${data.numRef || "—"}`;
-      updateStatus("pending");
-      startPolling();
-    } catch (err) {
-      showError(err.message);
-      $("createBtn").disabled = false;
-      $("createBtn").textContent = "Generar QR CoDi";
-    }
-  }
-
-  // QR dibujado localmente (vendor/qrcode.min.js). El payload del cobro nunca sale del navegador.
-  function renderQr(payload) {
-    const box = $("qrBox");
-    box.innerHTML = "";
-    if (!payload) return;
-    if (typeof QRCode === "undefined") {
-      box.textContent = payload;
-      return;
-    }
-    new QRCode(box, { text: payload, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
-  }
-
-  function startPolling() {
-    clearInterval(pollTimer);
-    pollTimer = setInterval(async () => {
-      if (!currentChargeId) return;
-      try {
-        const res = await fetch(`/api/charges/${currentChargeId}`);
-        const data = await res.json();
-        if (res.ok) updateStatus(data.status);
-      } catch (_) {}
-    }, 2000);
-  }
-
-  function updateStatus(status) {
-    const badge = $("statusBadge");
-    badge.textContent = status;
-    badge.className = "badge";
-    if (status === "paid") {
-      badge.classList.add("badge-paid");
-      clearInterval(pollTimer);
-      $("unlock-section").style.display = "block";
-    } else if (status === "unlocked") {
-      badge.classList.add("badge-unlocked");
-      clearInterval(pollTimer);
-    } else {
-      badge.classList.add("badge-pending");
-    }
-  }
-
-  async function requestUnlock() {
-    if (!currentChargeId) return;
-    $("unlockBtn").disabled = true;
-    try {
-      const res = await fetch(`/api/charges/${currentChargeId}/unlock`, { method: "POST" });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "No se pudo emitir el token");
-      $("tokenBox").style.display = "block";
-      $("tokenBox").textContent = data.unlockToken;
-      updateStatus("unlocked");
-    } catch (err) {
-      alert(err.message);
-      $("unlockBtn").disabled = false;
-    }
-  }
-
-  function resetFlow() {
-    clearInterval(pollTimer);
-    currentChargeId = null;
-    $("form-section").style.display = "block";
-    $("qr-section").style.display = "none";
-    $("unlock-section").style.display = "none";
-    $("tokenBox").style.display = "none";
-    $("createBtn").disabled = false;
-    $("createBtn").textContent = "Generar QR CoDi";
-    $("unlockBtn").disabled = false;
-    $("infoLine").textContent = "API vía proxy BFF";
-  }
-
-  $("createBtn").addEventListener("click", createCharge);
-  $("unlockBtn").addEventListener("click", requestUnlock);
-  $("resetBtn").addEventListener("click", resetFlow);
-</script>
+  <script src="/vendor/qrcode.min.js" defer></script>
+  <script src="/app.js" defer></script>
 </body>
 </html>

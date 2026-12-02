@@ -16,6 +16,7 @@ from aws_cdk import (
     aws_apigatewayv2_integrations as integrations,
     aws_dynamodb as dynamodb,
     aws_lambda as _lambda,
+    aws_logs as logs,
     aws_secretsmanager as secretsmanager,
 )
 from constructs import Construct
@@ -35,7 +36,10 @@ class PaseleShopifyStack(cdk.Stack):
                 name="chargeId", type=dynamodb.AttributeType.STRING
             ),
             billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
-            removal_policy=RemovalPolicy.DESTROY,
+            removal_policy=RemovalPolicy.RETAIN,
+            point_in_time_recovery_specification=dynamodb.PointInTimeRecoverySpecification(
+                point_in_time_recovery_enabled=True
+            ),
         )
         charges_table.add_global_secondary_index(
             index_name="numRef-index",
@@ -75,6 +79,22 @@ class PaseleShopifyStack(cdk.Stack):
             point_in_time_recovery_specification=dynamodb.PointInTimeRecoverySpecification(point_in_time_recovery_enabled=True),
         )
 
+        # Claves de idempotencia de pagos (por comercio + Idempotency-Key / orderId).
+        # Estándar Shopify Payments: las claves no expiran para evitar cobros duplicados.
+        idempotency_table = dynamodb.Table(
+            self,
+            "IdempotencyTable",
+            table_name="pasele-shopify-Idempotency",
+            partition_key=dynamodb.Attribute(
+                name="idempotencyKey", type=dynamodb.AttributeType.STRING
+            ),
+            billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
+            removal_policy=RemovalPolicy.RETAIN,
+            point_in_time_recovery_specification=dynamodb.PointInTimeRecoverySpecification(
+                point_in_time_recovery_enabled=True
+            ),
+        )
+
         # Secretos de Pey: el stack crea los contenedores SIN valor. El comercio carga la
         # llave real en su cuenta (aws secretsmanager put-secret-value). Nada en el template.
         pey_secret = secretsmanager.Secret(
@@ -92,12 +112,20 @@ class PaseleShopifyStack(cdk.Stack):
             "CHARGES_TABLE": charges_table.table_name,
             "PROCESSED_WEBHOOKS_TABLE": processed_webhooks_table.table_name,
             "API_KEYS_TABLE": api_keys_table.table_name,
+            "IDEMPOTENCY_TABLE": idempotency_table.table_name,
             "PEY_API_BASE": "https://api.pey.mx",
             "PEY_SECRET_ID": pey_secret.secret_name,
             "PEY_WEBHOOK_SECRET_ID": webhook_secret.secret_name,
         }
 
         def _make_lambda(name: str, handler_dir: str, timeout: int = 15) -> _lambda.Function:
+            log_group = logs.LogGroup(
+                self,
+                f"{name}Logs",
+                log_group_name=f"/aws/lambda/pasele-shopify-{name}",
+                retention=logs.RetentionDays.ONE_MONTH,
+                removal_policy=RemovalPolicy.DESTROY,
+            )
             return _lambda.Function(
                 self,
                 f"{name}Lambda",
@@ -111,6 +139,7 @@ class PaseleShopifyStack(cdk.Stack):
                 environment=shared_env,
                 timeout=Duration.seconds(timeout),
                 memory_size=256,
+                log_group=log_group,
             )
 
         create_charge_fn = _make_lambda("create-charge", "create_charge")
@@ -123,6 +152,7 @@ class PaseleShopifyStack(cdk.Stack):
         charges_table.grant_read_data(get_status_fn)
         charges_table.grant_read_write_data(unlock_fn)
         processed_webhooks_table.grant_read_write_data(webhook_pey_fn)
+        idempotency_table.grant_read_write_data(create_charge_fn)
 
         # Autenticación: solo lectura de llaves, y solo en las rutas que autentican.
         api_keys_table.grant_read_data(create_charge_fn)
@@ -139,6 +169,14 @@ class PaseleShopifyStack(cdk.Stack):
             "PaseleShopifyApi",
             api_name="pasele-shopify-api",
         )
+        # Throttling en el stage por defecto (protección contra abuso / API4:2023).
+        if api.default_stage is not None:
+            cfn_stage = api.default_stage.node.default_child
+            if isinstance(cfn_stage, apigwv2.CfnStage):
+                cfn_stage.default_route_settings = apigwv2.CfnStage.RouteSettingsProperty(
+                    throttling_burst_limit=100,
+                    throttling_rate_limit=50,
+                )
 
         api.add_routes(
             path="/charges",

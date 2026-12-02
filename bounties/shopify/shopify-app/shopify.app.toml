@@ -1,21 +1,21 @@
-# Pasele × Shopify CoDi — Shopify CLI app manifest
-# https://shopify.dev/docs/apps/tools/cli/configuration
+# Manifiesto de aplicación Shopify (estándar 2026)
+# Referencia: https://shopify.dev/docs/apps/build/cli-for-apps/app-configuration
+#
+# NOTA DE CLASIFICACIÓN 2026:
+# - Las Payments Apps oficiales de Shopify NO deben ser embebidas (`embedded = false`).
+# - La API de Admin REST es legado; cualquier interacción Admin debe usar GraphQL Admin API 2026-10.
+# - Las 3 suscripciones de cumplimiento (compliance_topics) son obligatorias para toda app en Shopify.
 
-name = "Pasele CoDi"
-client_id = ""  # Fill after creating app in Partner Dashboard
-application_url = "https://your-ngrok-or-tunnel.ngrok.io"
+name = "pasele-codi-payments"
+# client_id lo asigna el Partner Dashboard de la cuenta del comercio / partner.
 embedded = false
 
-[auth]
-redirect_urls = [
-  "https://your-ngrok-or-tunnel.ngrok.io/auth/callback"
-]
-
 [webhooks]
-api_version = "2024-10"
+api_version = "2026-10"
 
-[access_scopes]
-scopes = "read_orders,write_orders"
+  [[webhooks.subscriptions]]
+  compliance_topics = [ "customers/data_request", "customers/redact", "shop/redact" ]
+  uri = "/webhooks/shopify/compliance"
 
 [pos]
 embedded = false

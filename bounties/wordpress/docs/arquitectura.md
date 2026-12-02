@@ -2,18 +2,19 @@
 
 ## Objetivo
 
-Pasarela WooCommerce que cobra con CoDi vía Pey, confirma el pedido al llegar el webhook y puede emitir un **código de casillero**. Entregable distinto al de Shopify (§15).
+Pasarela WooCommerce que cobra con CoDi vía Pey, confirma el pedido cuando el backend verifica el cobro y puede emitir un **código de casillero** tras el pago. Modelo de entrega: el comercio despliega el motor en su cuenta AWS y usa su propia llave de Pey.
 
 ## Vista general
 
 ```mermaid
 flowchart TB
   Checkout["Checkout WooCommerce"] --> Plugin["Plugin pasele-codi<br/>WC_Payment_Gateway"]
-  Plugin -->|POST /charges| API["API Gateway + Lambda"]
-  ThankYou["Thank-you + AJAX"] -->|poll / mock / unlock| Plugin
+  Plugin -->|"POST /charges (Bearer psl_)"| API["API Gateway + Lambda"]
+  ThankYou["Confirmación + AJAX"] -->|"poll / unlock (nonce + order_key)"| Plugin
+  Cron["Action Scheduler (5 min)"] -->|aplica pagos ya confirmados| Plugin
   Plugin --> API
   API --> Pey["Pey CoDi"]
-  Pey -->|webhook /webhook/pey| WH["webhook_pey"]
+  Pey -->|"POST /webhook/pey (Standard Webhooks)"| WH["webhook_pey"]
   WH --> DDB[(pasele-wp-charges)]
   API --> DDB
 ```
@@ -22,46 +23,88 @@ flowchart TB
 
 | Capa | Tecnología | Responsabilidad |
 | --- | --- | --- |
-| Tienda | PHP 8.1+, WooCommerce 7+, HPOS | UI, meta del pedido, AJAX con nonce |
-| BFF implícito | `admin-ajax.php` | No expone el API al browser sin nonce/order check |
-| Backend | Lambda Python 3.12 + API GW REST | Cobros, webhook, unlock |
-| Datos | DynamoDB single-table | Cargos, webhooks, unlock |
+| Tienda | PHP 8.1+, WooCommerce 7+, HPOS | UI, meta del pedido, AJAX con nonce y clave del pedido |
+| Cliente API (plugin) | `Pasele_CoDi_API` | HTTP al backend, sin redirecciones, Bearer, errores tipados |
+| Secretos (plugin) | `Pasele_CoDi_Secrets` | Llave de comercio cifrada con libsodium |
+| Backend | Lambda Python 3.12 + API Gateway REST | Auth por llave, cobros, webhook, unlock |
+| Secretos (backend) | AWS Secrets Manager | Llave de Pey y `whsec_` del webhook (caché 5 min) |
+| Datos | DynamoDB single-table, PITR | Cobros, claims de pedido, webhooks, llaves |
 
 ## Esquema DynamoDB (`pasele-wp-charges`)
 
 | Registro | PK | SK |
 | --- | --- | --- |
-| Cargo | `CHARGE#<uuid>` | `META` |
-| Unlock | `CHARGE#<uuid>` | `UNLOCK` |
-| Webhook | `WEBHOOK#<txnId>` | `META` |
+| Cobro | `CHARGE#<chargeId>` | `META` |
+| Claim de pedido (idempotencia, TTL 30 d) | `ORDER#<tenantId>#<orderId>` | `META` |
+| Webhook procesado | `WEBHOOK#<transactionId>` | `META` |
+| Llave de comercio | `KEY#<sha256>` | `META` |
 
 GSI: `GSI-NumRef`, `GSI-PeyQrId`.
 
 ## Flujo de estados
 
 ```
-pending  --(webhook|mock-pay)-->  paid  --(unlock)-->  unlocked
+(sin cobro) --POST /charges--> pending --(webhook de Pey)--> paid --(unlock)--> unlocked
 ```
 
-En WooCommerce: pedido `on-hold` → `payment_complete` al detectar `paid`/`unlocked`.
+Transiciones condicionales (`ConditionExpression`):
 
-## Plugin (v1.1.0)
+- `pending → paid` solo si el monto coincide (±0.01 MXN) y el estado sigue en `pending`.
+- `paid → unlocked` solo si el cobro está en `paid`; un segundo desbloqueo devuelve el mismo código.
+
+En WooCommerce: pedido `on-hold` → `payment_complete()` al detectar `paid` / `unlocked`, una sola vez (`pasele_codi_paid`).
+
+## Creación de cobros
+
+1. Valida llave (hash SHA-256, no revocada) → `tenantId`.
+2. Valida y limita el body (máx. 8 KB), `orderId`, `amount`, `concept`.
+3. Si el pedido ya tiene cobro, lo devuelve (mismo monto) sin llamar a Pey.
+4. Reclama `ORDER#<tenant>#<orderId>` con escritura condicional; dos peticiones simultáneas no crean dos cobros.
+5. Llama a Pey (`POST /codi/qr`, MXN, `numRef`). Si Pey o DynamoDB fallan, libera el claim y responde `502`/`503`.
+
+## Seguridad
+
+| Control | Dónde |
+| --- | --- |
+| Llave de comercio solo como hash; revocación con `revoked` | `shared/auth.py`, `shared/db.py`, `ops/keys.py` |
+| Ownership (BOLA): un cobro de otro comercio responde `404` | `get_status`, `unlock` |
+| Fail-closed: sin secreto de Pey → `503`; firma inválida → `401` | `shared/config.py`, `webhook_pey` |
+| Webhook con Standard Webhooks; deduplicado por `transactionId` | `webhook_pey` |
+| Código de casillero fuera de `GET`; solo tras pago | `get_status`, `unlock` |
+| Plugin: AJAX con nonce **y** clave del pedido (`hash_equals`) | `class-wc-gateway-pasele-codi.php` |
+| Plugin: llave cifrada, nunca en HTML ni en respuestas | `class-pasele-codi-secrets.php` |
+| Plugin: `http://` solo en local con `PASELE_CODI_ALLOW_HTTP` | `class-pasele-codi-api.php` |
+| Sin CORS en API Gateway (la tienda llama al backend desde PHP) | `infra/stacks/wordpress_stack.py` |
+| Límites: throttling de stage, body de 8 KB | `infra`, `shared/http.py` |
+
+## Plugin (v1.2.0)
 
 | Archivo | Rol |
 | --- | --- |
-| `pasele-codi.php` | Bootstrap, HPOS, assets |
-| `class-pasele-codi-api.php` | Cliente HTTP tipado |
-| `class-wc-gateway-pasele-codi.php` | Pasarela, thank-you, AJAX |
-| `pasele-codi-checkout.js` | QR, poll 3s, simular, unlock |
-| `uninstall.php` | Limpia opciones al desinstalar |
+| `pasele-codi.php` | Bootstrap, HPOS, assets, carga de clases, hook de desactivación |
+| `includes/class-pasele-codi-api.php` | Cliente HTTP del backend |
+| `includes/class-pasele-codi-secrets.php` | Cifrado de la llave de comercio |
+| `includes/class-wc-gateway-pasele-codi.php` | Pasarela, ajustes, checkout, confirmación, AJAX |
+| `includes/class-pasele-codi-reconciler.php` | Job de Action Scheduler cada 5 min |
+| `assets/js/pasele-codi-checkout.js` | QR, polling de 3 s, código de casillero |
+| `uninstall.php` | Borra ajustes y llave cifrada |
+| `build_zip.py` (en `plugin/`) | Empaqueta el ZIP instalable |
 
-Reglas de negocio del plugin:
+Reglas del plugin:
 
-- Solo MXN (opción)
-- Health check al guardar ajustes
-- Simular pago solo si el create devolvió `mock=true`
-- Nonce por `order_id` en todos los AJAX
+- Solo MXN (opción activable).
+- Al guardar ajustes se verifica `GET /whoami`; se informa si Pey no está configurado en el backend.
+- El método de pago no aparece si falta URL o llave.
+- El reintento de checkout reutiliza el cobro existente.
 
 ## Separación de IP
 
 Prefijos `pasele-wp-*`. Sin código compartido con `bounties/shopify`.
+
+## Límites conocidos
+
+- El código de casillero se genera en el backend; no está ligado a una cerradura física. La integración con hardware no está implementada.
+- `numRef` de 6 dígitos puede colisionar a volumen alto.
+- **El backend no consulta a Pey para confirmar pagos.** `GET /charges` lee DynamoDB; solo el webhook firmado pasa un cobro a `paid`. Si Pey no entrega el evento, el pedido queda en espera. Un reconciliador contra un endpoint de estado de Pey requiere confirmar ese endpoint en la documentación de Pey; no está implementado.
+- El reconciliador del plugin solo aplica en WooCommerce pagos ya confirmados por el backend, en pedidos de las últimas 24 h.
+- No hay prueba E2E con WooCommerce real ni con llave de Pey real en esta entrega.

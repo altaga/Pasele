@@ -34,6 +34,7 @@ if BOUNTY == "shopify":
 else:
     LAMBDAS = ROOT / "wordpress" / "lambdas"
     ROUTES = [
+        ("GET", "/whoami", "whoami"),
         ("POST", "/charges", "create_charge"),
         ("GET", "/charges/{chargeId}", "get_status"),
         ("POST", "/charges/{chargeId}/unlock", "unlock"),

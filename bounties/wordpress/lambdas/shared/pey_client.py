@@ -7,6 +7,8 @@ responde 503. La verificación de webhooks es fail-closed.
 import os
 from typing import Any
 
+from shared.config import SecretNotConfigured, pey_api_key
+
 PEY_DEFAULT_BASE = "https://api.pey.mx"
 PEY_TIMEOUT_SECONDS = 10
 
@@ -20,10 +22,10 @@ class PeyUpstreamError(RuntimeError):
 
 
 def _api_key() -> str:
-    key = os.environ.get("PEY_API_KEY", "").strip()
-    if not key:
-        raise PeyNotConfigured("PEY_API_KEY no está configurada")
-    return key
+    try:
+        return pey_api_key()
+    except SecretNotConfigured as exc:
+        raise PeyNotConfigured(str(exc)) from exc
 
 
 def create_codi_qr(

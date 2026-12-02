@@ -62,3 +62,7 @@ Thumbs.db
 bounties/**/node_modules/
 bounties/**/.env
 bounties/**/*.zip
+
+# Python bytecode caches (bounties tests and lambdas)
+__pycache__/
+*.pyc

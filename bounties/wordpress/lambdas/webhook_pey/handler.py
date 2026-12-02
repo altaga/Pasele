@@ -15,6 +15,7 @@ from decimal import Decimal, InvalidOperation
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
+from shared.config import pey_webhook_secret
 from shared.db import (
     ChargeStateConflict,
     find_charge_by_num_ref,
@@ -33,9 +34,7 @@ def _verify_signature(raw_body: str, headers: dict) -> dict | None:
     Devuelve el payload verificado, o None si la firma no es válida. Lanza
     RuntimeError si el servidor no tiene secreto configurado.
     """
-    secret = os.environ.get("PEY_WEBHOOK_SECRET", "")
-    if not secret:
-        raise RuntimeError("PEY_WEBHOOK_SECRET no configurado")
+    secret = pey_webhook_secret()  # SecretNotConfigured (RuntimeError) → 503 en el handler
 
     from standardwebhooks import Webhook
 

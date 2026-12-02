@@ -8,9 +8,8 @@ import boto3
 
 
 def resource():
-    kwargs: dict = {
-        "region_name": os.environ.get("AWS_DEFAULT_REGION", "us-east-1"),
-    }
+    # Sin región fija: boto3 toma AWS_REGION (Lambda) o AWS_DEFAULT_REGION y falla explícito si no hay ninguna.
+    kwargs: dict = {}
     endpoint = os.environ.get("AWS_ENDPOINT_URL")
     if endpoint:
         kwargs["endpoint_url"] = endpoint

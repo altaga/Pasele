@@ -1,8 +1,15 @@
 /**
- * Pasele CoDi — thank-you: QR, polling de estado real y código de casillero.
+ * Pasele CoDi — página de confirmación: QR, polling del estado real y código de acceso.
+ *
+ * Seguridad: las peticiones son POST con nonce y clave del pedido en el cuerpo (nunca en la URL).
+ * El código de acceso solo se pide cuando el backend confirmó el pago.
  */
 (function () {
   "use strict";
+
+  var POLL_INTERVAL_MS = 3000;
+  var POLL_ERROR_BACKOFF_MS = 6000;
+  var POLL_MAX_ATTEMPTS = 120;
 
   document.addEventListener("DOMContentLoaded", init);
 
@@ -16,15 +23,7 @@
     var unlockBtn = document.getElementById("pasele-unlock-btn");
     if (unlockBtn) {
       unlockBtn.addEventListener("click", function () {
-        unlockBtn.disabled = true;
-        ajax(cfg, "pasele_codi_unlock")
-          .then(function (data) {
-            showUnlock(cfg, data.unlockCode || "");
-          })
-          .catch(function (err) {
-            alert(err.message || String(err));
-            unlockBtn.disabled = false;
-          });
+        requestUnlock(cfg, unlockBtn);
       });
     }
   }
@@ -45,106 +44,116 @@
       return;
     }
 
-    // Sin librería QR local no se envía el cobro a terceros: se muestra el texto CoDi.
+    // Sin librería QR local se muestra el texto del cobro para copiarlo en la app bancaria.
     var fallback = document.createElement("code");
     fallback.className = "pasele-codi-qr-text";
     fallback.textContent = data;
     container.appendChild(fallback);
   }
 
-  function ajax(cfg, action) {
-    var url =
-      cfg.ajaxUrl +
-      "?action=" +
-      encodeURIComponent(action) +
-      "&charge_id=" +
-      encodeURIComponent(cfg.chargeId) +
-      "&order_id=" +
-      encodeURIComponent(String(cfg.orderId)) +
-      "&nonce=" +
-      encodeURIComponent(cfg.nonce);
+  function post(cfg, action, extra) {
+    var body = new URLSearchParams();
+    body.set("action", action);
+    body.set("nonce", cfg.nonce);
+    body.set("order_id", String(cfg.orderId));
+    body.set("order_key", cfg.orderKey);
+    body.set("charge_id", cfg.chargeId);
+    Object.keys(extra || {}).forEach(function (k) {
+      body.set(k, extra[k]);
+    });
 
-    return fetch(url, { credentials: "same-origin" }).then(function (r) {
+    return fetch(cfg.ajaxUrl, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: body.toString(),
+    }).then(function (r) {
       return r.json().then(function (json) {
         if (!r.ok || !json || !json.success) {
-          var msg =
-            (json && json.data && json.data.message) ||
-            "Error " + r.status;
-          throw new Error(msg);
+          var msg = (json && json.data && json.data.message) || "HTTP " + r.status;
+          var err = new Error(msg);
+          err.status = r.status;
+          throw err;
         }
         return json.data || {};
       });
     });
   }
 
-  function pollOnce(cfg) {
-    return ajax(cfg, "pasele_codi_poll").then(function (d) {
-      var status = d.status || "pending";
-      if (status === "paid" || status === "unlocked") {
-        onPaid(cfg, d);
-      }
-      return d;
-    });
-  }
-
-  function poll(cfg, attempts) {
-    var MAX = 120;
-    var INTERVAL = 3000;
-    if (attempts >= MAX) {
-      setStatus((cfg.i18n && cfg.i18n.expired) || "");
+  function poll(cfg, attempt) {
+    if (attempt >= POLL_MAX_ATTEMPTS) {
+      setStatus(text(cfg, "expired", "Tiempo de espera agotado. Recarga la página si ya pagaste."));
       return;
     }
 
-    pollOnce(cfg)
-      .then(function (d) {
-        if (d.status === "paid" || d.status === "unlocked") return;
-        setStatus(
-          ((cfg.i18n && cfg.i18n.waiting) || "…") +
-            " (" +
-            (attempts + 1) +
-            ")"
-        );
+    post(cfg, "pasele_codi_poll")
+      .then(function (data) {
+        if (data.status === "paid" || data.status === "unlocked") {
+          onPaid(cfg);
+          return;
+        }
+        setStatus(text(cfg, "waiting", "Esperando pago…") + " (" + (attempt + 1) + ")");
         setTimeout(function () {
-          poll(cfg, attempts + 1);
-        }, INTERVAL);
+          poll(cfg, attempt + 1);
+        }, POLL_INTERVAL_MS);
       })
-      .catch(function () {
+      .catch(function (err) {
+        // Sesión de pago expirada o pedido no autorizado: no tiene sentido reintentar.
+        if (err && (err.status === 403 || err.status === 404)) {
+          setStatus(err.message);
+          return;
+        }
+        setStatus(text(cfg, "error", "No se pudo consultar el estado. Reintentando…"));
         setTimeout(function () {
-          poll(cfg, attempts + 1);
-        }, INTERVAL * 2);
+          poll(cfg, attempt + 1);
+        }, POLL_ERROR_BACKOFF_MS);
       });
   }
 
-  function onPaid(cfg, data) {
-    setStatus((cfg.i18n && cfg.i18n.paid) || "OK");
+  function onPaid(cfg) {
+    setStatus(text(cfg, "paid", "¡Pago recibido!"));
     var wrap = document.getElementById("pasele-codi-pay");
     if (wrap) wrap.classList.add("is-paid");
     var unlockWrap = document.getElementById("pasele-codi-unlock-wrap");
     if (unlockWrap) unlockWrap.hidden = false;
   }
 
+  function requestUnlock(cfg, button) {
+    button.disabled = true;
+    post(cfg, "pasele_codi_unlock")
+      .then(function (data) {
+        showUnlock(cfg, data.unlockCode || "");
+      })
+      .catch(function (err) {
+        setStatus(err.message);
+        button.disabled = false;
+      });
+  }
+
   function showUnlock(cfg, code) {
-    if (!code) return;
     var el = document.getElementById("pasele-unlock-code");
     if (!el) return;
+    el.textContent = "";
+    if (!code) {
+      el.textContent = text(cfg, "unlockPending", "El código aún no está disponible.");
+      el.hidden = false;
+      return;
+    }
+    var label = document.createElement("span");
+    label.textContent = text(cfg, "unlockLabel", "Código de acceso") + ": ";
+    var value = document.createElement("code");
+    value.textContent = code;
+    el.appendChild(label);
+    el.appendChild(value);
     el.hidden = false;
-    el.innerHTML =
-      escHtml((cfg.i18n && cfg.i18n.unlockLabel) || "Código") +
-      ': <code>' +
-      escHtml(code) +
-      "</code>";
   }
 
-  function setStatus(text) {
+  function setStatus(message) {
     var el = document.getElementById("pasele-codi-status");
-    if (el) el.textContent = text;
+    if (el) el.textContent = message;
   }
 
-  function escHtml(s) {
-    return String(s)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+  function text(cfg, key, fallback) {
+    return (cfg.i18n && cfg.i18n[key]) || fallback;
   }
 })();

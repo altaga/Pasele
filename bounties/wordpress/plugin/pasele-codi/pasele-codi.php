@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       Pasele CoDi
  * Plugin URI:        https://github.com/altaga/Pasele
- * Description:       Pasarela WooCommerce para cobros CoDi con el API de Pey: QR en checkout, webhook y liberación de acceso/casillero.
- * Version:           1.1.0
+ * Description:       Pasarela WooCommerce para cobros CoDi (QR). Conecta tu tienda con el backend Pasele desplegado en tu cuenta AWS, que usa tu propia llave de comercio de Pey.
+ * Version:           1.2.0
  * Requires at least: 6.0
  * Requires PHP:      8.1
  * Author:            Pasele · Hackatón México 2026
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'PASELE_CODI_VERSION', '1.1.0' );
+define( 'PASELE_CODI_VERSION', '1.2.0' );
 define( 'PASELE_CODI_PLUGIN_FILE', __FILE__ );
 define( 'PASELE_CODI_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'PASELE_CODI_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -61,15 +61,28 @@ add_action( 'plugins_loaded', static function (): void {
 		return;
 	}
 
+	require_once PASELE_CODI_PLUGIN_DIR . 'includes/class-pasele-codi-secrets.php';
 	require_once PASELE_CODI_PLUGIN_DIR . 'includes/class-pasele-codi-api.php';
 	require_once PASELE_CODI_PLUGIN_DIR . 'includes/class-wc-gateway-pasele-codi.php';
+	require_once PASELE_CODI_PLUGIN_DIR . 'includes/class-pasele-codi-reconciler.php';
+
+	Pasele_CoDi_Reconciler::register();
 }, 11 );
 
+/**
+ * Activación/desactivación: el job de reconciliación se gestiona con Action Scheduler.
+ */
+register_deactivation_hook( __FILE__, static function (): void {
+	if ( function_exists( 'as_unschedule_all_actions' ) ) {
+		as_unschedule_all_actions( 'pasele_codi_reconcile', [], 'pasele-codi' );
+	}
+} );
+
 add_action( 'wp_enqueue_scripts', static function (): void {
-	if ( ! function_exists( 'is_checkout' ) ) {
+	if ( ! function_exists( 'is_order_received_page' ) ) {
 		return;
 	}
-	if ( ! is_checkout() && ! is_wc_endpoint_url( 'order-pay' ) && ! is_wc_endpoint_url( 'order-received' ) ) {
+	if ( ! is_order_received_page() && ! is_checkout_pay_page() ) {
 		return;
 	}
 

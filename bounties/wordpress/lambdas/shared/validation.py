@@ -1,7 +1,7 @@
 """Validación de entrada en el borde de la API (Validate tras Authenticate/Authorize).
 
-Reglas sin excepciones: montos en MXN con máximo 2 decimales, identificadores acotados,
-dominio de tienda Shopify estricto. Cualquier valor fuera de regla se rechaza con 400.
+Reglas sin excepciones: montos en MXN con máximo 2 decimales e identificadores acotados.
+Cualquier valor fuera de regla se rechaza con 400.
 """
 
 from __future__ import annotations
@@ -12,11 +12,10 @@ from typing import Any
 
 MAX_AMOUNT_MXN = Decimal("100000")
 AMOUNT_TOLERANCE_MXN = Decimal("0.01")
-DEFAULT_CONCEPT = "Pasele × Shopify · CoDi"
+DEFAULT_CONCEPT = "Pasele CoDi"
 MAX_CONCEPT_LENGTH = 40
 
 _ORDER_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
-_SHOP_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,60}\.myshopify\.com$")
 
 
 class ValidationError(ValueError):
@@ -48,13 +47,6 @@ def validate_order_id(raw: Any, *, required: bool) -> str:
         return ""
     if not _ORDER_ID_RE.match(text):
         raise ValidationError("'orderId' inválido: 1-64 caracteres (letras, números, . _ -)")
-    return text
-
-
-def validate_shop(raw: Any) -> str:
-    text = "" if raw is None else str(raw).strip().lower()
-    if text and not _SHOP_RE.match(text):
-        raise ValidationError("'shop' debe ser un dominio <tienda>.myshopify.com")
     return text
 
 

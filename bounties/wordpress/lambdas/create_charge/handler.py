@@ -91,7 +91,7 @@ def handler(event, _context):
             concept=concept,
             num_ref=num_ref,
             expiration=CHARGE_TTL_SECONDS,
-            metadata={"chargeId": charge_id, "orderId": order_id, "product": "pasele-wp"},
+            metadata={"chargeId": charge_id, "orderId": order_id, "product": "codi-gateway-woo"},
         )
     except PeyNotConfigured as exc:
         release_order_claim(tenant_id, order_id, charge_id)

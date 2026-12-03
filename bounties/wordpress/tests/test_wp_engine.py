@@ -1,4 +1,4 @@
-"""Pruebas del motor WordPress/WooCommerce.
+"""Pruebas del motor WordPress/WooCommerce (CoDi Gateway para WooCommerce).
 
 - Unitarias: cuerpo acotado, cabeceras de seguridad, formato de llaves, secretos no configurados.
 - Integración (solo si AWS_ENDPOINT_URL apunta a DynamoDB Local): llaves reales, aislamiento
@@ -6,7 +6,7 @@
   cobro responde 503; no hay simulación de Pey.
 
 Ejecución (desde la raíz del repo, con el stack local arriba):
-    AWS_ENDPOINT_URL=http://host.docker.internal:8000 CHARGES_TABLE=pasele-wp-charges ...
+    AWS_ENDPOINT_URL=http://host.docker.internal:8000 CHARGES_TABLE=codi-wp-charges ...
 """
 
 from __future__ import annotations
@@ -18,7 +18,6 @@ import os
 import secrets
 import sys
 import unittest
-from decimal import Decimal
 from pathlib import Path
 
 BOUNTIES = Path(__file__).resolve().parents[1]  # bounties/wordpress
@@ -28,7 +27,7 @@ WP_OPS = BOUNTIES / "ops"
 for _k in ("PEY_API_KEY", "PEY_SECRET_ID", "PEY_WEBHOOK_SECRET", "PEY_WEBHOOK_SECRET_ID"):
     os.environ.pop(_k, None)
 os.environ.setdefault("AWS_DEFAULT_REGION", "us-east-1")
-os.environ.setdefault("CHARGES_TABLE", "pasele-wp-charges")
+os.environ.setdefault("CHARGES_TABLE", "codi-wp-charges")
 sys.path.insert(0, str(WP_LAMBDAS))
 
 from shared.auth import KEY_RE, AuthError, authenticate, hash_key  # noqa: E402
@@ -57,23 +56,23 @@ def _event(raw_key: str | None = None, body: dict | str | None = None, path_para
 
 
 def _new_key() -> str:
-    raw = "psl_live_" + secrets.token_urlsafe(32)
+    raw = "cgwp_live_" + secrets.token_urlsafe(32)
     assert KEY_RE.match(raw)
     return raw
 
 
 class UnitTests(unittest.TestCase):
     def test_key_format_rejects_bad_values(self) -> None:
-        for raw in ["", "Bearer x", "psl_live_short", "psl_dev_" + "a" * 43, "psl_live_" + "a" * 42 + "!"]:
+        for raw in ["", "Bearer x", "cgwp_live_short", "cgwp_dev_" + "a" * 43, "cgwp_live_" + "a" * 42 + "!"]:
             with self.subTest(raw=raw):
                 self.assertIsNone(KEY_RE.match(raw))
         self.assertIsNotNone(KEY_RE.match(_new_key()))
 
     def test_hash_is_sha256_hex_and_stable(self) -> None:
-        h = hash_key("psl_live_" + "a" * 43)
+        h = hash_key("cgwp_live_" + "a" * 43)
         self.assertEqual(len(h), 64)
-        self.assertEqual(h, hash_key("psl_live_" + "a" * 43))
-        self.assertNotIn("psl_live", h)
+        self.assertEqual(h, hash_key("cgwp_live_" + "a" * 43))
+        self.assertNotIn("cgwp_live", h)
 
     def test_authenticate_rejects_missing_header_without_db(self) -> None:
         with self.assertRaises(AuthError):
@@ -115,10 +114,8 @@ class IntegrationTests(unittest.TestCase):
         from shared import db
 
         cls.db = db
-        # staticmethod: evita que Python pase la instancia como primer argumento del handler.
         cls.create = staticmethod(_load_handler("create_charge"))
         cls.status = staticmethod(_load_handler("get_status"))
-        cls.unlock = staticmethod(_load_handler("unlock"))
         cls.whoami = staticmethod(_load_handler("whoami"))
         cls.key_a = _new_key()
         cls.key_b = _new_key()
@@ -164,7 +161,7 @@ class IntegrationTests(unittest.TestCase):
         resp = self.create(_event(self.key_a, {"orderId": "1", "amount": -5}), None)
         self.assertEqual(resp["statusCode"], 400)
 
-    def test_tenant_isolation_on_status_and_unlock(self) -> None:
+    def test_tenant_isolation_on_status(self) -> None:
         charge_id = self.db.new_charge_id()
         self.db.create_charge(
             charge_id=charge_id,
@@ -179,15 +176,13 @@ class IntegrationTests(unittest.TestCase):
         path = {"chargeId": charge_id}
         self.assertEqual(self.status(_event(self.key_a, path_params=path), None)["statusCode"], 200)
         self.assertEqual(self.status(_event(self.key_b, path_params=path), None)["statusCode"], 404)
-        self.assertEqual(self.unlock(_event(self.key_b, path_params=path), None)["statusCode"], 404)
-        self.assertEqual(self.unlock(_event(self.key_a, path_params=path), None)["statusCode"], 409)
 
-    def test_status_never_exposes_unlock_code(self) -> None:
+    def test_paid_charge_returns_transaction_id(self) -> None:
         charge_id = self.db.new_charge_id()
         self.db.create_charge(
             charge_id=charge_id,
             tenant_id=self.tenant_a,
-            order_id=f"code-{secrets.token_hex(3)}",
+            order_id=f"paid-{secrets.token_hex(3)}",
             amount=20.0,
             concept="prueba",
             num_ref="654321",
@@ -195,9 +190,11 @@ class IntegrationTests(unittest.TestCase):
             qr_string="qr",
         )
         self.db.mark_charge_paid(charge_id, "txn-test", 20.0)
-        self.unlock(_event(self.key_a, path_params={"chargeId": charge_id}), None)
         resp = self.status(_event(self.key_a, path_params={"chargeId": charge_id}), None)
-        self.assertNotIn("unlockCode", json.loads(resp["body"]))
+        body = json.loads(resp["body"])
+        self.assertEqual(resp["statusCode"], 200)
+        self.assertEqual(body["status"], "paid")
+        self.assertEqual(body["transactionId"], "txn-test")
 
     def test_order_claim_is_exclusive(self) -> None:
         order = f"claim-{secrets.token_hex(3)}"
@@ -214,7 +211,7 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual(resp["statusCode"], 200)
         self.assertEqual(body["tenantId"], self.tenant_a)
         self.assertFalse(body["peyConfigured"])
-        self.assertNotIn("psl_", resp["body"])
+        self.assertNotIn("cgwp_", resp["body"])
 
     def test_ops_cli_module_loads_and_rejects_bad_revoke_input(self) -> None:
         sys.path.insert(0, str(WP_OPS))

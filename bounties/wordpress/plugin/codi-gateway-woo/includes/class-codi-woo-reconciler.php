@@ -7,15 +7,15 @@
  * entrega el evento, el pedido sigue en espera.
  * Usa Action Scheduler (incluido con WooCommerce) con un job recurrente único.
  *
- * @package Pasele_CoDi
+ * @package Codi_Gateway_Woo
  */
 
 defined( 'ABSPATH' ) || exit;
 
-final class Pasele_CoDi_Reconciler {
+final class Codi_Woo_Reconciler {
 
-	public const HOOK      = 'pasele_codi_reconcile';
-	public const GROUP     = 'pasele-codi';
+	public const HOOK      = 'codi_woo_reconcile';
+	public const GROUP     = 'codi-gateway-woo';
 	public const INTERVAL  = 300; // segundos
 	public const LOOKBACK  = 86400; // ventana: pedidos de las últimas 24 h
 	public const BATCH     = 50;
@@ -49,15 +49,15 @@ final class Pasele_CoDi_Reconciler {
 			return;
 		}
 		$gateways = WC()->payment_gateways() ? WC()->payment_gateways()->payment_gateways() : [];
-		$gateway  = $gateways[ WC_Gateway_Pasele_CoDi::ID ] ?? null;
-		if ( ! $gateway instanceof WC_Gateway_Pasele_CoDi ) {
+		$gateway  = $gateways[ WC_Gateway_Codi_Woo::ID ] ?? null;
+		if ( ! $gateway instanceof WC_Gateway_Codi_Woo ) {
 			return;
 		}
 
 		$orders = wc_get_orders(
 			[
 				'status'         => 'on-hold',
-				'payment_method' => WC_Gateway_Pasele_CoDi::ID,
+				'payment_method' => WC_Gateway_Codi_Woo::ID,
 				'date_created'   => '>' . ( time() - self::LOOKBACK ),
 				'limit'          => self::BATCH,
 				'return'         => 'objects',

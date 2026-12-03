@@ -6,14 +6,14 @@
  * WordPress; nunca se guarda en claro ni se devuelve al navegador. Si no hay
  * libsodium, no se almacena nada (fail-closed).
  *
- * @package Pasele_CoDi
+ * @package Codi_Gateway_Woo
  */
 
 defined( 'ABSPATH' ) || exit;
 
-final class Pasele_CoDi_Secrets {
+final class Codi_Woo_Secrets {
 
-	public const OPTION = 'pasele_codi_api_key_enc';
+	public const OPTION = 'codi_woo_api_key_enc';
 
 	public static function available(): bool {
 		return function_exists( 'sodium_crypto_secretbox' )
@@ -22,7 +22,7 @@ final class Pasele_CoDi_Secrets {
 	}
 
 	private static function key(): string {
-		return hash_hmac( 'sha256', 'pasele-codi:api-key:v1', AUTH_KEY . '|' . SECURE_AUTH_KEY, true );
+		return hash_hmac( 'sha256', 'codi-gateway-woo:api-key:v1', AUTH_KEY . '|' . SECURE_AUTH_KEY, true );
 	}
 
 	public static function encrypt( string $plain ): string|false {

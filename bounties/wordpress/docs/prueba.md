@@ -1,4 +1,4 @@
-# Guía de prueba — Bounty WordPress
+# Guía de prueba — CoDi Gateway para WooCommerce
 
 Esta guía separa lo que se puede verificar **sin** llave de Pey (estructura, seguridad, errores explícitos) de lo que requiere **una llave real de Pey** (pago QR de extremo a extremo). No hay modo simulado: si falta la llave de Pey, el backend responde con error, no con un pago falso.
 
@@ -14,8 +14,8 @@ Con DynamoDB Local en `localhost:8000` añade `-e AWS_ENDPOINT_URL=http://host.d
 Lint del plugin:
 
 ```bash
-docker run --rm -v "<repo>/bounties/wordpress/plugin/pasele-codi:/app" -w /app php:8.2-cli \
-  sh -c 'for f in pasele-codi.php uninstall.php includes/*.php; do php -l "$f" || exit 1; done'
+docker run --rm -v "<repo>/bounties/wordpress/plugin/codi-gateway-woo:/app" -w /app php:8.2-cli \
+  sh -c 'for f in codi-gateway-woo.php uninstall.php includes/*.php; do php -l "$f" || exit 1; done'
 ```
 
 Empaquetado:
@@ -30,7 +30,7 @@ Stack local: `docker compose -f bounties/local/docker-compose.yml up --build`. A
 
 ```powershell
 $API = "http://127.0.0.1:4102"
-$KEY = "psl_live_<tu-llave-local>"   # emítela con ops/keys.py contra DynamoDB Local
+$KEY = "cgwp_live_<tu-llave-local>"   # emítela con ops/keys.py contra DynamoDB Local
 $H   = @{ Authorization = "Bearer $KEY" }
 
 # Sin llave: 401
@@ -53,48 +53,45 @@ Requiere `PEY_SECRET_ID` y `PEY_WEBHOOK_SECRET_ID` con valores reales. Con eso:
 1. `POST /charges` → `201` con `chargeId` y `qrString` CoDi.
 2. Escanear el QR con una app bancaria CoDi (en MXN).
 3. Pey llama a `POST /webhook/pey` (firma Standard Webhooks). El cobro pasa a `paid`.
-4. `GET /charges/{chargeId}` → `status = paid`.
-5. `POST /charges/{chargeId}/unlock` → `unlockCode` de 8 caracteres hexadecimales en mayúsculas; `status = unlocked`.
-6. Un segundo `unlock` devuelve el mismo código (idempotente).
+4. `GET /charges/{chargeId}` → `status = paid` y `transactionId`.
 
-Negativos que deben cumplirse: `unlock` antes del pago → `409`; webhook con firma inválida → `401`; `GET` de otro comercio → `404`; llave revocada → `401`.
+Negativos que deben cumplirse: webhook con firma inválida → `401`; `GET` de otro comercio → `404`; llave revocada → `401`.
 
 ## 4 · Checkout en WordPress
 
-1. Plugins: WooCommerce y **Pasele CoDi** activos. Moneda MXN.
-2. WooCommerce → Ajustes → Pagos → Pasele CoDi.
-3. URL del backend (`https://…/prod` en AWS; `http://wordpress-api:8080` en Docker con `PASELE_CODI_ALLOW_HTTP` en `wp-config.php`).
-4. Pega la llave de comercio `psl_live_…` y guarda.
+1. Plugins: WooCommerce y **CoDi Gateway para WooCommerce** activos. Moneda MXN.
+2. WooCommerce → Ajustes → Pagos → CoDi Gateway.
+3. URL del backend (`https://…/prod` en AWS; `http://wordpress-api:8080` en Docker con `CODI_WOO_ALLOW_HTTP` en `wp-config.php`).
+4. Pega la llave de comercio `cgwp_live_…` y guarda.
 5. Debe aparecer «Conexión verificada con el backend». Si además aparece «aún no tiene la llave de Pey», carga `PEY_SECRET_ID` en el backend.
 6. Producto simple → checkout → **Pago con CoDi (QR)**.
-7. Confirmación: QR visible, «Esperando pago…» con contador. Tras el webhook, «¡Pago recibido!» y el botón **Obtener código de acceso**.
+7. Confirmación: QR visible, «Esperando pago…». Tras el webhook, «¡Pago recibido! Tu pedido quedó confirmado.»
 8. Admin: pedido en *Pagado* con nota «Pago CoDi confirmado. transactionId: …».
 
 Sin llave de Pey real, el paso 7 no llega a «pagado»: el pedido queda en espera. Es el comportamiento esperado, no un fallo del plugin.
 
 ## 5 · Checklist
 
-- [x] Tests Python WordPress: 28 OK (motor, contrato 2026 del plugin, firma de webhook, DynamoDB Local; ejecutado 2 dic 2026)
+- [x] Tests Python WordPress OK (motor, contrato 2026 del plugin, firma de webhook, DynamoDB Local)
 - [x] Registro del método en Checkout Blocks y en WooCommerce (verificado en vivo con WooCommerce 9.8.5)
+- [x] `php -l` OK en todos los archivos del plugin
+- [x] `node --check` OK en `codi-woo-checkout.js` y `codi-woo-blocks.js`
+- [x] ZIP generado con carpeta raíz `codi-gateway-woo/`
+- [x] Declara compatibilidad HPOS y Checkout Blocks
+- [x] Método oculto si la moneda no es MXN (con la opción activa)
+- [x] La llave de comercio nunca aparece en el HTML de ajustes ni en la respuesta AJAX
+- [x] Poll exige nonce **y** `order_key` del pedido
+- [x] Reintento de checkout reutiliza el cobro existente (no crea otro)
 - [ ] Checkout en navegador: pedido → QR → confirmación (pendiente)
 - [ ] Cobro real con Pey y webhook firmado (pendiente de llave real de Pey)
-- [ ] `php -l` OK en todos los archivos del plugin
-- [ ] `node --check` OK en `pasele-codi-checkout.js`
-- [ ] ZIP generado con carpeta raíz `pasele-codi/`
-- [ ] Declara compatibilidad HPOS
-- [ ] Método oculto si la moneda no es MXN (con la opción activa)
-- [ ] La llave de comercio nunca aparece en el HTML de ajustes ni en la respuesta AJAX
-- [ ] Poll y unlock exigen nonce **y** `order_key` del pedido
-- [ ] El código de casillero no aparece en el polling; solo en `unlock`, y solo tras el pago
-- [ ] Reintento de checkout reutiliza el cobro existente (no crea otro)
 
 ## Fallos frecuentes
 
 | Síntoma | Causa |
 | --- | --- |
 | Método no aparece | Moneda ≠ MXN, URL o llave vacías |
-| «La URL base debe usar https» | Usa `https`, o `http` solo en local con `PASELE_CODI_ALLOW_HTTP` |
-| «Sesión de pago expirada» | El nonce caduró: recarga la página de confirmación |
-| `403` en poll o unlock | `order_key` o `charge_id` no coinciden con el pedido |
+| «La URL base debe usar https» | Usa `https`, o `http` solo en local con `CODI_WOO_ALLOW_HTTP` |
+| «Sesión de pago expirada» | El nonce caducó: recarga la página de confirmación |
+| `403` en poll | `order_key` o `charge_id` no coinciden con el pedido |
 | `503` al crear cobro | Falta `PEY_SECRET_ID` (o la llave de Pey) en el backend |
 | `401` en `/whoami` | Llave de comercio inválida o revocada |

@@ -6,12 +6,12 @@
  * - No se siguen redirecciones y se rechazan destinos inseguros (salvo desarrollo local).
  * - Todas las respuestas se validan; un error del backend nunca se muestra como éxito.
  *
- * @package Pasele_CoDi
+ * @package Codi_Gateway_Woo
  */
 
 defined( 'ABSPATH' ) || exit;
 
-final class Pasele_CoDi_API {
+final class Codi_Woo_API {
 
 	private const TIMEOUT = 15;
 
@@ -24,11 +24,11 @@ final class Pasele_CoDi_API {
 	}
 
 	/**
-	 * Permite http:// solo con la constante PASELE_CODI_ALLOW_HTTP en wp-config.php
+	 * Permite http:// solo con la constante CODI_WOO_ALLOW_HTTP en wp-config.php
 	 * y únicamente para hosts locales (desarrollo con Docker).
 	 */
 	public static function allows_insecure_dev(): bool {
-		return defined( 'PASELE_CODI_ALLOW_HTTP' ) && true === PASELE_CODI_ALLOW_HTTP;
+		return defined( 'CODI_WOO_ALLOW_HTTP' ) && true === CODI_WOO_ALLOW_HTTP;
 	}
 
 	/**
@@ -39,14 +39,14 @@ final class Pasele_CoDi_API {
 	public static function validate_base_url( string $raw ) {
 		$url = untrailingslashit( trim( $raw ) );
 		if ( '' === $url ) {
-			return new WP_Error( 'pasele_url_empty', __( 'Indica la URL base del backend.', 'pasele-codi' ) );
+			return new WP_Error( 'codi_woo_url_empty', __( 'Indica la URL base del backend.', 'codi-gateway-woo' ) );
 		}
 		$parts = wp_parse_url( $url );
 		if ( ! is_array( $parts ) || empty( $parts['scheme'] ) || empty( $parts['host'] ) ) {
-			return new WP_Error( 'pasele_url_invalid', __( 'La URL base no es válida.', 'pasele-codi' ) );
+			return new WP_Error( 'codi_woo_url_invalid', __( 'La URL base no es válida.', 'codi-gateway-woo' ) );
 		}
 		if ( isset( $parts['user'] ) || isset( $parts['pass'] ) ) {
-			return new WP_Error( 'pasele_url_credentials', __( 'La URL no puede incluir usuario ni contraseña.', 'pasele-codi' ) );
+			return new WP_Error( 'codi_woo_url_credentials', __( 'La URL no puede incluir usuario ni contraseña.', 'codi-gateway-woo' ) );
 		}
 		$scheme = strtolower( $parts['scheme'] );
 		if ( 'https' === $scheme ) {
@@ -56,7 +56,7 @@ final class Pasele_CoDi_API {
 		if ( 'http' === $scheme && self::allows_insecure_dev() && in_array( strtolower( $parts['host'] ), $local_hosts, true ) ) {
 			return $url;
 		}
-		return new WP_Error( 'pasele_url_insecure', __( 'La URL base debe usar https.', 'pasele-codi' ) );
+		return new WP_Error( 'codi_woo_url_insecure', __( 'La URL base debe usar https.', 'codi-gateway-woo' ) );
 	}
 
 	public function is_configured(): bool {
@@ -98,20 +98,13 @@ final class Pasele_CoDi_API {
 	}
 
 	/**
-	 * @return array<string,mixed>|WP_Error
-	 */
-	public function unlock( string $charge_id ) {
-		return $this->request( 'POST', '/charges/' . rawurlencode( $charge_id ) . '/unlock' );
-	}
-
-	/**
 	 * @param array<string,mixed>|null  $body
 	 * @param array<string,string>      $extra_headers
 	 * @return array<string,mixed>|WP_Error
 	 */
 	private function request( string $method, string $path, ?array $body = null, array $extra_headers = [] ) {
 		if ( '' === $this->api_key ) {
-			return new WP_Error( 'pasele_key_missing', __( 'Falta la llave de comercio de Pasele en los ajustes.', 'pasele-codi' ) );
+			return new WP_Error( 'codi_woo_key_missing', __( 'Falta la llave de comercio en los ajustes.', 'codi-gateway-woo' ) );
 		}
 		$base = self::validate_base_url( $this->base_url );
 		if ( is_wp_error( $base ) ) {
@@ -127,7 +120,7 @@ final class Pasele_CoDi_API {
 					'Accept'        => 'application/json',
 					'Content-Type'  => 'application/json',
 					'Authorization' => 'Bearer ' . $this->api_key,
-					'User-Agent'    => 'PaseleCoDi-WooCommerce/' . PASELE_CODI_VERSION,
+					'User-Agent'    => 'CodiGatewayWoo/' . CODI_WOO_VERSION,
 				],
 				$extra_headers
 			),
@@ -152,9 +145,9 @@ final class Pasele_CoDi_API {
 	private function parse_response( $response ) {
 		if ( is_wp_error( $response ) ) {
 			return new WP_Error(
-				'pasele_api_http',
+				'codi_woo_api_http',
 				/* translators: %s: transport error */
-				sprintf( __( 'No se pudo contactar el backend: %s', 'pasele-codi' ), $response->get_error_message() )
+				sprintf( __( 'No se pudo contactar el backend: %s', 'codi-gateway-woo' ), $response->get_error_message() )
 			);
 		}
 
@@ -163,9 +156,9 @@ final class Pasele_CoDi_API {
 
 		if ( ! is_array( $data ) ) {
 			return new WP_Error(
-				'pasele_api_json',
+				'codi_woo_api_json',
 				/* translators: %d: HTTP status */
-				sprintf( __( 'Respuesta inválida del backend (HTTP %d).', 'pasele-codi' ), $code ),
+				sprintf( __( 'Respuesta inválida del backend (HTTP %d).', 'codi-gateway-woo' ), $code ),
 				[ 'status' => $code ]
 			);
 		}
@@ -174,7 +167,7 @@ final class Pasele_CoDi_API {
 			$message = isset( $data['error'] ) && is_string( $data['error'] )
 				? $data['error']
 				: sprintf( 'HTTP %d', $code );
-			return new WP_Error( 'pasele_api_error', $message, [ 'status' => $code ] );
+			return new WP_Error( 'codi_woo_api_error', $message, [ 'status' => $code ] );
 		}
 
 		return $data;

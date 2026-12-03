@@ -1,8 +1,7 @@
-"""GET /charges/{chargeId} — estado del cobro.
+"""GET /charges/{chargeId} — consulta el estado de un cobro CoDi del comercio autenticado.
 
 Autorización por propiedad: un cobro de otro comercio responde 404, igual que uno
-inexistente, para no revelar qué identificadores existen. No devuelve el código de
-casillero: solo sale por POST /charges/{chargeId}/unlock.
+inexistente, para no revelar qué identificadores existen.
 """
 
 import os

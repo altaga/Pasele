@@ -1,6 +1,6 @@
 """Autenticación por llave de comercio (Authenticate → Authorize → Validate).
 
-Formato de llave: ``psl_live_<43 caracteres base64url>`` (256 bits aleatorios).
+Formato de llave: ``cgwp_live_<43 caracteres base64url>`` (256 bits aleatorios).
 Solo se guarda el SHA-256 de la llave; la llave en claro se muestra una vez al emitirla.
 Como la llave tiene 256 bits de entropía, el hash no necesita KDF lento ni sal.
 """
@@ -13,7 +13,7 @@ from typing import Any
 
 from shared.db import get_key_record
 
-KEY_RE = re.compile(r"^psl_(live|test)_[A-Za-z0-9_-]{43}$")
+KEY_RE = re.compile(r"^cgwp_(live|test)_[A-Za-z0-9_-]{43}$")
 
 
 class AuthError(Exception):

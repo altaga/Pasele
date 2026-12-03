@@ -1,4 +1,4 @@
-"""Verificación de contrato 2026 del plugin WordPress / WooCommerce Pasele CoDi.
+"""Verificación de contrato 2026 del plugin CoDi Gateway para WooCommerce.
 
 Comprueba sin mocks ni WordPress en vivo:
 - Encabezados obligatorios 2026 (`Requires Plugins: woocommerce`, `WC tested up to`, versión alineada).
@@ -15,25 +15,25 @@ import re
 import unittest
 from pathlib import Path
 
-PLUGIN_DIR = Path(__file__).resolve().parents[1] / "plugin" / "pasele-codi"
+PLUGIN_DIR = Path(__file__).resolve().parents[1] / "plugin" / "codi-gateway-woo"
 
 
 class WordPressPlugin2026ContractTests(unittest.TestCase):
     def test_headers_and_version_alignment(self) -> None:
-        main = (PLUGIN_DIR / "pasele-codi.php").read_text(encoding="utf-8")
+        main = (PLUGIN_DIR / "codi-gateway-woo.php").read_text(encoding="utf-8")
         readme = (PLUGIN_DIR / "readme.txt").read_text(encoding="utf-8")
 
         self.assertRegex(main, r"Requires Plugins:\s*woocommerce")
         self.assertRegex(main, r"WC tested up to:\s*9\.")
         header = re.search(r"^\s*\*\s*Version:\s*(\S+)", main, re.MULTILINE)
-        const = re.search(r"define\(\s*'PASELE_CODI_VERSION',\s*'([^']+)'\s*\)", main)
+        const = re.search(r"define\(\s*'CODI_WOO_VERSION',\s*'([^']+)'\s*\)", main)
         stable = re.search(r"^Stable tag:\s*(\S+)", readme, re.MULTILINE)
         self.assertTrue(header and const and stable)
         self.assertEqual(header.group(1), const.group(1))
         self.assertEqual(header.group(1), stable.group(1))
 
     def test_declares_hpos_and_checkout_blocks_compatibility(self) -> None:
-        main = (PLUGIN_DIR / "pasele-codi.php").read_text(encoding="utf-8")
+        main = (PLUGIN_DIR / "codi-gateway-woo.php").read_text(encoding="utf-8")
         self.assertIn("'custom_order_tables'", main)
         self.assertIn("'cart_checkout_blocks'", main)
         self.assertIn("woocommerce_blocks_loaded", main)
@@ -41,21 +41,22 @@ class WordPressPlugin2026ContractTests(unittest.TestCase):
         self.assertIn("wp_add_privacy_policy_content", main)
 
     def test_checkout_blocks_php_and_js_match_gateway_id(self) -> None:
-        blocks_php = (PLUGIN_DIR / "includes" / "class-pasele-codi-blocks.php").read_text(encoding="utf-8")
-        blocks_js = (PLUGIN_DIR / "assets" / "js" / "pasele-codi-blocks.js").read_text(encoding="utf-8")
+        blocks_php = (PLUGIN_DIR / "includes" / "class-codi-woo-blocks.php").read_text(encoding="utf-8")
+        blocks_js = (PLUGIN_DIR / "assets" / "js" / "codi-woo-blocks.js").read_text(encoding="utf-8")
 
         self.assertIn("extends AbstractPaymentMethodType", blocks_php)
-        self.assertIn("WC_Gateway_Pasele_CoDi::ID", blocks_php)
-        self.assertIn("pasele-codi-blocks", blocks_php)
+        self.assertIn("WC_Gateway_Codi_Woo::ID", blocks_php)
+        self.assertIn("codi-woo-blocks", blocks_php)
 
         self.assertIn("registerPaymentMethod", blocks_js)
-        self.assertIn('name: "pasele_codi"', blocks_js)
+        self.assertIn('name: "codi_gateway_woo"', blocks_js)
+        self.assertIn('getSetting("codi_gateway_woo_data"', blocks_js)
         self.assertIn("content:", blocks_js)
         self.assertIn("edit:", blocks_js)
         self.assertIn("ariaLabel:", blocks_js)
 
     def test_no_inline_script_or_legacy_stock_call_in_gateway(self) -> None:
-        gateway = (PLUGIN_DIR / "includes" / "class-wc-gateway-pasele-codi.php").read_text(encoding="utf-8")
+        gateway = (PLUGIN_DIR / "includes" / "class-wc-gateway-codi-woo.php").read_text(encoding="utf-8")
         self.assertNotIn("<script>", gateway)
         self.assertIn("data-charge-id=", gateway)
         self.assertIn("wc_get_logger", gateway)
@@ -63,7 +64,7 @@ class WordPressPlugin2026ContractTests(unittest.TestCase):
         self.assertIn("wc_maybe_reduce_stock_levels(", gateway)
 
     def test_api_uses_wp_safe_remote_and_idempotency_header(self) -> None:
-        api = (PLUGIN_DIR / "includes" / "class-pasele-codi-api.php").read_text(encoding="utf-8")
+        api = (PLUGIN_DIR / "includes" / "class-codi-woo-api.php").read_text(encoding="utf-8")
         self.assertIn("wp_safe_remote_get", api)
         self.assertIn("wp_safe_remote_post", api)
         self.assertIn("Idempotency-Key", api)

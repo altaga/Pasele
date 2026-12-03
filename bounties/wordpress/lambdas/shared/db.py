@@ -1,14 +1,13 @@
-"""Acceso a DynamoDB para el bounty WordPress/WooCommerce.
+"""Acceso a DynamoDB para CoDi Gateway para WooCommerce.
 
-Tabla única ``pasele-wp-charges`` (PK/SK):
+Tabla única ``codi-wp-charges`` (PK/SK):
 
     CHARGE#<chargeId>        META     cobro (tenantId, orderId, status, amount, ...)
-    CHARGE#<chargeId>        UNLOCK   código de casillero emitido una sola vez
     WEBHOOK#<transactionId>  META     evento de Pey ya procesado (idempotencia, TTL 7 días)
     KEY#<sha256(llave)>      META     llave de comercio (tenantId, revoked)
     ORDER#<tenantId>#<orderId> META   reclamación de idempotencia por pedido (TTL 30 días)
 
-Sin TTL en cobros: un cobro pagado debe poder consultarse y desbloquearse indefinidamente.
+Sin TTL en cobros: un cobro pagado debe poder consultarse indefinidamente.
 
 GSI-NumRef (numRef, SK) y GSI-PeyQrId (peyQrId, SK).
 """
@@ -25,7 +24,7 @@ from typing import Any
 import boto3
 from boto3.dynamodb.conditions import Key
 
-_table_name = os.environ.get("CHARGES_TABLE", "pasele-wp-charges")
+_table_name = os.environ.get("CHARGES_TABLE", "codi-wp-charges")
 
 ORDER_CLAIM_TTL_SECONDS = 30 * 86400
 WEBHOOK_TTL_SECONDS = 7 * 86400
@@ -141,30 +140,6 @@ def mark_charge_paid(charge_id: str, transaction_id: str, amount: float) -> dict
     except _table.meta.client.exceptions.ConditionalCheckFailedException as exc:
         raise ChargeStateConflict(charge_id) from exc
     return {"chargeId": charge_id, "status": "paid", "paidAt": now}
-
-
-def mark_charge_unlocked(charge_id: str, unlock_code: str) -> dict:
-    """Transición paid -> unlocked, una sola vez. Lanza ChargeStateConflict si ya no es paid."""
-    now = _now_iso()
-    try:
-        _table.update_item(
-            Key={"PK": f"CHARGE#{charge_id}", "SK": "META"},
-            UpdateExpression="SET #s = :s, unlockCode = :uc, unlockedAt = :ua",
-            ConditionExpression="#s = :paid",
-            ExpressionAttributeNames={"#s": "status"},
-            ExpressionAttributeValues={
-                ":s": "unlocked",
-                ":paid": "paid",
-                ":uc": unlock_code,
-                ":ua": now,
-            },
-        )
-    except _table.meta.client.exceptions.ConditionalCheckFailedException as exc:
-        raise ChargeStateConflict(charge_id) from exc
-    _table.put_item(
-        Item={"PK": f"CHARGE#{charge_id}", "SK": "UNLOCK", "unlockCode": unlock_code, "unlockedAt": now}
-    )
-    return {"chargeId": charge_id, "status": "unlocked", "unlockCode": unlock_code}
 
 
 # ── Idempotencia por pedido (un cobro vivo por pedido y comercio) ──

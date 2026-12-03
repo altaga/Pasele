@@ -6,7 +6,7 @@ así que no hay superficie de red para emitirlas.
 Ejemplos (con CHARGES_TABLE apuntando a la tabla del stack):
 
     python keys.py issue --label "Tienda principal"
-    python keys.py revoke --key psl_live_...
+    python keys.py revoke --key cgwp_live_...
 
 La llave se imprime una sola vez. Solo se guarda su SHA-256.
 """
@@ -26,7 +26,7 @@ from shared.db import put_key_record, revoke_key_record  # noqa: E402
 
 
 def issue(label: str, tenant_id: str | None) -> None:
-    raw = "psl_live_" + secrets.token_urlsafe(32)
+    raw = "cgwp_live_" + secrets.token_urlsafe(32)
     if not KEY_RE.match(raw):  # pragma: no cover - invariante del generador
         raise SystemExit("formato de llave inesperado")
     tenant = tenant_id or str(uuid.uuid4())

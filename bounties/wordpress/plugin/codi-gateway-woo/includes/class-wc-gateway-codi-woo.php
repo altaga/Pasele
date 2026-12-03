@@ -3,42 +3,41 @@
  * Pasarela WooCommerce — cobros CoDi (QR) vía backend del comercio.
  *
  * Hooks públicos (extensión):
- *  - do_action( 'pasele_codi_charge_created', WC_Order $order, string $charge_id, string $qr_string )
- *  - do_action( 'pasele_codi_paid', WC_Order $order, array $data )
- *  - do_action( 'pasele_codi_unlocked', WC_Order $order, string $unlock_code )
- *  - apply_filters( 'pasele_codi_concept', string $concept, WC_Order $order )
+ *  - do_action( 'codi_woo_charge_created', WC_Order $order, string $charge_id, string $qr_string )
+ *  - do_action( 'codi_woo_paid', WC_Order $order, array $data )
+ *  - apply_filters( 'codi_woo_concept', string $concept, WC_Order $order )
  *
- * @package Pasele_CoDi
+ * @package Codi_Gateway_Woo
  */
 
 defined( 'ABSPATH' ) || exit;
 
-class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
+class WC_Gateway_Codi_Woo extends WC_Payment_Gateway {
 
-	public const ID = 'pasele_codi';
+	public const ID = 'codi_gateway_woo';
 
-	private const AJAX_NONCE_PREFIX = 'pasele_codi_';
+	private const AJAX_NONCE_PREFIX = 'codi_woo_';
 
-	private ?Pasele_CoDi_API $api = null;
+	private ?Codi_Woo_API $api = null;
 
 	public function __construct() {
 		$this->id                 = self::ID;
 		$this->icon               = '';
 		$this->has_fields         = false;
-		$this->method_title       = __( 'Pasele CoDi', 'pasele-codi' );
+		$this->method_title       = __( 'CoDi Gateway', 'codi-gateway-woo' );
 		$this->method_description = __(
 			'Cobros CoDi con QR. Los cobros se crean y se verifican en el backend de tu comercio, con tu propia API key de Pey.',
-			'pasele-codi'
+			'codi-gateway-woo'
 		);
 		$this->supports = [ 'products' ];
 
 		$this->init_form_fields();
 		$this->init_settings();
 
-		$this->title       = (string) $this->get_option( 'title', __( 'Pago con CoDi (QR)', 'pasele-codi' ) );
+		$this->title       = (string) $this->get_option( 'title', __( 'Pago con CoDi (QR)', 'codi-gateway-woo' ) );
 		$this->description = (string) $this->get_option(
 			'description',
-			__( 'Paga escaneando un código QR desde tu aplicación bancaria.', 'pasele-codi' )
+			__( 'Paga escaneando un código QR desde tu aplicación bancaria.', 'codi-gateway-woo' )
 		);
 		$this->enabled = (string) $this->get_option( 'enabled', 'no' );
 
@@ -46,10 +45,8 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 		add_action( 'woocommerce_thankyou_' . $this->id, [ $this, 'thankyou_page' ] );
 		add_action( 'woocommerce_email_before_order_table', [ $this, 'email_instructions' ], 10, 3 );
 
-		add_action( 'wp_ajax_pasele_codi_poll', [ $this, 'ajax_poll_status' ] );
-		add_action( 'wp_ajax_nopriv_pasele_codi_poll', [ $this, 'ajax_poll_status' ] );
-		add_action( 'wp_ajax_pasele_codi_unlock', [ $this, 'ajax_unlock' ] );
-		add_action( 'wp_ajax_nopriv_pasele_codi_unlock', [ $this, 'ajax_unlock' ] );
+		add_action( 'wp_ajax_codi_woo_poll', [ $this, 'ajax_poll_status' ] );
+		add_action( 'wp_ajax_nopriv_codi_woo_poll', [ $this, 'ajax_poll_status' ] );
 	}
 
 	// ── Ajustes ─────────────────────────────────────────────────────
@@ -57,47 +54,47 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 	public function init_form_fields(): void {
 		$this->form_fields = [
 			'enabled'      => [
-				'title'   => __( 'Activar', 'pasele-codi' ),
+				'title'   => __( 'Activar', 'codi-gateway-woo' ),
 				'type'    => 'checkbox',
-				'label'   => __( 'Habilitar Pasele CoDi en el checkout', 'pasele-codi' ),
+				'label'   => __( 'Habilitar Pago con CoDi (QR) en el checkout', 'codi-gateway-woo' ),
 				'default' => 'no',
 			],
 			'title'        => [
-				'title'       => __( 'Título', 'pasele-codi' ),
+				'title'       => __( 'Título', 'codi-gateway-woo' ),
 				'type'        => 'text',
-				'description' => __( 'Nombre visible para el cliente.', 'pasele-codi' ),
-				'default'     => __( 'Pago con CoDi (QR)', 'pasele-codi' ),
+				'description' => __( 'Nombre visible para el cliente.', 'codi-gateway-woo' ),
+				'default'     => __( 'Pago con CoDi (QR)', 'codi-gateway-woo' ),
 				'desc_tip'    => true,
 			],
 			'description'  => [
-				'title'       => __( 'Descripción', 'pasele-codi' ),
+				'title'       => __( 'Descripción', 'codi-gateway-woo' ),
 				'type'        => 'textarea',
-				'description' => __( 'Texto bajo el método de pago.', 'pasele-codi' ),
-				'default'     => __( 'Paga escaneando un código QR desde tu aplicación bancaria.', 'pasele-codi' ),
+				'description' => __( 'Texto bajo el método de pago.', 'codi-gateway-woo' ),
+				'default'     => __( 'Paga escaneando un código QR desde tu aplicación bancaria.', 'codi-gateway-woo' ),
 			],
 			'api_base_url' => [
-				'title'       => __( 'URL del backend', 'pasele-codi' ),
-				'type'        => 'pasele_url',
-				'description' => __( 'URL base de la API desplegada en tu cuenta AWS (salida del stack CDK, sin barra final). Debe usar https.', 'pasele-codi' ),
+				'title'       => __( 'URL del backend', 'codi-gateway-woo' ),
+				'type'        => 'codi_woo_url',
+				'description' => __( 'URL base de la API desplegada en tu cuenta AWS (salida del stack CDK, sin barra final). Debe usar https.', 'codi-gateway-woo' ),
 				'default'     => '',
 				'placeholder' => 'https://xxxx.execute-api.<region>.amazonaws.com/prod',
 			],
 			'api_key'      => [
-				'title'       => __( 'Llave de comercio', 'pasele-codi' ),
-				'type'        => 'pasele_secret',
-				'description' => __( 'Llave psl_live_… que generaste con el comando de emisión. Se guarda cifrada y nunca se muestra de nuevo.', 'pasele-codi' ),
+				'title'       => __( 'Llave de comercio', 'codi-gateway-woo' ),
+				'type'        => 'codi_woo_secret',
+				'description' => __( 'Llave cgwp_live_… generada con el comando de emisión. Se guarda cifrada y nunca se muestra de nuevo.', 'codi-gateway-woo' ),
 				'default'     => '',
 			],
 			'require_mxn'  => [
-				'title'   => __( 'Solo MXN', 'pasele-codi' ),
+				'title'   => __( 'Solo MXN', 'codi-gateway-woo' ),
 				'type'    => 'checkbox',
-				'label'   => __( 'Ocultar el método si la moneda de la tienda no es MXN', 'pasele-codi' ),
+				'label'   => __( 'Ocultar el método si la moneda de la tienda no es MXN', 'codi-gateway-woo' ),
 				'default' => 'yes',
 			],
 			'debug_log'    => [
-				'title'       => __( 'Registro de diagnóstico', 'pasele-codi' ),
+				'title'       => __( 'Registro de diagnóstico', 'codi-gateway-woo' ),
 				'type'        => 'checkbox',
-				'label'       => __( 'Guardar eventos de cobro en WooCommerce → Estado → Registros (nunca registra llaves)', 'pasele-codi' ),
+				'label'       => __( 'Guardar eventos de cobro en WooCommerce → Estado → Registros (nunca registra llaves)', 'codi-gateway-woo' ),
 				'default'     => 'no',
 			],
 		];
@@ -109,12 +106,12 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 	 * @param string $key   Clave del campo.
 	 * @param mixed  $value Valor enviado.
 	 */
-	public function validate_pasele_url_field( $key, $value ): string {
+	public function validate_codi_woo_url_field( $key, $value ): string {
 		$raw = is_string( $value ) ? trim( $value ) : '';
 		if ( '' === $raw ) {
 			return '';
 		}
-		$valid = Pasele_CoDi_API::validate_base_url( $raw );
+		$valid = Codi_Woo_API::validate_base_url( $raw );
 		if ( is_wp_error( $valid ) ) {
 			$this->add_error( $valid->get_error_message() );
 			return (string) $this->get_option( 'api_base_url', '' );
@@ -122,7 +119,7 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 		return $valid;
 	}
 
-	public function generate_pasele_url_html( $key, $data ): string {
+	public function generate_codi_woo_url_html( $key, $data ): string {
 		return $this->generate_text_html( $key, $data );
 	}
 
@@ -132,31 +129,31 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 	 * @param string $key   Clave del campo.
 	 * @param mixed  $value Valor enviado.
 	 */
-	public function validate_pasele_secret_field( $key, $value ): string {
+	public function validate_codi_woo_secret_field( $key, $value ): string {
 		$raw = is_string( $value ) ? trim( $value ) : '';
 		if ( '' === $raw ) {
 			return '';
 		}
-		if ( ! Pasele_CoDi_Secrets::available() ) {
-			$this->add_error( __( 'Este sitio no tiene libsodium o las sales AUTH_KEY/SECURE_AUTH_KEY. La llave no se guardó.', 'pasele-codi' ) );
+		if ( ! Codi_Woo_Secrets::available() ) {
+			$this->add_error( __( 'Este sitio no tiene libsodium o las sales AUTH_KEY/SECURE_AUTH_KEY. La llave no se guardó.', 'codi-gateway-woo' ) );
 			return '';
 		}
-		if ( ! preg_match( '/^psl_(live|test)_[A-Za-z0-9_-]{43}$/', $raw ) ) {
-			$this->add_error( __( 'El formato de la llave de comercio no es válido.', 'pasele-codi' ) );
+		if ( ! preg_match( '/^cgwp_(live|test)_[A-Za-z0-9_-]{43}$/', $raw ) ) {
+			$this->add_error( __( 'El formato de la llave de comercio no es válido.', 'codi-gateway-woo' ) );
 			return '';
 		}
-		if ( ! Pasele_CoDi_Secrets::store_api_key( $raw ) ) {
-			$this->add_error( __( 'No se pudo guardar la llave de comercio.', 'pasele-codi' ) );
+		if ( ! Codi_Woo_Secrets::store_api_key( $raw ) ) {
+			$this->add_error( __( 'No se pudo guardar la llave de comercio.', 'codi-gateway-woo' ) );
 		}
 		return ''; // El valor real vive cifrado en su propia opción.
 	}
 
-	public function generate_pasele_secret_html( $key, $data ): string {
+	public function generate_codi_woo_secret_html( $key, $data ): string {
 		$field_id = $this->get_field_key( $key );
-		$has_key  = Pasele_CoDi_Secrets::has_api_key();
+		$has_key  = Codi_Woo_Secrets::has_api_key();
 		$status   = $has_key
-			? __( 'Llave guardada (cifrada). Escribe una nueva solo si quieres reemplazarla.', 'pasele-codi' )
-			: __( 'Aún no hay llave guardada.', 'pasele-codi' );
+			? __( 'Llave guardada (cifrada). Escribe una nueva solo si quieres reemplazarla.', 'codi-gateway-woo' )
+			: __( 'Aún no hay llave guardada.', 'codi-gateway-woo' );
 
 		ob_start();
 		?>
@@ -173,7 +170,7 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 					value=""
 					autocomplete="new-password"
 					spellcheck="false"
-					placeholder="psl_live_…"
+					placeholder="cgwp_live_…"
 				/>
 				<p class="description"><?php echo esc_html( (string) $data['description'] ); ?></p>
 				<p class="description"><strong><?php echo esc_html( $status ); ?></strong></p>
@@ -187,13 +184,13 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 	 * Guarda los ajustes y verifica la conexión real con el backend.
 	 */
 	public function process_admin_options() {
-		$saved = parent::process_admin_options();
+		$saved     = parent::process_admin_options();
 		$this->api = null;
 
 		$api = $this->build_api();
 		if ( ! $api->is_configured() ) {
 			WC_Admin_Settings::add_error(
-				__( 'Indica la URL del backend (https) y la llave de comercio para activar Pasele CoDi.', 'pasele-codi' )
+				__( 'Indica la URL del backend (https) y la llave de comercio para activar CoDi Gateway.', 'codi-gateway-woo' )
 			);
 			return $saved;
 		}
@@ -202,15 +199,15 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 		if ( is_wp_error( $who ) ) {
 			WC_Admin_Settings::add_error(
 				/* translators: %s: error */
-				sprintf( __( 'No se pudo verificar la conexión: %s', 'pasele-codi' ), $who->get_error_message() )
+				sprintf( __( 'No se pudo verificar la conexión: %s', 'codi-gateway-woo' ), $who->get_error_message() )
 			);
 			return $saved;
 		}
 
-		WC_Admin_Settings::add_message( __( 'Conexión verificada con el backend.', 'pasele-codi' ) );
+		WC_Admin_Settings::add_message( __( 'Conexión verificada con el backend.', 'codi-gateway-woo' ) );
 		if ( empty( $who['peyConfigured'] ) ) {
 			WC_Admin_Settings::add_error(
-				__( 'El backend responde, pero aún no tiene la llave de Pey cargada en Secrets Manager. Los cobros fallarán hasta cargarla.', 'pasele-codi' )
+				__( 'El backend responde, pero aún no tiene la llave de Pey cargada en Secrets Manager. Los cobros fallarán hasta cargarla.', 'codi-gateway-woo' )
 			);
 		}
 		return $saved;
@@ -232,11 +229,11 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 		return true;
 	}
 
-	private function build_api(): Pasele_CoDi_API {
+	private function build_api(): Codi_Woo_API {
 		if ( null === $this->api ) {
-			$this->api = new Pasele_CoDi_API(
+			$this->api = new Codi_Woo_API(
 				(string) $this->get_option( 'api_base_url', '' ),
-				Pasele_CoDi_Secrets::get_api_key()
+				Codi_Woo_Secrets::get_api_key()
 			);
 		}
 		return $this->api;
@@ -255,7 +252,7 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 			return;
 		}
 		$logger = wc_get_logger();
-		$ctx    = array_merge( [ 'source' => 'pasele-codi' ], $context );
+		$ctx    = array_merge( [ 'source' => 'codi-gateway-woo' ], $context );
 		if ( method_exists( $logger, $level ) ) {
 			$logger->{$level}( $message, $ctx );
 		} else {
@@ -268,25 +265,25 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 	public function process_payment( $order_id ): array {
 		$order = wc_get_order( $order_id );
 		if ( ! $order ) {
-			wc_add_notice( __( 'Pedido no encontrado.', 'pasele-codi' ), 'error' );
+			wc_add_notice( __( 'Pedido no encontrado.', 'codi-gateway-woo' ), 'error' );
 			return [ 'result' => 'failure' ];
 		}
 
 		// Reintento del cliente: si el pedido ya tiene un cobro vivo, no se crea otro.
-		if ( '' !== (string) $order->get_meta( '_pasele_charge_id' ) && ! $order->is_paid() ) {
+		if ( '' !== (string) $order->get_meta( '_codi_woo_charge_id' ) && ! $order->is_paid() ) {
 			return [ 'result' => 'success', 'redirect' => $this->get_return_url( $order ) ];
 		}
 
 		$total = (float) $order->get_total();
 		if ( $total <= 0 ) {
-			wc_add_notice( __( 'El monto del pedido debe ser mayor a cero para cobrar con CoDi.', 'pasele-codi' ), 'error' );
+			wc_add_notice( __( 'El monto del pedido debe ser mayor a cero para cobrar con CoDi.', 'codi-gateway-woo' ), 'error' );
 			return [ 'result' => 'failure' ];
 		}
 
 		$concept = (string) apply_filters(
-			'pasele_codi_concept',
+			'codi_woo_concept',
 			/* translators: %s: order number */
-			sprintf( __( 'Pedido %s', 'pasele-codi' ), $order->get_order_number() ),
+			sprintf( __( 'Pedido %s', 'codi-gateway-woo' ), $order->get_order_number() ),
 			$order
 		);
 
@@ -299,7 +296,7 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 			);
 			wc_add_notice(
 				/* translators: %s: error */
-				sprintf( __( 'No se pudo crear el cobro CoDi: %s', 'pasele-codi' ), $result->get_error_message() ),
+				sprintf( __( 'No se pudo crear el cobro CoDi: %s', 'codi-gateway-woo' ), $result->get_error_message() ),
 				'error'
 			);
 			return [ 'result' => 'failure' ];
@@ -309,16 +306,16 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 		$qr_string = (string) ( $result['qrString'] ?? '' );
 		if ( '' === $charge_id || '' === $qr_string ) {
 			$this->log( 'error', 'Backend devolvió cobro incompleto', [ 'order_id' => (int) $order_id ] );
-			wc_add_notice( __( 'El backend no devolvió el cobro completo.', 'pasele-codi' ), 'error' );
+			wc_add_notice( __( 'El backend no devolvió el cobro completo.', 'codi-gateway-woo' ), 'error' );
 			return [ 'result' => 'failure' ];
 		}
 
-		$order->update_meta_data( '_pasele_charge_id', $charge_id );
-		$order->update_meta_data( '_pasele_qr_string', $qr_string );
+		$order->update_meta_data( '_codi_woo_charge_id', $charge_id );
+		$order->update_meta_data( '_codi_woo_qr_string', $qr_string );
 		$order->update_status(
 			'on-hold',
 			/* translators: %s: charge id */
-			sprintf( __( 'Esperando pago CoDi. Cobro: %s', 'pasele-codi' ), $charge_id )
+			sprintf( __( 'Esperando pago CoDi. Cobro: %s', 'codi-gateway-woo' ), $charge_id )
 		);
 		$order->save();
 
@@ -335,7 +332,7 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 			[ 'order_id' => (int) $order_id, 'charge_id' => $charge_id ]
 		);
 
-		do_action( 'pasele_codi_charge_created', $order, $charge_id, $qr_string );
+		do_action( 'codi_woo_charge_created', $order, $charge_id, $qr_string );
 
 		return [ 'result' => 'success', 'redirect' => $this->get_return_url( $order ) ];
 	}
@@ -345,32 +342,30 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 		if ( ! $order ) {
 			return;
 		}
-		$charge_id = (string) $order->get_meta( '_pasele_charge_id' );
-		$qr_string = (string) $order->get_meta( '_pasele_qr_string' );
+		$charge_id = (string) $order->get_meta( '_codi_woo_charge_id' );
+		$qr_string = (string) $order->get_meta( '_codi_woo_qr_string' );
 		if ( '' === $charge_id || '' === $qr_string ) {
 			return;
 		}
 
 		if ( $order->is_paid() ) {
-			echo '<div class="pasele-codi-paid"><p><strong>' . esc_html__( 'Pago CoDi recibido', 'pasele-codi' ) . '</strong></p></div>';
+			echo '<div class="codi-woo-paid"><p><strong>' . esc_html__( 'Pago CoDi recibido', 'codi-gateway-woo' ) . '</strong></p></div>';
 			return;
 		}
 
 		$nonce = wp_create_nonce( self::AJAX_NONCE_PREFIX . (int) $order_id );
 		$i18n  = wp_json_encode(
 			[
-				'waiting'       => __( 'Esperando pago…', 'pasele-codi' ),
-				'paid'          => __( '¡Pago recibido!', 'pasele-codi' ),
-				'expired'       => __( 'Tiempo de espera agotado. Recarga la página si ya pagaste.', 'pasele-codi' ),
-				'error'         => __( 'No se pudo consultar el estado. Reintentando…', 'pasele-codi' ),
-				'unlockLabel'   => __( 'Código de acceso', 'pasele-codi' ),
-				'unlockPending' => __( 'El código aún no está disponible.', 'pasele-codi' ),
+				'waiting' => __( 'Esperando pago…', 'codi-gateway-woo' ),
+				'paid'    => __( '¡Pago recibido! Tu pedido quedó confirmado.', 'codi-gateway-woo' ),
+				'expired' => __( 'Tiempo de espera agotado. Recarga la página si ya pagaste.', 'codi-gateway-woo' ),
+				'error'   => __( 'No se pudo consultar el estado. Reintentando…', 'codi-gateway-woo' ),
 			]
 		);
 		?>
 		<section
-			id="pasele-codi-pay"
-			class="pasele-codi-wrapper"
+			id="codi-woo-pay"
+			class="codi-woo-wrapper"
 			aria-live="polite"
 			data-charge-id="<?php echo esc_attr( $charge_id ); ?>"
 			data-qr-string="<?php echo esc_attr( $qr_string ); ?>"
@@ -380,19 +375,13 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 			data-order-key="<?php echo esc_attr( (string) $order->get_order_key() ); ?>"
 			data-i18n="<?php echo esc_attr( (string) $i18n ); ?>"
 		>
-			<h3><?php echo esc_html__( 'Escanea el QR para pagar con CoDi', 'pasele-codi' ); ?></h3>
-			<div id="pasele-qr-container" role="img" aria-label="<?php echo esc_attr__( 'Código QR CoDi', 'pasele-codi' ); ?>"></div>
-			<p class="pasele-codi-amount">
-				<?php echo esc_html__( 'Total', 'pasele-codi' ); ?>:
+			<h3><?php echo esc_html__( 'Escanea el QR para pagar con CoDi', 'codi-gateway-woo' ); ?></h3>
+			<div id="codi-woo-qr-container" role="img" aria-label="<?php echo esc_attr__( 'Código QR CoDi', 'codi-gateway-woo' ); ?>"></div>
+			<p class="codi-woo-amount">
+				<?php echo esc_html__( 'Total', 'codi-gateway-woo' ); ?>:
 				<strong><?php echo wp_kses_post( wc_price( (float) $order->get_total(), [ 'currency' => $order->get_currency() ] ) ); ?></strong>
 			</p>
-			<p id="pasele-codi-status" class="pasele-codi-status"><?php echo esc_html__( 'Esperando pago…', 'pasele-codi' ); ?></p>
-			<div id="pasele-codi-unlock-wrap" class="pasele-codi-unlock-wrap" hidden>
-				<button type="button" class="button button-primary" id="pasele-unlock-btn">
-					<?php echo esc_html__( 'Obtener código de acceso', 'pasele-codi' ); ?>
-				</button>
-				<p class="pasele-codi-unlock" id="pasele-unlock-code" hidden></p>
-			</div>
+			<p id="codi-woo-status" class="codi-woo-status"><?php echo esc_html__( 'Esperando pago…', 'codi-gateway-woo' ); ?></p>
 		</section>
 		<?php
 	}
@@ -404,7 +393,7 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 		if ( self::ID !== $order->get_payment_method() || $sent_to_admin || $order->is_paid() ) {
 			return;
 		}
-		$msg = __( 'Tu pedido espera el pago CoDi. Abre el enlace del pedido y escanea el QR con tu banca.', 'pasele-codi' );
+		$msg = __( 'Tu pedido espera el pago CoDi. Abre el enlace del pedido y escanea el QR con tu banca.', 'codi-gateway-woo' );
 		if ( $plain_text ) {
 			echo "\n" . esc_html( $msg ) . "\n";
 			return;
@@ -420,27 +409,27 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 	 */
 	private function authorize_order_request( int $order_id ): WC_Order {
 		if ( $order_id <= 0 ) {
-			wp_send_json_error( [ 'message' => __( 'Pedido inválido.', 'pasele-codi' ) ], 400 );
+			wp_send_json_error( [ 'message' => __( 'Pedido inválido.', 'codi-gateway-woo' ) ], 400 );
 		}
 		if ( ! check_ajax_referer( self::AJAX_NONCE_PREFIX . $order_id, 'nonce', false ) ) {
-			wp_send_json_error( [ 'message' => __( 'Sesión de pago expirada. Recarga la página.', 'pasele-codi' ) ], 403 );
+			wp_send_json_error( [ 'message' => __( 'Sesión de pago expirada. Recarga la página.', 'codi-gateway-woo' ) ], 403 );
 		}
 		$order = wc_get_order( $order_id );
 		if ( ! $order || self::ID !== $order->get_payment_method() ) {
-			wp_send_json_error( [ 'message' => __( 'Pedido no encontrado.', 'pasele-codi' ) ], 404 );
+			wp_send_json_error( [ 'message' => __( 'Pedido no encontrado.', 'codi-gateway-woo' ) ], 404 );
 		}
 		$order_key = sanitize_text_field( wp_unslash( (string) ( $_REQUEST['order_key'] ?? '' ) ) );
 		if ( '' === $order_key || ! hash_equals( (string) $order->get_order_key(), $order_key ) ) {
-			wp_send_json_error( [ 'message' => __( 'No autorizado para este pedido.', 'pasele-codi' ) ], 403 );
+			wp_send_json_error( [ 'message' => __( 'No autorizado para este pedido.', 'codi-gateway-woo' ) ], 403 );
 		}
 		return $order;
 	}
 
 	private function requested_charge_id( WC_Order $order ): string {
 		$charge_id = sanitize_text_field( wp_unslash( (string) ( $_REQUEST['charge_id'] ?? '' ) ) );
-		$stored    = (string) $order->get_meta( '_pasele_charge_id' );
+		$stored    = (string) $order->get_meta( '_codi_woo_charge_id' );
 		if ( '' === $stored || '' === $charge_id || ! hash_equals( $stored, $charge_id ) ) {
-			wp_send_json_error( [ 'message' => __( 'Cobro no válido para este pedido.', 'pasele-codi' ) ], 403 );
+			wp_send_json_error( [ 'message' => __( 'Cobro no válido para este pedido.', 'codi-gateway-woo' ) ], 403 );
 		}
 		return $stored;
 	}
@@ -455,44 +444,14 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 			wp_send_json_error( [ 'message' => $data->get_error_message() ], 502 );
 		}
 
-		if ( $this->is_paid_status( (string) ( $data['status'] ?? '' ) ) ) {
+		if ( 'paid' === (string) ( $data['status'] ?? '' ) ) {
 			$this->mark_order_paid( $order, $data );
 		}
 
-		// El código de casillero nunca viaja por el polling: solo lo entrega ajax_unlock().
-		unset( $data['unlockCode'], $data['unlockToken'] );
 		wp_send_json_success( $data );
 	}
 
-	public function ajax_unlock(): void {
-		$order_id  = absint( $_REQUEST['order_id'] ?? 0 );
-		$order     = $this->authorize_order_request( $order_id );
-		$charge_id = $this->requested_charge_id( $order );
-
-		if ( ! $order->is_paid() ) {
-			wp_send_json_error( [ 'message' => __( 'El pago aún no está confirmado.', 'pasele-codi' ) ], 409 );
-		}
-
-		$result = $this->build_api()->unlock( $charge_id );
-		if ( is_wp_error( $result ) ) {
-			wp_send_json_error( [ 'message' => $result->get_error_message() ], 502 );
-		}
-
-		$code = sanitize_text_field( (string) ( $result['unlockCode'] ?? '' ) );
-		if ( '' !== $code && '' === (string) $order->get_meta( '_pasele_unlock_code' ) ) {
-			$order->update_meta_data( '_pasele_unlock_code', $code );
-			$order->save();
-			do_action( 'pasele_codi_unlocked', $order, $code );
-		}
-
-		wp_send_json_success( [ 'unlockCode' => $code, 'status' => 'unlocked' ] );
-	}
-
 	// ── Confirmación de pago (usada por el polling y por la reconciliación) ──
-
-	private function is_paid_status( string $status ): bool {
-		return in_array( $status, [ 'paid', 'unlocked' ], true );
-	}
 
 	/**
 	 * Marca el pedido pagado una sola vez y dispara el hook público.
@@ -503,18 +462,18 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 		if ( $order->is_paid() ) {
 			return;
 		}
-		$txn = sanitize_text_field( (string) ( $data['transactionId'] ?? $order->get_meta( '_pasele_charge_id' ) ) );
+		$txn = sanitize_text_field( (string) ( $data['transactionId'] ?? $order->get_meta( '_codi_woo_charge_id' ) ) );
 		$order->payment_complete( $txn );
 		$order->add_order_note(
 			/* translators: %s: transaction id */
-			sprintf( __( 'Pago CoDi confirmado. transactionId: %s', 'pasele-codi' ), $txn )
+			sprintf( __( 'Pago CoDi confirmado. transactionId: %s', 'codi-gateway-woo' ), $txn )
 		);
 		$this->log(
 			'info',
 			'Pedido marcado como pagado por CoDi',
 			[ 'order_id' => $order->get_id(), 'transaction_id' => $txn ]
 		);
-		do_action( 'pasele_codi_paid', $order, $data );
+		do_action( 'codi_woo_paid', $order, $data );
 	}
 
 	/**
@@ -522,7 +481,7 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 	 * pendiente, sin depender de que el navegador siga abierto.
 	 */
 	public function reconcile_order( WC_Order $order ): void {
-		$charge_id = (string) $order->get_meta( '_pasele_charge_id' );
+		$charge_id = (string) $order->get_meta( '_codi_woo_charge_id' );
 		if ( '' === $charge_id || $order->is_paid() ) {
 			return;
 		}
@@ -530,7 +489,7 @@ class WC_Gateway_Pasele_CoDi extends WC_Payment_Gateway {
 		if ( is_wp_error( $data ) ) {
 			return;
 		}
-		if ( $this->is_paid_status( (string) ( $data['status'] ?? '' ) ) ) {
+		if ( 'paid' === (string) ( $data['status'] ?? '' ) ) {
 			$this->mark_order_paid( $order, $data );
 		}
 	}

@@ -1,4 +1,4 @@
-"""Pruebas de la firma de webhooks Pey en el bounty WordPress.
+"""Pruebas de la firma de webhooks Pey en CoDi Gateway para WooCommerce.
 
 Sin mocks: la firma Standard Webhooks se genera y verifica con la librería real
 `standardwebhooks`. Regresión: standardwebhooks v1 devuelve el dict ya parseado; el handler debe aceptarlo.
@@ -34,7 +34,7 @@ class WordPressWebhookSignatureTests(unittest.TestCase):
 
         sys.path.insert(0, str(WP_LAMBDAS))
         spec = importlib.util.spec_from_file_location(
-            "pasele_wp_webhook_handler", WP_LAMBDAS / "webhook_pey" / "handler.py"
+            "codi_wp_webhook_handler", WP_LAMBDAS / "webhook_pey" / "handler.py"
         )
         assert spec and spec.loader
         cls.module = importlib.util.module_from_spec(spec)

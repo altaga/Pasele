@@ -1,4 +1,4 @@
-"""Pasele × WordPress/WooCommerce — stack de CDK (instalable por cada comercio).
+"""CoDi Gateway para WooCommerce — stack de CDK (instalable por cada comercio).
 
 Diseño:
 - Sin nombres fijos de recursos: varias instalaciones pueden coexistir en una misma cuenta.
@@ -33,7 +33,7 @@ THROTTLE_RATE_PER_SECOND = 20
 THROTTLE_BURST = 40
 
 
-class PaseleWpBountyStack(cdk.Stack):
+class CodiWpStack(cdk.Stack):
     def __init__(self, scope: Construct, construct_id: str, *, alarm_email: str | None = None, **kwargs) -> None:
         super().__init__(scope, construct_id, **kwargs)
 
@@ -104,7 +104,6 @@ class PaseleWpBountyStack(cdk.Stack):
         whoami_fn = make_fn("WhoamiFn", "whoami.handler.handler")
         create_charge_fn = make_fn("CreateChargeFn", "create_charge.handler.handler")
         get_status_fn = make_fn("GetStatusFn", "get_status.handler.handler")
-        unlock_fn = make_fn("UnlockFn", "unlock.handler.handler")
         webhook_fn = make_fn("WebhookPeyFn", "webhook_pey.handler.handler")
 
         pey_secret.grant_read(whoami_fn)
@@ -114,8 +113,8 @@ class PaseleWpBountyStack(cdk.Stack):
 
         api = apigw.RestApi(
             self,
-            "PaseleWpApi",
-            description="Pasele WordPress/WooCommerce — API de cobros CoDi",
+            "CodiWpApi",
+            description="CoDi Gateway para WordPress/WooCommerce — API de cobros CoDi",
             deploy_options=apigw.StageOptions(
                 throttling_rate_limit=THROTTLE_RATE_PER_SECOND,
                 throttling_burst_limit=THROTTLE_BURST,
@@ -129,7 +128,6 @@ class PaseleWpBountyStack(cdk.Stack):
         charges.add_method("POST", apigw.LambdaIntegration(create_charge_fn))
         single = charges.add_resource("{chargeId}")
         single.add_method("GET", apigw.LambdaIntegration(get_status_fn))
-        single.add_resource("unlock").add_method("POST", apigw.LambdaIntegration(unlock_fn))
 
         api.root.add_resource("webhook").add_resource("pey").add_method(
             "POST", apigw.LambdaIntegration(webhook_fn)
@@ -138,7 +136,7 @@ class PaseleWpBountyStack(cdk.Stack):
         alarm_topic = sns.Topic(self, "AlarmTopic")
         if alarm_email:
             alarm_topic.add_subscription(sns_subs.EmailSubscription(alarm_email))
-        for fn in [whoami_fn, create_charge_fn, get_status_fn, unlock_fn, webhook_fn]:
+        for fn in [whoami_fn, create_charge_fn, get_status_fn, webhook_fn]:
             alarm = cw.Alarm(
                 self,
                 f"{fn.node.id}Errors",

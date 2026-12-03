@@ -11,4 +11,4 @@
 | Radix UI primitives | Botones accesibles (estilo shadcn) |
 | Google Fonts (Fraunces, Source Sans 3, IBM Plex Mono) | Tipografía |
 
-**No** se reutiliza firmware ESP32 ni SDK biométrico comercial en v1: la cara MVP usa embedding local en browser + cosine similarity, con botones demo para el jurado.
+**No** se reutiliza firmware ESP32 ni SDK biométrico comercial en v1: la verificación facial usa embedding local en el navegador + similitud coseno con la cámara real (sin botones simulados).

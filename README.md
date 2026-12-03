@@ -2,18 +2,38 @@
 
 **Pásale. Cara solo si importa.**
 
-Pasele permite acceder a casilleros, equipos o entregas mediante un pago con CoDi: al confirmarse el cobro, el acceso se libera de inmediato. En operaciones cotidianas, el pago es suficiente para completar el flujo sin pasos adicionales. Cuando el contenido o el uso requieren mayor control —documentos, bienes de alto valor o verificación de identidad—, el sistema solicita una confirmación facial antes de abrir. El resultado es una experiencia ágil en el día a día, con verificación reforzada solo en los casos que lo ameritan.
+Pasele permite acceder a casilleros, equipos o entregas mediante un pago con CoDi: al confirmarse el cobro, el acceso se libera de inmediato. En operaciones cotidianas, el pago es suficiente para completar el flujo sin pasos adicionales. Cuando el contenido o el uso requieren mayor control —documentos, bienes de alto valor o verificación de identidad—, el sistema solicita una confirmación facial con la cámara antes de abrir.
 
-> Demo del Hackatón México 2026. No es un producto bancario oficial. Cobros vía [API Pey](https://docs.pey.mx/).
+> Proyecto para Hackatón México 2026. No es un producto bancario oficial. Cobros vía [API Pey](https://docs.pey.mx/).
 
-## Stack
+## Estructura del repositorio
 
-- Next.js (App Router) + TypeScript + Tailwind + componentes estilo shadcn/ui
+Este repositorio contiene tres entregables independientes (Reglas §15):
+
+| Entregable | Carpeta | Stack | Estado |
+| --- | --- | --- | --- |
+| **Pasele Web** (ranking general) | raíz (`app/`, `components/`, `lib/`, `prisma/`) | Next.js 16 + TypeScript + Prisma/SQLite + Pey CoDi | Sin mocks; `npm run lint` y `npm run build` OK |
+| **Bounty Shopify** | [`bounties/shopify/`](./bounties/shopify/) | AWS CDK + Lambda Python 3.12 + DynamoDB + Express BFF | Independiente; 38 tests Python + 8 Node OK |
+| **Bounty WordPress / WooCommerce** | [`bounties/wordpress/`](./bounties/wordpress/) | AWS CDK + Lambda Python 3.12 + DynamoDB + Plugin Woo 1.3.0 | Independiente; 28 tests Python + Woo 9.8.5 local OK |
+
+- [`docs/`](./docs/) — documentación general del proyecto web y reglas/checklist del hackatón.
+- [`bounties/README.md`](./bounties/README.md) — índice de los dos bounties y entorno local Docker ([`bounties/local/`](./bounties/local/)).
+- [`bounties/textos-entrega-pey-build.md`](./bounties/textos-entrega-pey-build.md) — borradores de entrega en pey.build para los bounties.
+
+> Ninguno de los dos bounties importa código del otro ni de la app Next.js de la raíz.
+
+---
+
+## Pasele Web (raíz)
+
+### Stack
+
+- Next.js (App Router) + TypeScript + Tailwind CSS + primitivas Radix UI
 - SQLite + Prisma
-- Pey CoDi QR + webhooks (Standard Webhooks)
-- Cara MVP: embedding en browser + cosine similarity (cámara real + botones demo)
+- Pey CoDi QR + webhooks firmados (Standard Webhooks)
+- Confirmación facial en navegador: embedding local + similitud coseno con cámara real
 
-## Arranque local
+### Arranque local
 
 ```bash
 cp .env.example .env
@@ -25,90 +45,48 @@ npm run dev
 
 Abre [http://127.0.0.1:3456](http://127.0.0.1:3456).
 
-Scripts útiles:
-
 | Script | Qué hace |
 | --- | --- |
-| `npm run dev` | Next en puerto **3456** |
-| `npm run build` | Build de producción |
+| `npm run dev` | Next.js en puerto **3456** |
+| `npm run lint` | ESLint (solo app web raíz) |
+| `npm run build` | Build de producción + verificación TypeScript |
 | `npm run db:push` | Aplica schema Prisma |
-| `npm run db:seed` | 2 casilleros + 1 device |
+| `npm run db:seed` | Crea 2 casilleros y 1 dispositivo iniciales |
 
-## Demo sin Pey (MOCK)
+### Configurar Pey + webhook (sin modo simulado)
 
-Por defecto `MOCK_PAYMENTS=true`:
+No existe modo simulado: sin `PEY_API_KEY`, crear un cobro responde `503` explícito.
 
-1. Entra a `/demo`
-2. **Casillero comida** → Generar QR → **Simular pago** → LED verde / ABIERTO
-3. **Casillero documentos** → QR → Simular pago → cara (cámara o **Simular match**) → ABIERTO
-4. Reinicia documentos → pago → **Simular reject** → permanece CERRADO
-5. Mira `/ops` (payment_received, face_required, face_matched, face_rejected, unlocked)
+1. Crea tu API key productiva en [portal.pey.mx](https://portal.pey.mx)
+2. Configura `PEY_API_KEY` y `PEY_WEBHOOK_SECRET` en `.env` (nunca en el cliente)
+3. Expón tu entorno local o despliega en un dominio público con HTTPS:
+   ```bash
+   cloudflared tunnel --url http://127.0.0.1:3456
+   ```
+4. Registra el webhook en Pey: `https://<tu-dominio>/api/webhooks/pey`
+5. Genera un QR desde `/demo` y págalo con una app bancaria CoDi
 
-Para apagar mock: `MOCK_PAYMENTS=false` + keys Pey reales.
+El handler verifica la firma Standard Webhooks, deduplica por `transactionId` y aplica la regla de sensibilidad del casillero.
 
-## Configurar Pey + webhook
+### Regla de negocio
 
-1. Crea API key en [portal.pey.mx](https://portal.pey.mx)
-2. Pon `PEY_API_KEY` y `PEY_WEBHOOK_SECRET` en `.env`
-3. `MOCK_PAYMENTS=false`
-4. Expón tu local:
+- `sensitivity = none` → apertura solo con pago CoDi confirmado por webhook
+- `sensitivity = identity | age | authorized | high_value` → pago confirmado + verificación facial con cámara → apertura
+- La biometría nunca sustituye el pago
+- Default: **1 pago = 1 apertura** (`UNLOCK_TTL_MINUTES`)
 
-```bash
-# ejemplo cloudflare
-cloudflared tunnel --url http://127.0.0.1:3456
+### Límite de hardware
 
-# o ngrok
-ngrok http 3456
-```
+`POST /api/devices/:id/unlock` devuelve `RELAY_OPEN` solo si el dispositivo tiene un asset en estado `unlocked`. No hay integración con chapa física conectada en esta versión.
 
-5. En el portal Pey, webhook URL: `https://<tu-tunel>/api/webhooks/pey`
-6. Genera un QR desde la demo y paga con un monto pequeño (p. ej. $1.00 / $0.01 según tu cuenta)
+### Variables de entorno
 
-El handler verifica firma Standard Webhooks, deduplica por `transactionId` y luego aplica la regla de sensitivity.
+Copia `.env.example`. Claves: `PEY_API_KEY`, `PEY_WEBHOOK_SECRET`, `PEY_API_BASE`, `NEXT_PUBLIC_APP_URL`, `DATABASE_URL`, `FACE_MATCH_THRESHOLD`, `UNLOCK_TTL_MINUTES`.
 
-**Nunca** expongas `PEY_API_KEY` al cliente.
+### Documentación
 
-## Regla de negocio
-
-- `sensitivity = none` → unlock solo con pago CoDi confirmado
-- `sensitivity = identity | age | authorized | high_value` → pago + match facial → unlock
-- Biometría **nunca** sustituye el pago
-- Default: **1 pago = 1 unlock** (`UNLOCK_TTL_MINUTES`)
-
-## Hardware stub
-
-`POST /api/devices/:id/unlock` responde `RELAY_OPEN` solo si hay un asset del device en `unlocked`. La UI simula chapa con LED verde/rojo.
-
-## Guion video (≤3 min)
-
-1. Casillero comida: QR → simular/pago → abre
-2. Casillero documentos: QR → pago → cara → abre
-3. Otra persona / reject → no abre
-4. Tablero `/ops` con eventos
-
-## Checklist entrega hackatón
-
-Fechas, premios, bounties y reglas: [docs/hackaton-mexico-2026.md](docs/hackaton-mexico-2026.md).  
-Checklist §10: [docs/entrega-hackaton.md](docs/entrega-hackaton.md).
-
-Carpetas listas:
-
-- `docs/` — arquitectura, Pey, terceros, checklist
-- `privateDocs/` — notas internas de ensayo (no entregable)
-
-## Estructura
-
-```
-app/               # rutas UI + API (ranking general)
-components/        # UI demo, ops, shadcn-like
-docs/              # docs públicas hackatón
-privateDocs/       # notas internas
-lib/               # pey, access, face, db
-prisma/            # schema + seed
-bounties/shopify/  # entregable Shopify bounty (CDK + Lambda + app)
-bounties/wordpress/# entregable WordPress bounty (CDK + Lambda + plugin)
-```
-
-## Variables de entorno
-
-Copia `.env.example`. Claves: `PEY_API_KEY`, `PEY_WEBHOOK_SECRET`, `PEY_API_BASE`, `NEXT_PUBLIC_APP_URL`, `DATABASE_URL`, `MOCK_PAYMENTS`, `FACE_MATCH_THRESHOLD`.
+- [Reglas, fechas y premios](./docs/hackaton-mexico-2026.md)
+- [Checklist de entrega (§10)](./docs/entrega-hackaton.md)
+- [Arquitectura Pasele Web](./docs/arquitectura.md)
+- [Integración Pey](./docs/integracion-pey.md)
+- [Componentes previos y de terceros](./docs/componentes-terceros.md)

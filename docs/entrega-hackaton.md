@@ -12,6 +12,6 @@ Resumen completo (fechas, premios, bounties): [hackaton-mexico-2026.md](./hackat
 - [ ] Instrucciones de prueba ≤1000 palabras
 - [ ] Declaración de componentes previos/terceros (`docs/componentes-terceros.md`)
 - [ ] Lista de integrantes alineada al Portal
-- [ ] Ambiente productivo Pey (mock solo para desarrollo)
+- [ ] Ambiente productivo Pey (sin modo simulado; requiere `PEY_API_KEY` y `PEY_WEBHOOK_SECRET` reales)
 - [ ] No concentrar pagos de terceros / no crowdfunding / no crypto
 - [ ] Entrega final en pey.build ≤ 12 dic 23:59

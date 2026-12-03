@@ -6,7 +6,7 @@ export async function applyPaymentReceived(params: {
   chargeId: string;
   transactionId: string;
   amount?: number;
-  source: "webhook" | "mock";
+  source: "webhook";
 }) {
   const charge = await prisma.charge.findUnique({
     where: { id: params.chargeId },

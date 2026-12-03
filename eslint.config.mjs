@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Independent bounty deliverables (linted/tested in their own subtrees):
+    "bounties/**",
+    "connect/**",
   ]),
 ]);
 

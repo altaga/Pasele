@@ -1,5 +1,3 @@
-import { isMockPayments } from "@/lib/utils";
-
 export type CreateQrInput = {
   amount: number;
   concept: string;
@@ -9,25 +7,21 @@ export type CreateQrInput = {
 };
 
 export type CreateQrResult = {
-  mock: boolean;
   peyQrId: string;
   qrString: string;
   raw?: unknown;
 };
 
-function mockQrString(numRef: string, amount: number) {
-  // Compact payload that qrcode can render; not a real Banxico string.
-  return `pasele-mock|ref=${numRef}|mxn=${amount}|ts=${Date.now()}`;
+export class PeyNotConfiguredError extends Error {
+  constructor() {
+    super("Falta configurar PEY_API_KEY en el servidor.");
+    this.name = "PeyNotConfiguredError";
+  }
 }
 
 export async function createCodiQr(input: CreateQrInput): Promise<CreateQrResult> {
-  if (isMockPayments() || !process.env.PEY_API_KEY) {
-    const peyQrId = `mock_qr_${input.numRef}`;
-    return {
-      mock: true,
-      peyQrId,
-      qrString: mockQrString(input.numRef, input.amount),
-    };
+  if (!process.env.PEY_API_KEY) {
+    throw new PeyNotConfiguredError();
   }
 
   const base = process.env.PEY_API_BASE || "https://api.pey.mx";
@@ -64,5 +58,5 @@ export async function createCodiQr(input: CreateQrInput): Promise<CreateQrResult
     throw new Error("Pey response missing qrString");
   }
 
-  return { mock: false, peyQrId, qrString, raw: data };
+  return { peyQrId, qrString, raw: data };
 }

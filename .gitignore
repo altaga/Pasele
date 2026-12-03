@@ -70,3 +70,6 @@ __pycache__/
 # Notas internas locales (no se suben a git)
 privateDocs/
 
+# Restos locales de connect/ eliminado
+connect/
+

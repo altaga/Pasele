@@ -1,13 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
-import { createCodiQr } from "@/lib/pey/client";
+import { createCodiQr, PeyNotConfiguredError } from "@/lib/pey/client";
 import { logAccessEvent } from "@/lib/access/events";
-import { isMockPayments } from "@/lib/utils";
 
 type Params = { params: Promise<{ assetId: string }> };
 
 function makeNumRef() {
-  // Banxico numRef is typically short numeric; keep under ~7 digits for mock/real.
+  // Referencia numérica Banxico de 6 dígitos.
   return String(Math.floor(100000 + Math.random() * 899999));
 }
 
@@ -51,7 +50,7 @@ export async function POST(_req: Request, { params }: Params) {
         numRef,
         status: "pending",
         qrString: qr.qrString,
-        metadataJson: JSON.stringify({ mock: qr.mock }),
+        metadataJson: JSON.stringify({ provider: "pey" }),
       },
     });
 
@@ -66,7 +65,6 @@ export async function POST(_req: Request, { params }: Params) {
       type: "charge_created",
       payload: {
         peyQrId: qr.peyQrId,
-        mock: qr.mock,
         amount: asset.priceMxn,
         numRef,
       },
@@ -74,12 +72,12 @@ export async function POST(_req: Request, { params }: Params) {
 
     return NextResponse.json({
       charge,
-      mock: qr.mock || isMockPayments(),
-      message: qr.mock
-        ? "Modo MOCK: usa «Simular pago» para continuar sin Pey."
-        : "QR CoDi creado con Pey. Escanea o espera el webhook.",
+      message: "QR CoDi creado con Pey. Escanea con tu banca y espera la confirmación.",
     });
   } catch (err) {
+    if (err instanceof PeyNotConfiguredError) {
+      return NextResponse.json({ error: err.message }, { status: 503 });
+    }
     const message = err instanceof Error ? err.message : "Error al crear cobro";
     return NextResponse.json({ error: message }, { status: 502 });
   }

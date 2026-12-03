@@ -87,26 +87,6 @@ export function AssetFlow({ assetId }: { assetId: string }) {
     }
   };
 
-  const mockPay = async (chargeId: string) => {
-    setBusy(true);
-    setInfo(null);
-    try {
-      const res = await fetch(`/api/charges/${chargeId}/mock-pay`, { method: "POST" });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Simulación falló");
-      setInfo(
-        data.needsFace
-          ? "Pago recibido → se requiere cara"
-          : "Pago recibido → casillero abierto",
-      );
-      await refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Error");
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const reset = async () => {
     setBusy(true);
     try {
@@ -172,20 +152,10 @@ export function AssetFlow({ assetId }: { assetId: string }) {
           )}
 
           {awaitingPayment && latest?.qrString ? (
-            <>
-              <QrPanel
-                value={latest.qrString}
-                caption={`Ref ${latest.numRef} · esperando pago`}
-              />
-              <Button
-                size="lg"
-                variant="secondary"
-                onClick={() => mockPay(latest.id)}
-                disabled={busy}
-              >
-                Simular pago
-              </Button>
-            </>
+            <QrPanel
+              value={latest.qrString}
+              caption={`Ref ${latest.numRef} · esperando pago CoDi`}
+            />
           ) : null}
 
           {awaitingFace ? (

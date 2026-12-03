@@ -10,7 +10,6 @@ export async function POST(req: Request, { params }: Params) {
   const { assetId } = await params;
   const body = (await req.json()) as {
     embedding?: number[];
-    mode?: "live" | "demo_match" | "demo_reject";
     chargeId?: string;
   };
 
@@ -43,42 +42,6 @@ export async function POST(req: Request, { params }: Params) {
   const chargeId = body.chargeId ?? asset.charges[0]?.id ?? null;
   const threshold = faceMatchThreshold();
 
-  if (body.mode === "demo_reject") {
-    await rejectFace({
-      assetId: asset.id,
-      chargeId,
-      score: 0.12,
-      reason: "demo_reject",
-    });
-    return NextResponse.json({
-      matched: false,
-      score: 0.12,
-      threshold,
-      mode: "demo_reject",
-    });
-  }
-
-  if (body.mode === "demo_match") {
-    await logAccessEvent({
-      assetId: asset.id,
-      chargeId,
-      type: "face_matched",
-      payload: { score: 0.99, threshold, mode: "demo_match" },
-    });
-    const unlocked = await unlockAsset({
-      assetId: asset.id,
-      chargeId,
-      reason: "face_matched_demo",
-    });
-    return NextResponse.json({
-      matched: true,
-      score: 0.99,
-      threshold,
-      mode: "demo_match",
-      assetStatus: unlocked.asset.status,
-    });
-  }
-
   const enrollment = asset.enrollments[0];
   if (!enrollment) {
     return NextResponse.json(
@@ -108,14 +71,14 @@ export async function POST(req: Request, { params }: Params) {
       score,
       reason: "cosine_below_threshold",
     });
-    return NextResponse.json({ matched: false, score, threshold, mode: "live" });
+    return NextResponse.json({ matched: false, score, threshold });
   }
 
   await logAccessEvent({
     assetId: asset.id,
     chargeId,
     type: "face_matched",
-    payload: { score, threshold, mode: "live" },
+    payload: { score, threshold },
   });
 
   const unlocked = await unlockAsset({
@@ -128,7 +91,6 @@ export async function POST(req: Request, { params }: Params) {
     matched: true,
     score,
     threshold,
-    mode: "live",
     assetStatus: unlocked.asset.status,
   });
 }

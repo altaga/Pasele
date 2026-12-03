@@ -15,14 +15,16 @@ export function QrPanel({
 
   useEffect(() => {
     let cancelled = false;
-    setError(null);
     QRCode.toDataURL(value, {
       width: 280,
       margin: 1,
       color: { dark: "#1a1510", light: "#f7f1e8" },
     })
       .then((url) => {
-        if (!cancelled) setDataUrl(url);
+        if (!cancelled) {
+          setError(null);
+          setDataUrl(url);
+        }
       })
       .catch((err: unknown) => {
         if (!cancelled) {

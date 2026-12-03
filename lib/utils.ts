@@ -12,10 +12,6 @@ export function formatMxn(amount: number) {
   }).format(amount);
 }
 
-export function isMockPayments() {
-  return process.env.MOCK_PAYMENTS !== "false";
-}
-
 export function faceMatchThreshold() {
   const n = Number(process.env.FACE_MATCH_THRESHOLD ?? "0.6");
   return Number.isFinite(n) ? n : 0.6;

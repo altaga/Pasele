@@ -18,11 +18,8 @@ export function FaceGate({ assetId, hasEnrollment, chargeId, onDone }: Props) {
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [enrolled, setEnrolled] = useState(hasEnrollment);
-
-  useEffect(() => {
-    setEnrolled(hasEnrollment);
-  }, [hasEnrollment]);
+  const [enrolledLocal, setEnrolledLocal] = useState(false);
+  const enrolled = hasEnrollment || enrolledLocal;
 
   useEffect(() => {
     if (!consent) return;
@@ -46,7 +43,7 @@ export function FaceGate({ assetId, hasEnrollment, chargeId, onDone }: Props) {
         }
       } catch {
         setCameraError(
-          "No se pudo abrir la cámara. Usa los botones de demo del jurado.",
+          "No se pudo abrir la cámara. Concede permiso de cámara para verificar identidad.",
         );
       }
     })();
@@ -68,13 +65,13 @@ export function FaceGate({ assetId, hasEnrollment, chargeId, onDone }: Props) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           embedding,
-          userLabel: "Titular demo",
+          userLabel: "Titular",
           consent: true,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Enrolamiento falló");
-      setEnrolled(true);
+      setEnrolledLocal(true);
       setMessage("Cara enrolada (solo embedding, sin foto). Ahora verifica.");
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Error al enrolar");
@@ -92,7 +89,7 @@ export function FaceGate({ assetId, hasEnrollment, chargeId, onDone }: Props) {
       const res = await fetch(`/api/assets/${assetId}/face/verify`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ embedding, mode: "live", chargeId }),
+        body: JSON.stringify({ embedding, chargeId }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Verificación falló");
@@ -111,33 +108,6 @@ export function FaceGate({ assetId, hasEnrollment, chargeId, onDone }: Props) {
       setBusy(false);
     }
   }, [assetId, cameraReady, chargeId, onDone]);
-
-  const demoVerify = useCallback(
-    async (mode: "demo_match" | "demo_reject") => {
-      setBusy(true);
-      setMessage(null);
-      try {
-        const res = await fetch(`/api/assets/${assetId}/face/verify`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mode, chargeId }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Demo falló");
-        setMessage(
-          mode === "demo_match"
-            ? "Demo: match simulado → abre"
-            : "Demo: reject simulado → no abre",
-        );
-        onDone();
-      } catch (err) {
-        setMessage(err instanceof Error ? err.message : "Error demo");
-      } finally {
-        setBusy(false);
-      }
-    },
-    [assetId, chargeId, onDone],
-  );
 
   return (
     <div className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
@@ -187,20 +157,6 @@ export function FaceGate({ assetId, hasEnrollment, chargeId, onDone }: Props) {
                 Verificar con cámara
               </Button>
             )}
-            <Button
-              variant="success"
-              onClick={() => demoVerify("demo_match")}
-              disabled={busy}
-            >
-              Simular match
-            </Button>
-            <Button
-              variant="danger"
-              onClick={() => demoVerify("demo_reject")}
-              disabled={busy}
-            >
-              Simular reject
-            </Button>
           </div>
         </>
       )}

@@ -66,3 +66,7 @@ bounties/**/*.zip
 # Python bytecode caches (bounties tests and lambdas)
 __pycache__/
 *.pyc
+
+# Notas internas locales (no se suben a git)
+privateDocs/
+

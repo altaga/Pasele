@@ -8,19 +8,19 @@ Pasele permite acceder a casilleros, equipos o entregas mediante un pago con CoD
 
 ## Estructura del repositorio
 
-Este repositorio contiene tres entregables independientes (Reglas §15):
+Este repositorio contiene **tres proyectos completamente independientes** (Reglas §15):
 
-| Entregable | Carpeta | Stack | Estado |
+| Proyecto | Carpeta | Stack | Estado |
 | --- | --- | --- | --- |
 | **Pasele Web** (ranking general) | raíz (`app/`, `components/`, `lib/`, `prisma/`) | Next.js 16 + TypeScript + Prisma/SQLite + Pey CoDi | Sin mocks; `npm run lint` y `npm run build` OK |
-| **Bounty Shopify** | [`bounties/shopify/`](./bounties/shopify/) | AWS CDK + Lambda Python 3.12 + DynamoDB + Express BFF | Independiente; 38 tests Python + 8 Node OK |
-| **Bounty WordPress / WooCommerce** | [`bounties/wordpress/`](./bounties/wordpress/) | AWS CDK + Lambda Python 3.12 + DynamoDB + Plugin Woo 1.3.0 | Independiente; 28 tests Python + Woo 9.8.5 local OK |
+| **CoDi Gateway para Shopify** (bounty) | [`bounties/shopify/`](./bounties/shopify/) | AWS CDK (`CodiShopifyStack`) + Lambda Python 3.12 + DynamoDB + Express BFF | 100 % independiente; 36 tests Python + 8 Node OK |
+| **CoDi Gateway para WooCommerce** (bounty) | [`bounties/wordpress/`](./bounties/wordpress/) | AWS CDK (`CodiWpStack`) + Lambda Python 3.12 + DynamoDB + Plugin `codi-gateway-woo` 1.3.0 | 100 % independiente; 28 tests Python + Woo 9.8.5 local OK |
 
-- [`docs/`](./docs/) — documentación general del proyecto web y reglas/checklist del hackatón.
-- [`bounties/README.md`](./bounties/README.md) — índice de los dos bounties y entorno local Docker ([`bounties/local/`](./bounties/local/)).
-- [`bounties/textos-entrega-pey-build.md`](./bounties/textos-entrega-pey-build.md) — borradores de entrega en pey.build para los bounties.
+- [`docs/`](./docs/) — documentación general del proyecto Pasele Web y reglas/checklist del hackatón.
+- [`bounties/README.md`](./bounties/README.md) — índice de los dos proyectos de bounty y entorno local Docker ([`bounties/local/`](./bounties/local/)).
+- [`bounties/textos-entrega-pey-build.md`](./bounties/textos-entrega-pey-build.md) — borradores de entrega en pey.build por bounty.
 
-> Ninguno de los dos bounties importa código del otro ni de la app Next.js de la raíz.
+> Los dos bounties no tienen relación de código, marca ni funcionalidad con Pasele Web ni entre sí.
 
 ---
 

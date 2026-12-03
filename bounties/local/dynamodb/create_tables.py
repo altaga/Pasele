@@ -1,4 +1,4 @@
-"""Create local DynamoDB tables for Shopify + WordPress bounty APIs."""
+"""Create local DynamoDB tables for CoDi Gateway Shopify + WooCommerce APIs."""
 
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ def main() -> None:
 
     ensure_table(
         c,
-        TableName="pasele-shopify-Charges",
+        TableName="codi-shopify-Charges",
         AttributeDefinitions=[
             {"AttributeName": "chargeId", "AttributeType": "S"},
             {"AttributeName": "numRef", "AttributeType": "S"},
@@ -74,7 +74,7 @@ def main() -> None:
 
     ensure_table(
         c,
-        TableName="pasele-shopify-ProcessedWebhooks",
+        TableName="codi-shopify-ProcessedWebhooks",
         AttributeDefinitions=[
             {"AttributeName": "transactionId", "AttributeType": "S"},
         ],
@@ -84,7 +84,7 @@ def main() -> None:
 
     ensure_table(
         c,
-        TableName="pasele-shopify-ApiKeys",
+        TableName="codi-shopify-ApiKeys",
         AttributeDefinitions=[{"AttributeName": "keyHash", "AttributeType": "S"}],
         KeySchema=[{"AttributeName": "keyHash", "KeyType": "HASH"}],
         BillingMode="PAY_PER_REQUEST",
@@ -92,7 +92,7 @@ def main() -> None:
 
     ensure_table(
         c,
-        TableName="pasele-shopify-Idempotency",
+        TableName="codi-shopify-Idempotency",
         AttributeDefinitions=[{"AttributeName": "idempotencyKey", "AttributeType": "S"}],
         KeySchema=[{"AttributeName": "idempotencyKey", "KeyType": "HASH"}],
         BillingMode="PAY_PER_REQUEST",
@@ -100,7 +100,7 @@ def main() -> None:
 
     ensure_table(
         c,
-        TableName="pasele-wp-charges",
+        TableName="codi-wp-charges",
         AttributeDefinitions=[
             {"AttributeName": "PK", "AttributeType": "S"},
             {"AttributeName": "SK", "AttributeType": "S"},

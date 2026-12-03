@@ -28,7 +28,6 @@ if BOUNTY == "shopify":
     ROUTES: list[tuple[str, str, str]] = [
         ("POST", "/charges", "create_charge"),
         ("GET", "/charges/{chargeId}", "get_status"),
-        ("POST", "/charges/{chargeId}/unlock", "unlock"),
         ("POST", "/webhooks/pey", "webhook_pey"),
     ]
 else:
@@ -37,13 +36,12 @@ else:
         ("GET", "/whoami", "whoami"),
         ("POST", "/charges", "create_charge"),
         ("GET", "/charges/{chargeId}", "get_status"),
-        ("POST", "/charges/{chargeId}/unlock", "unlock"),
         ("POST", "/webhook/pey", "webhook_pey"),
     ]
 
 sys.path.insert(0, str(LAMBDAS))
 
-app = FastAPI(title=f"Pasele local gateway ({BOUNTY})")
+app = FastAPI(title=f"CoDi Gateway local ({BOUNTY})")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -59,7 +57,7 @@ def _load_shopify_handler(module_dir: str) -> Callable:
         helper_path = folder / f"{helper}.py"
         if not helper_path.exists():
             continue
-        name = f"pasele_shopify_{module_dir}_{helper}"
+        name = f"codi_shopify_{module_dir}_{helper}"
         spec = importlib.util.spec_from_file_location(name, helper_path)
         assert spec and spec.loader
         mod = importlib.util.module_from_spec(spec)
@@ -68,7 +66,7 @@ def _load_shopify_handler(module_dir: str) -> Callable:
         spec.loader.exec_module(mod)
 
     handler_path = folder / "handler.py"
-    hname = f"pasele_shopify_{module_dir}_handler"
+    hname = f"codi_shopify_{module_dir}_handler"
     spec = importlib.util.spec_from_file_location(hname, handler_path)
     assert spec and spec.loader
     mod = importlib.util.module_from_spec(spec)

@@ -1,29 +1,29 @@
-# Bounties Pey — entregables separados
+# Bounties Pey — proyectos independientes
 
-Pasele compite en **tres frentes**:
+En este repositorio conviven **tres proyectos completamente independientes** (Reglas §15):
 
-| Frente | Carpeta | Premio | IP |
+| Proyecto | Carpeta | Premio | IP |
 | --- | --- | --- | --- |
-| Ranking general | repo raíz (Next.js) | Top 1–100 | Se conserva |
-| **Shopify bounty** | [`shopify/`](./shopify/) | $60,000 MXN + MAX | Cesión del entregable Shopify si ganas |
-| **WordPress bounty** | [`wordpress/`](./wordpress/) | $60,000 MXN + MAX | Cesión del entregable WordPress si ganas |
+| **Pasele Web** (ranking general) | repo raíz (Next.js) | Top 1–100 | Se conserva |
+| **CoDi Gateway para Shopify** | [`shopify/`](./shopify/) | $60,000 MXN + MAX | Cesión del entregable Shopify si gana |
+| **CoDi Gateway para WooCommerce** | [`wordpress/`](./wordpress/) | $60,000 MXN + MAX | Cesión del entregable WordPress si gana |
 
-Reglas §15: un proyecto puede ir a varios bounties solo con **entregables distintos**.  
-Stacks independientes (`pasele-shopify-*` vs `pasele-wp-*`).
+Cada bounty es una pasarela CoDi genérica e independiente — sin marca, conceptos ni código de Pasele ni del otro bounty.
+Stacks independientes (`CodiShopifyStack` / `codi-shopify-*` vs `CodiWpStack` / `codi-wp-*`).
 
-## Stack obligatorio (ambos)
+## Stack obligatorio (ambos bounties)
 
-- AWS **CDK** (deploy completo del backend)
-- **Lambda + API Gateway**, handlers en **Python**
-- **DynamoDB** para cargos / idempotencia webhook
-- API Pey: crear QR CoDi + webhook `codi.qr.payment_received`
+- AWS **CDK** (deploy completo del backend en la cuenta del comercio)
+- **Lambda + API Gateway**, handlers en **Python 3.12**
+- **DynamoDB** para cobros, llaves e idempotencia de webhooks
+- API Pey: crear QR CoDi + webhook `codi.qr.payment_received` con firma Standard Webhooks
 
 ## Documentación por bounty
 
-| Bounty | README | Reto | Arquitectura | Prueba |
+| Proyecto | README | Reto | Arquitectura | Prueba |
 | --- | --- | --- | --- | --- |
-| Shopify | [`shopify/README.md`](./shopify/README.md) | [`RETO`](./shopify/docs/RETO.md) | [`arquitectura`](./shopify/docs/arquitectura.md) | [`prueba`](./shopify/docs/prueba.md) |
-| WordPress | [`wordpress/README.md`](./wordpress/README.md) | [`RETO`](./wordpress/docs/RETO.md) | [`arquitectura`](./wordpress/docs/arquitectura.md) | [`prueba`](./wordpress/docs/prueba.md) |
+| CoDi Gateway para Shopify | [`shopify/README.md`](./shopify/README.md) | [`RETO`](./shopify/docs/RETO.md) | [`arquitectura`](./shopify/docs/arquitectura.md) | [`prueba`](./shopify/docs/prueba.md) |
+| CoDi Gateway para WooCommerce | [`wordpress/README.md`](./wordpress/README.md) | [`RETO`](./wordpress/docs/RETO.md) | [`arquitectura`](./wordpress/docs/arquitectura.md) | [`prueba`](./wordpress/docs/prueba.md) |
 
 ## Probar en local (solo Docker)
 
@@ -33,27 +33,21 @@ docker compose -f bounties/local/docker-compose.yml up --build
 
 | Superficie | URL |
 | --- | --- |
-| Shopify UI | http://127.0.0.1:3457 |
+| CoDi Gateway para Shopify (UI) | http://127.0.0.1:3457 |
 | Shopify API | http://127.0.0.1:4101/health |
-| WordPress | http://127.0.0.1:8085 |
+| WordPress / WooCommerce | http://127.0.0.1:8085 |
 | WordPress API | http://127.0.0.1:4102/health |
 
 Guía: [`local/README.md`](./local/README.md)
 
-## Qué no mezclar
+## Separación estricta
 
-- El MVP Next.js (`app/`, Prisma, cara) **no** es el entregable del bounty.
-- No ofrezcas el mismo zip de Lambdas a Shopify y WordPress.
-- En pey.build (≤ **10 dic**): inscribe **cada** bounty con su entregable.
-
-## Orden de prioridad demo
-
-1. Pasele web (general) — demo &lt;3 min  
-2. Shopify — CoDi → paid → unlock  
-3. WordPress — mismo arco en Woo  
+- El MVP Next.js (`app/`, Prisma, verificación facial, casilleros) es el proyecto **Pasele** (ranking general) y **no** forma parte de ningún bounty.
+- **CoDi Gateway para Shopify** y **CoDi Gateway para WooCommerce** no comparten código entre sí ni con la raíz.
+- En pey.build (≤ **10 dic**): inscribir cada bounty con su propio entregable independiente.
 
 ## Fuentes
 
-- Premios: https://pey.build/prizes  
-- Reglas §15: https://hackatonmexico.com/reglas  
+- Premios: https://pey.build/prizes
+- Reglas §15: https://hackatonmexico.com/reglas
 - Resumen interno: [`docs/hackaton-mexico-2026.md`](../docs/hackaton-mexico-2026.md)

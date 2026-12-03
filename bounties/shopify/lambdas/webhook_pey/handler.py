@@ -4,7 +4,7 @@ Garantías:
 - Firma verificada siempre (fail-closed).
 - Idempotencia: el transactionId se reclama antes de procesar y se libera si la
   escritura falla, para que Pey reintente sin perder el pago.
-- Solo transiciona cobros en ``pending`` (nunca degrada ``unlocked`` a ``paid``).
+- Solo transiciona cobros en ``pending`` hacia ``paid`` (escritura condicional).
 - El monto pagado debe coincidir con el monto del cobro.
 """
 

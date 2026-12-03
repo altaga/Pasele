@@ -1,4 +1,4 @@
-/* Pasele × Shopify — hoja de estilos (OKLCH, propiedades lógicas, WCAG 2.2 AA). */
+/* CoDi Gateway para Shopify — hoja de estilos (OKLCH, propiedades lógicas, WCAG 2.2 AA). */
 
 :root {
   --surface-paper: oklch(94.5% 0.014 75);
@@ -13,8 +13,6 @@
   --status-ok-bg: oklch(93% 0.045 150);
   --status-pending-fg: oklch(46% 0.1 75);
   --status-pending-bg: oklch(95% 0.045 85);
-  --status-unlocked-fg: oklch(42% 0.1 235);
-  --status-unlocked-bg: oklch(93% 0.04 230);
   --status-danger-fg: oklch(47% 0.15 26);
   --status-danger-bg: oklch(94% 0.035 26);
 }
@@ -179,16 +177,7 @@ button:disabled {
   color: var(--status-ok-fg);
 }
 
-.badge-unlocked {
-  background: var(--status-unlocked-bg);
-  color: var(--status-unlocked-fg);
-}
-
-#unlock-section {
-  margin-block-start: 0.75rem;
-}
-
-.token-box {
+.receipt-box {
   margin-block-start: 0.55rem;
   padding: 0.7rem;
   border-radius: 0.65rem;

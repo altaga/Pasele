@@ -2,7 +2,7 @@
 # IMPORTANTE:
 # - Este archivo es una plantilla de referencia: falta `client_id` (lo asigna el Partner Dashboard)
 #   y NO ha sido validado contra el esquema de Shopify CLI (`shopify app config link`).
-# - Este entregable corre como BFF independiente con llave de comercio (`pshp_`), sin OAuth ni
+# - Este entregable corre como BFF independiente con llave de comercio (`cgshp_`), sin OAuth ni
 #   extensión nativa de Shopify Payments (que requiere aprobación de Payments Partner + mTLS).
 # - Referencia: https://shopify.dev/docs/apps/build/cli-for-apps/app-configuration
 #
@@ -11,7 +11,7 @@
 # - La API de Admin REST es legado; cualquier interacción Admin debe usar GraphQL Admin API 2026-10.
 # - Las 3 suscripciones de cumplimiento (compliance_topics) son obligatorias para toda app en Shopify.
 
-name = "pasele-codi-payments"
+name = "codi-gateway-shopify"
 # client_id lo asigna el Partner Dashboard de la cuenta del comercio / partner.
 embedded = false
 

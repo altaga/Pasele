@@ -1,8 +1,8 @@
-"""CDK stack: API Gateway HTTP API + Lambdas + DynamoDB (pasele-shopify-*).
+"""CDK stack: API Gateway HTTP API + Lambdas + DynamoDB (codi-shopify-*).
 
 Packaging: each lambda folder is an asset. Run once before deploy (no Docker):
   pip install -r requirements.txt -t .
-inside each lambda dir that has requirements.txt — or use the sync script in README.
+inside each lambda dir that has requirements.txt.
 """
 
 from pathlib import Path
@@ -24,14 +24,14 @@ from constructs import Construct
 LAMBDAS_DIR = Path(__file__).resolve().parents[2] / "lambdas"
 
 
-class PaseleShopifyStack(cdk.Stack):
+class CodiShopifyStack(cdk.Stack):
     def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
         super().__init__(scope, construct_id, **kwargs)
 
         charges_table = dynamodb.Table(
             self,
             "ChargesTable",
-            table_name="pasele-shopify-Charges",
+            table_name="codi-shopify-Charges",
             partition_key=dynamodb.Attribute(
                 name="chargeId", type=dynamodb.AttributeType.STRING
             ),
@@ -57,7 +57,7 @@ class PaseleShopifyStack(cdk.Stack):
         processed_webhooks_table = dynamodb.Table(
             self,
             "ProcessedWebhooksTable",
-            table_name="pasele-shopify-ProcessedWebhooks",
+            table_name="codi-shopify-ProcessedWebhooks",
             partition_key=dynamodb.Attribute(
                 name="transactionId", type=dynamodb.AttributeType.STRING
             ),
@@ -70,13 +70,15 @@ class PaseleShopifyStack(cdk.Stack):
         api_keys_table = dynamodb.Table(
             self,
             "ApiKeysTable",
-            table_name="pasele-shopify-ApiKeys",
+            table_name="codi-shopify-ApiKeys",
             partition_key=dynamodb.Attribute(
                 name="keyHash", type=dynamodb.AttributeType.STRING
             ),
             billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
             removal_policy=RemovalPolicy.RETAIN,
-            point_in_time_recovery_specification=dynamodb.PointInTimeRecoverySpecification(point_in_time_recovery_enabled=True),
+            point_in_time_recovery_specification=dynamodb.PointInTimeRecoverySpecification(
+                point_in_time_recovery_enabled=True
+            ),
         )
 
         # Claves de idempotencia de pagos (por comercio + Idempotency-Key / orderId).
@@ -84,7 +86,7 @@ class PaseleShopifyStack(cdk.Stack):
         idempotency_table = dynamodb.Table(
             self,
             "IdempotencyTable",
-            table_name="pasele-shopify-Idempotency",
+            table_name="codi-shopify-Idempotency",
             partition_key=dynamodb.Attribute(
                 name="idempotencyKey", type=dynamodb.AttributeType.STRING
             ),
@@ -100,12 +102,12 @@ class PaseleShopifyStack(cdk.Stack):
         pey_secret = secretsmanager.Secret(
             self,
             "PeyApiKeySecret",
-            description="Pasele Shopify: llave de API de Pey (cargar manualmente)",
+            description="CoDi Gateway Shopify: llave de API de Pey (cargar manualmente)",
         )
         webhook_secret = secretsmanager.Secret(
             self,
             "PeyWebhookSecret",
-            description="Pasele Shopify: secreto whsec_ del webhook de Pey (cargar manualmente)",
+            description="CoDi Gateway Shopify: secreto whsec_ del webhook de Pey (cargar manualmente)",
         )
 
         shared_env = {
@@ -122,14 +124,14 @@ class PaseleShopifyStack(cdk.Stack):
             log_group = logs.LogGroup(
                 self,
                 f"{name}Logs",
-                log_group_name=f"/aws/lambda/pasele-shopify-{name}",
+                log_group_name=f"/aws/lambda/codi-shopify-{name}",
                 retention=logs.RetentionDays.ONE_MONTH,
                 removal_policy=RemovalPolicy.DESTROY,
             )
             return _lambda.Function(
                 self,
                 f"{name}Lambda",
-                function_name=f"pasele-shopify-{name}",
+                function_name=f"codi-shopify-{name}",
                 runtime=_lambda.Runtime.PYTHON_3_12,
                 handler="handler.handler",
                 code=_lambda.Code.from_asset(
@@ -145,19 +147,16 @@ class PaseleShopifyStack(cdk.Stack):
         create_charge_fn = _make_lambda("create-charge", "create_charge")
         webhook_pey_fn = _make_lambda("webhook-pey", "webhook_pey")
         get_status_fn = _make_lambda("get-status", "get_status")
-        unlock_fn = _make_lambda("unlock", "unlock")
 
         charges_table.grant_read_write_data(create_charge_fn)
         charges_table.grant_read_write_data(webhook_pey_fn)
         charges_table.grant_read_data(get_status_fn)
-        charges_table.grant_read_write_data(unlock_fn)
         processed_webhooks_table.grant_read_write_data(webhook_pey_fn)
         idempotency_table.grant_read_write_data(create_charge_fn)
 
         # Autenticación: solo lectura de llaves, y solo en las rutas que autentican.
         api_keys_table.grant_read_data(create_charge_fn)
         api_keys_table.grant_read_data(get_status_fn)
-        api_keys_table.grant_read_data(unlock_fn)
 
         # Secretos de Pey: cada función solo lee el que necesita.
         pey_secret.grant_read(create_charge_fn)
@@ -166,8 +165,8 @@ class PaseleShopifyStack(cdk.Stack):
         # Sin CORS: el único cliente es el BFF del comercio (servidor a servidor).
         api = apigwv2.HttpApi(
             self,
-            "PaseleShopifyApi",
-            api_name="pasele-shopify-api",
+            "CodiShopifyApi",
+            api_name="codi-shopify-api",
         )
         # Throttling en el stage por defecto (protección contra abuso / API4:2023).
         if api.default_stage is not None:
@@ -199,13 +198,6 @@ class PaseleShopifyStack(cdk.Stack):
                 "GetStatusIntegration", get_status_fn
             ),
         )
-        api.add_routes(
-            path="/charges/{chargeId}/unlock",
-            methods=[apigwv2.HttpMethod.POST],
-            integration=integrations.HttpLambdaIntegration(
-                "UnlockIntegration", unlock_fn
-            ),
-        )
 
         CfnOutput(self, "ApiUrl", value=api.url or "", description="HTTP API base URL")
         CfnOutput(
@@ -214,7 +206,6 @@ class PaseleShopifyStack(cdk.Stack):
             value=f"{api.url}webhooks/pey",
             description="Pey webhook callback URL",
         )
-        # Nombres de los secretos a cargar con: aws secretsmanager put-secret-value --secret-id <nombre>
         CfnOutput(
             self,
             "PeyApiKeySecretName",

@@ -1,8 +1,4 @@
-"""GET /charges/{chargeId} — estado del cobro.
-
-Deliberadamente NO devuelve el código de casillero: ese dato solo sale por
-POST /charges/{chargeId}/unlock, que exige que el cobro esté pagado.
-"""
+"""GET /charges/{chargeId} — consulta el estado de un cobro CoDi del comercio autenticado."""
 
 from __future__ import annotations
 

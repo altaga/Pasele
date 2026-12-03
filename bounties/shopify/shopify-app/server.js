@@ -1,8 +1,8 @@
 /**
- * Pasele × Shopify — servidor BFF (estándar de seguridad 2026).
+ * CoDi Gateway para Shopify — servidor BFF (estándar de seguridad 2026).
  *
- * - Proxy servidor-a-servidor hacia el backend Pasele (API Gateway en AWS o gateway local).
- * - Nunca expone llaves de comercio (`PASELE_API_KEY`) ni secretos de Shopify al navegador.
+ * - Proxy servidor-a-servidor hacia el backend del comercio (API Gateway en AWS o gateway local).
+ * - Nunca expone llaves de comercio (`MERCHANT_API_KEY`) ni secretos de Shopify al navegador.
  * - Cabeceras OWASP ASVS V3 (CSP estricta sin inline, nosniff, Referrer-Policy, frame-ancestors none).
  * - Defensa CSRF por Fetch Metadata (`Sec-Fetch-Site`) + `Content-Type: application/json` en mutaciones.
  * - Rate limit por IP en rutas mutadoras con cabeceras `Retry-After` y `RateLimit-*`.
@@ -19,7 +19,7 @@ const {
   validateUpstreamBaseUrl,
 } = require("./lib/shopify-auth");
 
-const KEY_RE = /^pshp_(live|test)_[A-Za-z0-9_-]{43}$/;
+const KEY_RE = /^cgshp_(live|test)_[A-Za-z0-9_-]{43}$/;
 const IDEM_RE = /^[A-Za-z0-9._:-]{1,128}$/;
 const COMPLIANCE_TOPICS = new Set([
   "customers/data_request",
@@ -77,7 +77,9 @@ function createApp(config = {}) {
     (process.env.ALLOW_HTTP_DEV === "true" || isLocalDevUrl(rawApiBase));
   const API_BASE = validateUpstreamBaseUrl(rawApiBase, { allowHttpDev });
   const FETCH_TIMEOUT_MS = Number(config.fetchTimeoutMs ?? process.env.FETCH_TIMEOUT_MS ?? 15000);
-  const PASELE_API_KEY = String(config.paseleApiKey ?? process.env.PASELE_API_KEY ?? "").trim();
+  const MERCHANT_API_KEY = String(
+    config.merchantApiKey ?? process.env.MERCHANT_API_KEY ?? ""
+  ).trim();
   const SHOPIFY_API_SECRET = String(
     config.shopifyApiSecret ?? process.env.SHOPIFY_API_SECRET ?? ""
   ).trim();
@@ -151,9 +153,9 @@ function createApp(config = {}) {
     { authenticated = true, extraHeaders = {} } = {}
   ) {
     // Fail-closed: sin llave válida no se llama al API en rutas de comercio.
-    if (authenticated && !KEY_RE.test(PASELE_API_KEY)) {
+    if (authenticated && !KEY_RE.test(MERCHANT_API_KEY)) {
       return res.status(503).json({
-        error: "Falta PASELE_API_KEY válida en la configuración del servidor",
+        error: "Falta MERCHANT_API_KEY válida en la configuración del servidor",
       });
     }
     const ctrl = new AbortController();
@@ -164,32 +166,33 @@ function createApp(config = {}) {
         "Content-Type": "application/json",
         ...extraHeaders,
       };
-      if (authenticated) headers.Authorization = `Bearer ${PASELE_API_KEY}`;
-      const resp = await fetchImpl(`${API_BASE}${apiPath}`, {
+      if (authenticated) {
+        headers.Authorization = `Bearer ${MERCHANT_API_KEY}`;
+      }
+      const upstream = await fetchImpl(`${API_BASE}${apiPath}`, {
         method,
         headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
-        redirect: "error",
+        body: body !== undefined ? JSON.stringify(body) : undefined,
         signal: ctrl.signal,
       });
-      const text = await resp.text();
-      let data;
+      const text = await upstream.text();
+      let payload;
       try {
-        data = text ? JSON.parse(text) : {};
+        payload = text ? JSON.parse(text) : {};
       } catch {
-        return res.status(502).json({
-          error: "El API devolvió una respuesta no JSON",
-        });
+        payload = { error: "Respuesta no válida del backend" };
       }
-      const replayed = resp.headers && resp.headers.get && resp.headers.get("Idempotent-Replayed");
-      if (replayed) res.setHeader("Idempotent-Replayed", replayed);
-      return res.status(resp.status).json(data);
+      const replayed = upstream.headers.get("idempotent-replayed");
+      if (replayed) {
+        res.setHeader("Idempotent-Replayed", replayed);
+      }
+      return res.status(upstream.status).json(payload);
     } catch (err) {
       const message =
         err && err.name === "AbortError"
           ? "Tiempo de espera agotado al contactar el API"
-          : "Error de red hacia el API Pasele";
-      console.error("[pasele-shopify]", message, err && err.name ? err.name : "");
+          : "Error de red hacia el backend CoDi";
+      console.error("[codi-shopify]", message, err && err.name ? err.name : "");
       return res.status(502).json({ error: message });
     } finally {
       clearTimeout(timer);
@@ -222,7 +225,7 @@ function createApp(config = {}) {
         orderId: String((req.body && req.body.orderId) || "").slice(0, 64),
         shop: String((req.body && req.body.shop) || "").slice(0, 128),
         concept: String(
-          (req.body && req.body.concept) || "Pasele × Shopify · CoDi"
+          (req.body && req.body.concept) || "Pago CoDi · Shopify"
         ).slice(0, 40),
       },
       { extraHeaders }
@@ -234,17 +237,12 @@ function createApp(config = {}) {
     return proxyJson(res, "GET", `/charges/${id}`);
   });
 
-  app.post("/api/charges/:chargeId/unlock", mutateLimit, async (req, res) => {
-    const id = encodeURIComponent(req.params.chargeId);
-    return proxyJson(res, "POST", `/charges/${id}/unlock`, {});
-  });
-
   app.get("/api/meta", (_req, res) => {
     res.json({
-      product: "Pasele × Shopify",
+      product: "CoDi Gateway para Shopify",
       locale: "es-MX",
       apiBaseConfigured: Boolean(API_BASE),
-      merchantKeyConfigured: KEY_RE.test(PASELE_API_KEY),
+      merchantKeyConfigured: KEY_RE.test(MERCHANT_API_KEY),
       complianceWebhookConfigured: Boolean(SHOPIFY_API_SECRET),
     });
   });
@@ -256,7 +254,7 @@ if (require.main === module) {
   const PORT = Number(process.env.PORT || 3457);
   const app = createApp();
   app.listen(PORT, () => {
-    console.log(`Pasele Shopify (es-MX) → http://127.0.0.1:${PORT}`);
+    console.log(`CoDi Gateway Shopify (es-MX) → http://127.0.0.1:${PORT}`);
   });
 }
 

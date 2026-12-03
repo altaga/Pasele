@@ -4,10 +4,10 @@ Se corre con las credenciales AWS del propio comercio y apuntando a su tabla de 
 No es un endpoint HTTP: emitir llaves requiere acceso a la cuenta, así que no hay
 superficie de red para hacerlo.
 
-    set API_KEYS_TABLE=pasele-shopify-ApiKeys
+    set API_KEYS_TABLE=codi-shopify-ApiKeys
     python keys.py issue --label "Tienda principal"
     python keys.py issue --label "Sucursal 2" --tenant <tenantId>
-    python keys.py revoke --key pshp_live_...
+    python keys.py revoke --key cgshp_live_...
 
 La llave se imprime una sola vez. Solo se guarda su SHA-256 (keyHash).
 """
@@ -26,7 +26,7 @@ import uuid
 import boto3
 from botocore.exceptions import ClientError
 
-KEY_RE = re.compile(r"^pshp_(live|test)_[A-Za-z0-9_-]{43}$")
+KEY_RE = re.compile(r"^cgshp_(live|test)_[A-Za-z0-9_-]{43}$")
 
 
 def hash_key(raw_key: str) -> str:
@@ -41,7 +41,7 @@ def _table():
 
 
 def issue(label: str, tenant_id: str | None) -> None:
-    raw = "pshp_live_" + secrets.token_urlsafe(32)
+    raw = "cgshp_live_" + secrets.token_urlsafe(32)
     if not KEY_RE.match(raw):  # pragma: no cover - invariante del generador
         raise SystemExit("formato de llave inesperado")
     tenant = tenant_id or str(uuid.uuid4())

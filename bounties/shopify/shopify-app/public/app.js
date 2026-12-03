@@ -1,5 +1,5 @@
 /**
- * Pasele × Shopify — cliente de cobro CoDi (sin inline script, sin innerHTML, sin alert).
+ * CoDi Gateway para Shopify — cliente de cobro CoDi (sin inline script, sin innerHTML, sin alert).
  */
 (function () {
   "use strict";
@@ -31,7 +31,6 @@
   async function createCharge() {
     setError("formError", "");
     setError("statusError", "");
-    setError("unlockError", "");
 
     const orderId = $("orderId").value.trim();
     const amount = parseFloat($("amount").value);
@@ -63,8 +62,8 @@
       $("form-section").hidden = true;
       $("qr-section").hidden = false;
       $("infoLine").textContent = `chargeId ${data.chargeId} · ref ${data.numRef || "—"}`;
-      updateStatus(data.status || "pending");
-      if (data.status !== "paid" && data.status !== "unlocked") {
+      updateStatus(data.status || "pending", data);
+      if (data.status !== "paid") {
         startPolling();
       }
     } catch (err) {
@@ -110,7 +109,7 @@
         const data = await res.json();
         if (res.ok) {
           setError("statusError", "");
-          updateStatus(data.status);
+          updateStatus(data.status, data);
         } else {
           setError("statusError", data.error || "No se pudo consultar el estado.");
         }
@@ -120,42 +119,19 @@
     }, POLL_INTERVAL_MS);
   }
 
-  function updateStatus(status) {
+  function updateStatus(status, data) {
     const badge = $("statusBadge");
     badge.textContent = status;
     badge.className = "badge";
     if (status === "paid") {
       badge.classList.add("badge-paid");
       clearInterval(pollTimer);
-      $("unlock-section").hidden = false;
-    } else if (status === "unlocked") {
-      badge.classList.add("badge-unlocked");
-      clearInterval(pollTimer);
+      const receipt = $("receiptBox");
+      const txId = (data && data.transactionId) || "—";
+      receipt.textContent = `Pago CoDi confirmado · transacción ${txId}`;
+      receipt.hidden = false;
     } else {
       badge.classList.add("badge-pending");
-    }
-  }
-
-  async function requestUnlock() {
-    if (!currentChargeId) return;
-    setError("unlockError", "");
-    const btn = $("unlockBtn");
-    btn.disabled = true;
-    try {
-      const res = await fetch(`/api/charges/${encodeURIComponent(currentChargeId)}/unlock`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: "{}",
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "No se pudo emitir el token.");
-      const box = $("tokenBox");
-      box.textContent = data.unlockToken || "";
-      box.hidden = false;
-      updateStatus("unlocked");
-    } catch (err) {
-      setError("unlockError", err.message || "Error al emitir el token.");
-      btn.disabled = false;
     }
   }
 
@@ -165,21 +141,17 @@
     pollAttempts = 0;
     setError("formError", "");
     setError("statusError", "");
-    setError("unlockError", "");
     $("form-section").hidden = false;
     $("qr-section").hidden = true;
-    $("unlock-section").hidden = true;
-    $("tokenBox").hidden = true;
-    $("tokenBox").textContent = "";
+    $("receiptBox").hidden = true;
+    $("receiptBox").textContent = "";
     $("createBtn").disabled = false;
     $("createBtn").textContent = "Generar QR CoDi";
-    $("unlockBtn").disabled = false;
     $("infoLine").textContent = "API vía proxy BFF del comercio";
   }
 
   document.addEventListener("DOMContentLoaded", () => {
     $("createBtn").addEventListener("click", createCharge);
-    $("unlockBtn").addEventListener("click", requestUnlock);
     $("resetBtn").addEventListener("click", resetFlow);
   });
 })();

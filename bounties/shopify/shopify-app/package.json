@@ -1,8 +1,8 @@
 {
-  "name": "pasele-shopify-codi",
+  "name": "codi-gateway-shopify",
   "version": "1.1.0",
   "private": true,
-  "description": "Pasele × Shopify — BFF de cobro CoDi (Bounty Hackatón México 2026)",
+  "description": "CoDi Gateway para Shopify — BFF de cobro CoDi vía API Pey",
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",

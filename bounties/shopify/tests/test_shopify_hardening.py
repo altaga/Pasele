@@ -128,7 +128,7 @@ class WebhookSignatureTests(unittest.TestCase):
         import pey  # noqa: F401  (módulo real de Shopify)
 
         cls.pey = pey
-        cls.secret = "whsec_" + base64.b64encode(b"clave-de-prueba-pasele-0123456789").decode()
+        cls.secret = "whsec_" + base64.b64encode(b"clave-de-prueba-shopify-0123456789").decode()
 
     def _sign(self, body: str, secret: str | None = None) -> dict[str, str]:
         from standardwebhooks import Webhook

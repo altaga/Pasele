@@ -12,7 +12,7 @@ from typing import Any
 
 MAX_AMOUNT_MXN = Decimal("100000")
 AMOUNT_TOLERANCE_MXN = Decimal("0.01")
-DEFAULT_CONCEPT = "Pasele × Shopify · CoDi"
+DEFAULT_CONCEPT = "Pago CoDi · Shopify"
 MAX_CONCEPT_LENGTH = 40
 
 _ORDER_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")

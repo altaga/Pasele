@@ -117,7 +117,7 @@ describe("Express BFF security & compliance webhooks", () => {
     const app = createApp({
       apiBaseUrl: "http://127.0.0.1:4101",
       allowHttpDev: true,
-      paseleApiKey: "", // Sin llave -> fail-closed 503 en rutas /api/charges
+      merchantApiKey: "", // Sin llave -> fail-closed 503 en rutas /api/charges
       shopifyApiSecret: shopifySecret,
       rateLimit: { windowMs: 60_000, max: 3 },
     });
@@ -191,7 +191,7 @@ describe("Express BFF security & compliance webhooks", () => {
     assert.equal(body.topic, "customers/redact");
   });
 
-  it("enforces fail-closed 503 when PASELE_API_KEY is missing and rate-limits mutations", async () => {
+  it("enforces fail-closed 503 when MERCHANT_API_KEY is missing and rate-limits mutations", async () => {
     for (let i = 0; i < 3; i += 1) {
       const r = await fetch(`${baseUrl}/api/charges`, {
         method: "POST",

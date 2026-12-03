@@ -202,7 +202,7 @@ def handler(event: dict, context) -> dict:
                 "chargeId": charge_id,
                 "orderId": order_id,
                 "shop": shop,
-                "product": "pasele-shopify",
+                "product": "codi-gateway-shopify",
             },
         )
     except PeyNotConfigured as exc:
@@ -231,7 +231,6 @@ def handler(event: dict, context) -> dict:
         "status": "pending",
         "qrString": qr_string,
         "qrData": qr_string,
-        "unlockToken": "",
         "createdAt": now_iso,
         "updatedAt": now_iso,
     }

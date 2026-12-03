@@ -1,9 +1,9 @@
-"""Pruebas del módulo Shopify (entregable independiente de WordPress).
+"""Pruebas del módulo CoDi Gateway para Shopify.
 
 - Unitarias: sin llave → 401 (sin tocar la base), prefijo ajeno rechazado, webhook sin
   secreto → 503, copias de helpers idénticas a la fuente.
 - Integración (solo si AWS_ENDPOINT_URL apunta a DynamoDB Local): crea tablas temporales
-  propias, verifica aislamiento entre comercios y el flujo pagado → desbloqueo del dueño.
+  propias, verifica aislamiento entre comercios, idempotencia y transición pending → paid.
   No llama a Pey ni a AWS real. Las tablas temporales se borran al terminar.
 
 Ejecución (desde la raíz del repo):
@@ -37,9 +37,9 @@ HELPERS = ("ddb", "config", "auth", "response", "validation", "pey")
 # restaura al terminar, para no contaminar a las demás suites que corren en el mismo proceso.
 UNIT_ENV = {
     "AWS_DEFAULT_REGION": "us-east-1",
-    "CHARGES_TABLE": "pasele-shopify-unit-charges",
-    "PROCESSED_WEBHOOKS_TABLE": "pasele-shopify-unit-processed",
-    "API_KEYS_TABLE": "pasele-shopify-unit-keys",
+    "CHARGES_TABLE": "codi-shopify-unit-charges",
+    "PROCESSED_WEBHOOKS_TABLE": "codi-shopify-unit-processed",
+    "API_KEYS_TABLE": "codi-shopify-unit-keys",
 }
 
 sys.path.insert(0, str(SHOPIFY_SHARED))
@@ -77,7 +77,7 @@ def _event(raw_key: str | None = None, body: dict | None = None, path_params: di
 
 
 def _new_key() -> str:
-    raw = "pshp_live_" + secrets.token_urlsafe(32)
+    raw = "cgshp_live_" + secrets.token_urlsafe(32)
     assert KEY_RE.match(raw)
     return raw
 
@@ -90,21 +90,20 @@ class AuthFormatTests(unittest.TestCase):
     def test_accepts_shopify_key_format(self) -> None:
         self.assertIsNotNone(KEY_RE.match(_new_key()))
 
-    def test_rejects_wordpress_prefix(self) -> None:
-        # Una llave de WordPress (psl_) no sirve en Shopify aunque tenga el mismo largo.
-        self.assertIsNone(KEY_RE.match("psl_live_" + "a" * 43))
+    def test_rejects_other_prefix(self) -> None:
+        self.assertIsNone(KEY_RE.match("cgwp_live_" + "a" * 43))
 
     def test_missing_or_malformed_header_never_reaches_database(self) -> None:
         for event in [{"headers": {}}, {"headers": {"Authorization": "Basic x"}},
-                      {"headers": {"Authorization": "Bearer pshp_live_corta"}}]:
+                      {"headers": {"Authorization": "Bearer cgshp_live_corta"}}]:
             with self.subTest(event=event):
                 with self.assertRaises(AuthError):
                     authenticate(event)
 
     def test_hash_is_sha256_hex(self) -> None:
-        h = hash_key("pshp_live_" + "a" * 43)
+        h = hash_key("cgshp_live_" + "a" * 43)
         self.assertEqual(len(h), 64)
-        self.assertNotIn("pshp_", h)
+        self.assertNotIn("cgshp_", h)
 
 
 class HandlerWithoutKeyTests(unittest.TestCase):
@@ -117,7 +116,6 @@ class HandlerWithoutKeyTests(unittest.TestCase):
         # staticmethod: los handlers son funciones de módulo, no métodos de la clase.
         cls.create = staticmethod(_load_handler("create_charge"))
         cls.status = staticmethod(_load_handler("get_status"))
-        cls.unlock = staticmethod(_load_handler("unlock"))
 
     @classmethod
     def tearDownClass(cls) -> None:
@@ -131,12 +129,8 @@ class HandlerWithoutKeyTests(unittest.TestCase):
         resp = self.status(_event(None, path_params={"chargeId": "ch_x"}), None)
         self.assertEqual(_status(resp), 401)
 
-    def test_unlock_requires_key(self) -> None:
-        resp = self.unlock(_event(None, path_params={"chargeId": "ch_x"}), None)
-        self.assertEqual(_status(resp), 401)
-
-    def test_wordpress_key_is_rejected_on_shopify(self) -> None:
-        resp = self.status(_event("psl_live_" + "a" * 43, path_params={"chargeId": "ch_x"}), None)
+    def test_foreign_prefix_is_rejected(self) -> None:
+        resp = self.status(_event("cgwp_live_" + "a" * 43, path_params={"chargeId": "ch_x"}), None)
         self.assertEqual(_status(resp), 401)
 
 
@@ -157,10 +151,10 @@ class SharedHelperCopiesTests(unittest.TestCase):
 
     def test_copies_match_source(self) -> None:
         plan = {
-            "auth.py": ["create_charge", "get_status", "unlock"],
+            "auth.py": ["create_charge", "get_status"],
             "config.py": ["create_charge", "webhook_pey"],
             "pey.py": ["create_charge", "webhook_pey"],
-            "response.py": ["create_charge", "get_status", "unlock", "webhook_pey"],
+            "response.py": ["create_charge", "get_status", "webhook_pey"],
             "validation.py": ["create_charge", "webhook_pey"],
         }
         for name, folders in plan.items():
@@ -178,7 +172,7 @@ class SharedHelperCopiesTests(unittest.TestCase):
 
 @unittest.skipUnless(INTEGRATION, "requiere AWS_ENDPOINT_URL (DynamoDB Local)")
 class OwnershipIntegrationTests(unittest.TestCase):
-    """Dueño por cobro y flujo pagado → desbloqueo, contra tablas temporales."""
+    """Dueño por cobro y flujo pending → paid por webhook firmado, contra tablas temporales."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -186,10 +180,10 @@ class OwnershipIntegrationTests(unittest.TestCase):
 
         cls.suffix = secrets.token_hex(4)
         cls.names = {
-            "CHARGES_TABLE": f"pasele-shopify-test-charges-{cls.suffix}",
-            "PROCESSED_WEBHOOKS_TABLE": f"pasele-shopify-test-processed-{cls.suffix}",
-            "API_KEYS_TABLE": f"pasele-shopify-test-keys-{cls.suffix}",
-            "IDEMPOTENCY_TABLE": f"pasele-shopify-test-idem-{cls.suffix}",
+            "CHARGES_TABLE": f"codi-shopify-test-charges-{cls.suffix}",
+            "PROCESSED_WEBHOOKS_TABLE": f"codi-shopify-test-processed-{cls.suffix}",
+            "API_KEYS_TABLE": f"codi-shopify-test-keys-{cls.suffix}",
+            "IDEMPOTENCY_TABLE": f"codi-shopify-test-idem-{cls.suffix}",
         }
         # Entorno de la clase: tablas temporales y secreto de prueba (desarrollo local).
         cls._env = patch.dict(
@@ -213,7 +207,6 @@ class OwnershipIntegrationTests(unittest.TestCase):
 
         cls.create = staticmethod(_load_handler("create_charge"))
         cls.status = staticmethod(_load_handler("get_status"))
-        cls.unlock = staticmethod(_load_handler("unlock"))
         cls.webhook = staticmethod(_load_handler("webhook_pey"))
 
         cls.key_a = _new_key()
@@ -301,11 +294,9 @@ class OwnershipIntegrationTests(unittest.TestCase):
             "body": body,
         }
 
-    def test_other_tenant_gets_404_on_status_and_unlock(self) -> None:
+    def test_other_tenant_gets_404_on_status(self) -> None:
         charge = self._seed_pending_charge(self.tenant_a)
         resp = self.status(_event(self.key_b, path_params={"chargeId": charge["chargeId"]}), None)
-        self.assertEqual(_status(resp), 404)
-        resp = self.unlock(_event(self.key_b, path_params={"chargeId": charge["chargeId"]}), None)
         self.assertEqual(_status(resp), 404)
 
     def test_owner_sees_own_charge(self) -> None:
@@ -313,12 +304,7 @@ class OwnershipIntegrationTests(unittest.TestCase):
         resp = self.status(_event(self.key_a, path_params={"chargeId": charge["chargeId"]}), None)
         self.assertEqual(_status(resp), 200)
 
-    def test_unlock_before_payment_is_conflict_for_owner(self) -> None:
-        charge = self._seed_pending_charge(self.tenant_a)
-        resp = self.unlock(_event(self.key_a, path_params={"chargeId": charge["chargeId"]}), None)
-        self.assertEqual(_status(resp), 409)
-
-    def test_paid_charge_unlocks_once_for_owner_only(self) -> None:
+    def test_webhook_marks_charge_paid_once_and_owner_sees_receipt(self) -> None:
         charge = self._seed_pending_charge(self.tenant_a)
         tx = f"tx_{secrets.token_hex(8)}"
 
@@ -330,16 +316,15 @@ class OwnershipIntegrationTests(unittest.TestCase):
         dup = self.webhook(self._signed_payment_event(charge, tx), None)
         self.assertTrue(json.loads(dup["body"]).get("duplicate"))
 
-        intruder = self.unlock(_event(self.key_b, path_params={"chargeId": charge["chargeId"]}), None)
+        # El dueño ve el cobro en estado paid con su transactionId; otro comercio recibe 404.
+        intruder = self.status(_event(self.key_b, path_params={"chargeId": charge["chargeId"]}), None)
         self.assertEqual(_status(intruder), 404)
 
-        first = self.unlock(_event(self.key_a, path_params={"chargeId": charge["chargeId"]}), None)
-        self.assertEqual(_status(first), 200)
-        token = json.loads(first["body"])["unlockToken"]
-        self.assertTrue(token.startswith("ulk_"))
-
-        second = self.unlock(_event(self.key_a, path_params={"chargeId": charge["chargeId"]}), None)
-        self.assertEqual(json.loads(second["body"])["unlockToken"], token)
+        owner = self.status(_event(self.key_a, path_params={"chargeId": charge["chargeId"]}), None)
+        self.assertEqual(_status(owner), 200)
+        body = json.loads(owner["body"])
+        self.assertEqual(body["status"], "paid")
+        self.assertEqual(body["transactionId"], tx)
 
     def test_revoked_key_is_rejected(self) -> None:
         raw = _new_key()

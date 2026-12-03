@@ -1,7 +1,6 @@
 """Autenticación por llave de comercio de Shopify (Authenticate antes de Validate).
 
-Formato: ``pshp_live_<43 caracteres base64url>`` (256 bits aleatorios). El prefijo es
-propio de Shopify: una llave de otro entregable no se acepta aquí.
+Formato: ``cgshp_live_<43 caracteres base64url>`` (256 bits aleatorios).
 Solo se guarda el SHA-256 en la tabla de llaves; la llave en claro se muestra una vez.
 """
 
@@ -14,7 +13,7 @@ from typing import Any
 
 from ddb import resource as ddb_resource
 
-KEY_RE = re.compile(r"^pshp_(live|test)_[A-Za-z0-9_-]{43}$")
+KEY_RE = re.compile(r"^cgshp_(live|test)_[A-Za-z0-9_-]{43}$")
 
 
 class AuthError(Exception):

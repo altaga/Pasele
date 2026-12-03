@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Pasele × Shopify — AWS CDK entry point."""
+"""CoDi Gateway para Shopify — AWS CDK entry point."""
 
 import aws_cdk as cdk
 
-from stacks.shopify_stack import PaseleShopifyStack
+from stacks.shopify_stack import CodiShopifyStack
 
 app = cdk.App()
 
-PaseleShopifyStack(
+CodiShopifyStack(
     app,
-    "PaseleShopifyStack",
-    stack_name="pasele-shopify",
-    description="Pasele CoDi payment gateway for Shopify — Hackatón México bounty",
+    "CodiShopifyStack",
+    stack_name="codi-gateway-shopify",
+    description="CoDi payment gateway for Shopify (Pey API) — serverless AWS backend",
 )
 
 app.synth()

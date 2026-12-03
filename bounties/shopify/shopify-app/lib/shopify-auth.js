@@ -5,7 +5,7 @@
  * - Verificación HMAC-SHA256 de redirección de instalación OAuth.
  * - Verificación JWT HS256 de Shopify Session Tokens (Checkout UI Extensions / App Bridge v4),
  *   rechazando alg != HS256 (previene `alg: none` y confusión de algoritmo).
- * - Validación anti-SSRF para la URL del backend Pasele.
+ * - Validación anti-SSRF para la URL del backend de pagos.
  */
 
 "use strict";
@@ -157,7 +157,7 @@ function verifyShopifySessionToken(token, { apiKey, apiSecret, nowSec } = {}) {
 }
 
 /**
- * Valida la URL del backend Pasele para prevenir SSRF hacia metadatos cloud o esquemas inseguros.
+ * Valida la URL del backend de pagos para prevenir SSRF hacia metadatos cloud o esquemas inseguros.
  */
 function validateUpstreamBaseUrl(rawUrl, { allowHttpDev = false } = {}) {
   const trimmed = String(rawUrl || "").trim().replace(/\/+$/, "");

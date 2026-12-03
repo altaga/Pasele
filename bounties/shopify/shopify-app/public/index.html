@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pasele × Shopify — Cobro CoDi</title>
+  <title>CoDi Gateway para Shopify — Cobro QR</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <main class="card">
-    <p class="eyebrow">Shopify · Cobro CoDi</p>
-    <h1>Pasele</h1>
-    <p class="lede">Genera un QR CoDi para órdenes Shopify. Al confirmarse el pago vía webhook de Pey, se habilita el token de casillero o fulfillment.</p>
+    <p class="eyebrow">Shopify · Pasarela CoDi</p>
+    <h1>Cobro CoDi (QR)</h1>
+    <p class="lede">Genera un código QR CoDi en MXN para órdenes de Shopify. El estado cambia a pagado únicamente al recibir el webhook firmado de Pey.</p>
 
     <section id="form-section" aria-label="Datos del cobro">
       <label for="orderId">ID de orden Shopify</label>
@@ -31,13 +31,8 @@
       <p class="hint">Escanea con tu aplicación bancaria CoDi</p>
       <p class="status-line">Estado: <span id="statusBadge" class="badge badge-pending">pending</span></p>
       <p class="err" id="statusError" role="alert" hidden></p>
+      <div id="receiptBox" class="receipt-box" hidden></div>
       <button class="btn-danger" id="resetBtn" type="button">Nueva orden</button>
-    </section>
-
-    <section id="unlock-section" aria-live="polite" hidden>
-      <button class="btn-primary" id="unlockBtn" type="button">Emitir token de casillero</button>
-      <p class="err" id="unlockError" role="alert" hidden></p>
-      <div id="tokenBox" class="token-box" hidden></div>
     </section>
 
     <p class="info" id="infoLine">API vía proxy BFF del comercio</p>

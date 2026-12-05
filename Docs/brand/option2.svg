@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Opción 2: Gateway/puente — dos bloques conectados por un flujo -->
+  <rect x="4" y="4" width="92" height="92" rx="24" fill="#7c3aed"/>
+  <!-- Bloque izquierdo = comercio -->
+  <rect x="20" y="36" width="22" height="28" rx="5" fill="#ffffff"/>
+  <!-- Bloque derecho = banco/CoDi -->
+  <rect x="58" y="36" width="22" height="28" rx="5" fill="#ffffff"/>
+  <!-- Línea de conexión con flecha = gateway -->
+  <path d="M42 50 H52" stroke="#c4b5fd" stroke-width="5" stroke-linecap="round"/>
+  <path d="M50 44 L58 50 L50 56" fill="#c4b5fd"/>
+</svg>

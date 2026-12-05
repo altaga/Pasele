@@ -1,0 +1,99 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Device {
+  id         String    @id @default(cuid())
+  name       String
+  lastSeenAt DateTime?
+  assets     Asset[]
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+}
+
+model Asset {
+  id             String        @id @default(cuid())
+  name           String
+  description    String
+  // none | identity | age | authorized | high_value
+  sensitivity    String        @default("none")
+  priceMxn       Float
+  // locked | awaiting_payment | awaiting_face | unlocked
+  status         String        @default("locked")
+  // Cobro que tiene reservado el casillero y fecha límite del estado actual.
+  activeChargeId String?
+  stateExpiresAt DateTime?
+  deviceId       String
+  device         Device        @relation(fields: [deviceId], references: [id])
+  charges        Charge[]
+  enrollments    Enrollment[]
+  events         AccessEvent[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+model Charge {
+  id            String        @id @default(cuid())
+  assetId       String
+  asset         Asset         @relation(fields: [assetId], references: [id])
+  // SHA-256 del token de sesión del navegador que generó el cobro.
+  holderHash    String
+  peyQrId       String?       @unique
+  amount        Float
+  concept       String
+  numRef        String
+  // pending | paid | expired
+  status        String        @default("pending")
+  transactionId String?       @unique
+  qrString      String?
+  faceAttempts  Int           @default(0)
+  createdAt     DateTime      @default(now())
+  paidAt        DateTime?
+  events        AccessEvent[]
+
+  @@index([numRef, status])
+}
+
+model Enrollment {
+  id             String   @id @default(cuid())
+  assetId        String
+  asset          Asset    @relation(fields: [assetId], references: [id])
+  userLabel      String
+  // Descriptor facial de 128 dimensiones (JSON). No se guarda la imagen.
+  faceDescriptor String
+  consentAt      DateTime
+  createdAt      DateTime @default(now())
+}
+
+model AccessEvent {
+  id        String   @id @default(cuid())
+  assetId   String
+  asset     Asset    @relation(fields: [assetId], references: [id])
+  chargeId  String?
+  charge    Charge?  @relation(fields: [chargeId], references: [id])
+  type      String
+  payload   String?
+  createdAt DateTime @default(now())
+}
+
+model ProcessedWebhook {
+  id            String   @id @default(cuid())
+  transactionId String   @unique
+  webhookId     String?
+  processedAt   DateTime @default(now())
+}
+
+model OperatorSession {
+  tokenHash String   @id
+  expiresAt DateTime
+}
+
+model DeviceNonce {
+  id        String   @id
+  expiresAt DateTime
+}

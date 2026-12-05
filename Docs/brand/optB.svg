@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Opción B: Tarjeta con check (estilo Shop Pay) -->
+  <rect x="4" y="4" width="92" height="92" rx="24" fill="#16a34a"/>
+  <!-- Tarjeta blanca -->
+  <rect x="22" y="32" width="56" height="40" rx="7" fill="#ffffff"/>
+  <!-- Banda magnética -->
+  <rect x="28" y="40" width="20" height="5" rx="2.5" fill="#16a34a"/>
+  <!-- Check en la esquina inferior derecha -->
+  <path d="M56 60 L64 68 L76 52"
+        stroke="#16a34a" stroke-width="6"
+        stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</svg>

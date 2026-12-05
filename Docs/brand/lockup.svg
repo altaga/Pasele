@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 100" role="img" aria-label="CoDi Gateway — lockup horizontal">
+  <title>CoDi Gateway — lockup</title>
+  <desc>Lockup horizontal flat: símbolo (cuadrado azul con checkmark) + wordmark. Sin degradados.</desc>
+  <!-- Símbolo 80x80 -->
+  <g transform="translate(10,10)">
+    <rect x="0" y="0" width="80" height="80" rx="20" fill="#2563eb"/>
+    <path d="M41.6 52.8 L65.6 24 M41.6 52.8 L27.2 38.4"
+          stroke="#ffffff" stroke-width="9"
+          stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <g fill="#ffffff">
+      <rect x="11.2" y="46.4" width="5.6" height="5.6" rx="1.2"/>
+      <rect x="18.4" y="46.4" width="5.6" height="5.6" rx="1.2"/>
+      <rect x="11.2" y="53.6" width="5.6" height="5.6" rx="1.2"/>
+    </g>
+  </g>
+  <!-- Wordmark -->
+  <text x="105" y="54" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="34" font-weight="700" fill="#0f172a" letter-spacing="-0.5">CoDi</text>
+  <text x="168" y="54" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="34" font-weight="700" fill="#2563eb" letter-spacing="-0.5">Gateway</text>
+  <text x="105" y="74" font-family="'Segoe UI', system-ui, sans-serif" font-size="12" font-weight="500" fill="#64748b" letter-spacing="1">PAGOS DIGITALES INSTANTÁNEOS</text>
+</svg>

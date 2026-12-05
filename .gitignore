@@ -1,7 +1,8 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
-/node_modules
+App/node_modules
+Bounties/**/node_modules/
 /.pnp
 .pnp.*
 .yarn/*
@@ -11,14 +12,14 @@
 !.yarn/versions
 
 # testing
-/coverage
+App/coverage
 
 # next.js
-/.next/
-/out/
+App/.next/
+App/out/
 
 # production
-/build
+App/build
 
 # misc
 .DS_Store
@@ -37,15 +38,21 @@ yarn-error.log*
 .env.test.local
 .env.production.local
 !.env.example
+App/.env.local
+App/.env.development.local
+App/.env.test.local
+App/.env.production.local
+Bounties/**/.env
 
 # database
-prisma/*.db
-prisma/*.db-journal
+App/prisma/*.db
+App/prisma/*.db-journal
 *.db
 *.db-journal
 
 # vercel
 .vercel
+App/.vercel
 
 # typescript
 *.tsbuildinfo
@@ -59,17 +66,30 @@ Thumbs.db
 **/cdk.out/
 **/.venv/
 **/venv/
-bounties/**/node_modules/
-bounties/**/.env
-bounties/**/*.zip
+Bounties/**/*.zip
 
 # Python bytecode caches (bounties tests and lambdas)
 __pycache__/
 *.pyc
 
 # Notas internas locales (no se suben a git)
-privateDocs/
+Docs/privateDocs/
 
-# Restos locales de connect/ eliminado
-connect/
+# Reglas locales de Trae (no se suben a git)
+.trae/
 
+# Restos locales de connect/ (movido a Docs/)
+Docs/connect/
+
+# Modelos faciales copiados desde node_modules (npm run dev / build)
+App/public/models/
+
+# Dependencias Python copiadas dentro de las lambdas para empaquetar
+Bounties/*/lambdas/**/*.dist-info/
+Bounties/*/lambdas/**/bin/
+Bounties/*/lambdas/**/certifi/
+Bounties/*/lambdas/**/charset_normalizer/
+Bounties/*/lambdas/**/idna/
+Bounties/*/lambdas/**/requests/
+Bounties/*/lambdas/**/standardwebhooks/
+Bounties/*/lambdas/**/urllib3/

@@ -87,3 +87,4 @@ Webhook de Pey: expón la app con HTTPS (por ejemplo `cloudflared tunnel --url h
 - [Arquitectura Pasele Web](./Docs/docs/arquitectura.md)
 - [Integración Pey](./Docs/docs/integracion-pey.md)
 - [Componentes previos y de terceros](./Docs/docs/componentes-terceros.md)
+- [Alertas de dependencias y cómo se resolvieron](./Docs/docs/dependencias-seguridad.md)

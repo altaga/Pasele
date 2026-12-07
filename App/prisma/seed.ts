@@ -19,7 +19,7 @@ async function main() {
     data: {
       id: "asset_caja",
       name: "Caja Pasele",
-      description: "Demo 1. El pago CoDi de $0.01 abre la caja de inmediato.",
+      description: "El pago CoDi abre la caja de inmediato.",
       sensitivity: "none",
       priceMxn: 0.01,
       deviceId: device.id,
@@ -30,7 +30,7 @@ async function main() {
     data: {
       id: "asset_caja_valiosa",
       name: "Caja Pasele · objeto valioso",
-      description: "Demo 2. Tras el pago CoDi se confirma la cara de la persona autorizada antes de abrir.",
+      description: "Tras el pago CoDi se confirma la cara de la persona autorizada antes de abrir.",
       sensitivity: "identity",
       priceMxn: 0.01,
       deviceId: device.id,

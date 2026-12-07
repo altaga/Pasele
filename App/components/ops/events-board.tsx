@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Badge } from "@/components/ui/badge";
+import { list } from "@/components/ui/shell";
 
 type EventRow = {
   id: string;
@@ -11,15 +11,24 @@ type EventRow = {
   asset: { id: string; name: string };
 };
 
-const HIGHLIGHT = new Set([
-  "payment_received",
-  "face_required",
-  "face_matched",
-  "face_rejected",
-  "payment_rejected",
-  "unlocked",
-  "opened",
-]);
+const LABEL: Record<string, string> = {
+  charge_created: "Cobro generado",
+  payment_received: "Pago recibido",
+  payment_rejected: "Pago rechazado",
+  face_required: "Falta confirmar el rostro",
+  face_matched: "Rostro confirmado",
+  face_rejected: "Rostro no coincide",
+  face_enrolled: "Persona registrada",
+  face_removed: "Rostros borrados",
+  unlocked: "Acceso liberado",
+  opened: "Caja abierta",
+  expired: "Venció el plazo",
+  lock_reset: "Cierre manual",
+  delivery_created: "Entrega creada",
+  delivered: "Entrega completada",
+};
+
+const ALERTS = new Set(["payment_rejected", "face_rejected"]);
 
 export function EventsBoard() {
   const [events, setEvents] = useState<EventRow[]>([]);
@@ -30,20 +39,18 @@ export function EventsBoard() {
     const pull = async () => {
       try {
         const res = await fetch("/api/events?limit=80", { cache: "no-store" });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Error al cargar eventos");
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data) throw new Error("load");
         if (!cancelled) {
           setEvents(data.events);
           setError(null);
         }
-      } catch (err) {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Error");
-        }
+      } catch {
+        if (!cancelled) setError("No se pudo cargar la actividad. Reintentando…");
       }
     };
     pull();
-    const id = setInterval(pull, 1500);
+    const id = setInterval(pull, 3000);
     return () => {
       cancelled = true;
       clearInterval(id);
@@ -51,46 +58,21 @@ export function EventsBoard() {
   }, []);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        {[...HIGHLIGHT].map((t) => (
-          <Badge key={t} className="bg-[var(--surface-2)]">
-            {t}
-          </Badge>
-        ))}
-      </div>
-
-      {error ? <p className="text-sm text-[var(--danger)]">{error}</p> : null}
-
+    <div className="space-y-3">
+      {error ? <p role="alert" className="rounded-control bg-danger-soft px-4 py-3 text-sm font-medium text-danger">{error}</p> : null}
       {events.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-[var(--border)] p-8 text-center text-[var(--muted)]">
-          Sin eventos todavía.
-        </p>
+        <p className="rounded-card border border-dashed border-control-line p-5 text-sm text-muted">Sin actividad todavía.</p>
       ) : (
-        <ul className="space-y-2">
-          {events.map((e) => (
-            <li
-              key={e.id}
-              className={`rounded-xl border px-4 py-3 ${
-                HIGHLIGHT.has(e.type)
-                  ? "border-[var(--brand)] bg-[color-mix(in_oklab,var(--brand)_10%,transparent)]"
-                  : "border-[var(--border)] bg-[var(--surface)]"
-              }`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-sm font-semibold">{e.type}</span>
-                  <span className="text-sm text-[var(--muted)]">{e.asset.name}</span>
-                </div>
-                <time className="text-xs text-[var(--muted)]">
-                  {new Date(e.createdAt).toLocaleTimeString("es-MX")}
-                </time>
+        <ul className={list}>
+          {events.slice(0, 20).map((e) => (
+            <li key={e.id} className="flex items-baseline justify-between gap-3 px-4 py-3">
+              <div className="min-w-0">
+                <p className={`text-sm font-semibold ${ALERTS.has(e.type) ? "text-danger" : ""}`}>{LABEL[e.type] ?? e.type}</p>
+                <p className="truncate text-sm text-muted">{e.asset.name}</p>
               </div>
-              {e.payload ? (
-                <pre className="mt-2 overflow-x-auto text-xs text-[var(--muted)]">
-                  {JSON.stringify(e.payload, null, 0)}
-                </pre>
-              ) : null}
+              <time dateTime={e.createdAt} className="shrink-0 text-sm text-muted">
+                {new Date(e.createdAt).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })}
+              </time>
             </li>
           ))}
         </ul>

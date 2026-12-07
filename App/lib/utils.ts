@@ -13,7 +13,16 @@ export const STATUS_LABEL: Record<string, string> = {
   locked: "Disponible",
   awaiting_payment: "Esperando pago",
   awaiting_face: "Esperando verificación",
-  unlocked: "Acceso liberado",
+  unlocked: "Abierta",
+};
+
+/** Tono del punto de estado de cada caja. */
+export const STATUS_TONE: Record<string, "ok" | "wait" | "bad" | "idle"> = {
+  locked: "ok",
+  awaiting_payment: "wait",
+  awaiting_face: "wait",
+  unlocked: "wait",
+  delivered: "idle",
 };
 
 export const SENSITIVITY_LABEL: Record<string, string> = {

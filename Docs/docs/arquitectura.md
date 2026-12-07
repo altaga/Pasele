@@ -2,7 +2,7 @@
 
 ## Capas
 
-- **UI (Next.js App Router):** `/`, `/casilleros`, `/kiosko` (PWA del celular junto a la caja), `/entregas` y `/entregas/[id]` (cobro contra entrega, solo operador), `/ops` (operador)
+- **UI (Next.js App Router):** `/` (cajas), `/kiosko` (PWA del celular junto a la caja), `/entregas` y `/entregas/[id]` (cobro contra entrega, solo operador), `/ops` (operador)
 - **API:** cobros Pey, webhook, verificación y registro facial, entregas, sesión de operador, controlador de chapa, eventos
 - **Persistencia:** PostgreSQL + Prisma (Docker en local; una base gestionada en Vercel)
 - **Rostros:** Amazon Rekognition desde el servidor ([rekognition.md](./rekognition.md))

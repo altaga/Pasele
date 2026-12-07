@@ -1,10 +1,9 @@
-import type { Metadata, Viewport } from "next";
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { KioskFlow } from "@/components/kiosk/kiosk-flow";
 import { isOperator } from "@/lib/security/session";
 
 export const metadata: Metadata = { title: "Pasele · Cobro contra entrega", robots: { index: false } };
-export const viewport: Viewport = { themeColor: "#1c1712", colorScheme: "dark" };
 export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ assetId: string }> };
@@ -13,9 +12,5 @@ type Props = { params: Promise<{ assetId: string }> };
 export default async function DeliveryPage({ params }: Props) {
   if (!(await isOperator())) redirect("/ops");
   const { assetId } = await params;
-  return (
-    <main className="flex-1">
-      <KioskFlow assetId={assetId} mode="delivery" />
-    </main>
-  );
+  return <KioskFlow assetId={assetId} mode="delivery" />;
 }

@@ -1,26 +1,29 @@
 "use client";
 
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { FaceCamera } from "@/components/face-camera";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Consent } from "@/components/ui/consent";
+import { field, label } from "@/components/ui/field";
+import { list, Notice, SectionTitle } from "@/components/ui/shell";
+import { Status, type Tone } from "@/components/ui/status";
 import { formatMxn, send } from "@/lib/utils";
 
 type Delivery = { id: string; name: string; description: string; sensitivity: string; priceMxn: number; status: string };
 
-const STATUS: Record<string, string> = {
-  locked: "Por cobrar",
-  awaiting_payment: "Esperando pago",
-  awaiting_face: "Falta confirmar a quien recibe",
-  unlocked: "Cobrado, falta entregar",
-  delivered: "Entregado",
+const STATUS: Record<string, [string, Tone]> = {
+  locked: ["Por cobrar", "wait"],
+  awaiting_payment: ["Esperando pago", "wait"],
+  awaiting_face: ["Falta confirmar a quien recibe", "wait"],
+  unlocked: ["Cobrado, falta entregar", "wait"],
+  delivered: ["Entregado", "ok"],
 };
 
-const field = "h-11 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3";
-
 export function DeliveryConsole() {
-  const [list, setList] = useState<Delivery[]>([]);
+  const [items, setItems] = useState<Delivery[]>([]);
   const [threshold, setThreshold] = useState<number | null>(null);
   const [reference, setReference] = useState("");
   const [recipient, setRecipient] = useState("");
@@ -34,7 +37,7 @@ export function DeliveryConsole() {
     const res = await fetch("/api/deliveries", { cache: "no-store" });
     if (!res.ok) return;
     const data = await res.json();
-    setList(data.deliveries);
+    setItems(data.deliveries);
     setThreshold(data.thresholdMxn);
   }, []);
 
@@ -70,65 +73,65 @@ export function DeliveryConsole() {
   };
 
   return (
-    <div className="space-y-10">
-      <section className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-        <h2 className="font-[family-name:var(--font-display)] text-2xl">Nueva entrega</h2>
-        <label className="block text-sm">Pedido
-          <input className={field} value={reference} maxLength={40} onChange={(e) => setReference(e.target.value)} />
+    <div className="space-y-8">
+      <section aria-labelledby="new-delivery" className="space-y-4">
+        <SectionTitle id="new-delivery">Nueva entrega</SectionTitle>
+        <label className={label}>Pedido
+          <input className={field} value={reference} maxLength={40} autoComplete="off" enterKeyHint="next" onChange={(e) => setReference(e.target.value)} />
         </label>
-        <label className="block text-sm">Quién recibe
-          <input className={field} value={recipient} maxLength={60} onChange={(e) => setRecipient(e.target.value)} />
+        <label className={label}>Quién recibe
+          <input className={field} value={recipient} maxLength={60} autoComplete="off" enterKeyHint="next" onChange={(e) => setRecipient(e.target.value)} />
         </label>
-        <label className="block text-sm">Monto a cobrar (MXN)
-          <input className={`${field} tabular-nums`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <label className={label}>Monto (MXN)
+          <input className={field} inputMode="decimal" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </label>
         {needsFace ? (
-          <div className="space-y-3 rounded-xl border border-[var(--border)] p-4">
-            <p className="text-sm">
-              Desde {formatMxn(threshold!)} se confirma la cara de quien recibe. Toma ahora la foto de referencia.
-            </p>
-            <label className="flex cursor-pointer items-start gap-3 text-sm">
-              <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-              <span>La persona está presente y consiente que su rostro se registre en Amazon Rekognition. La foto no se guarda.</span>
-            </label>
+          <div className="space-y-3">
+            <Notice tone="warn">Desde {formatMxn(threshold!)} se confirma el rostro de quien recibe. Toma ahora la foto de referencia.</Notice>
+            <Consent checked={consent} onChange={setConsent}>
+              La persona está presente y consiente que su rostro se registre en Amazon Rekognition. La foto no se guarda.
+            </Consent>
             <FaceCamera action="Crear entrega con foto" disabled={!consent || busy} onPhoto={create} />
           </div>
         ) : (
-          <button
-            type="button"
-            disabled={!valid || busy}
-            onClick={() => create().catch((err) => setMessage(err instanceof Error ? err.message : "Error"))}
-            className="min-h-11 rounded-md bg-[var(--brand)] px-5 font-medium text-[var(--brand-fg)] disabled:opacity-50"
-          >
-            Crear entrega
-          </button>
+          <Button disabled={!valid || busy} onClick={() => create().catch((err) => setMessage(err instanceof Error ? err.message : "Error"))}>
+            {busy ? "Creando…" : "Crear entrega"}
+          </Button>
         )}
-        <p role="alert" className="min-h-5 text-sm text-[var(--danger)]">{message}</p>
+        {message ? <Notice>{message}</Notice> : null}
       </section>
 
-      <section>
-        <h2 className="font-[family-name:var(--font-display)] text-2xl">Entregas</h2>
-        {list.length === 0 ? (
-          <p className="mt-3 text-[var(--muted)]">Todavía no hay entregas.</p>
+      <section aria-labelledby="deliveries">
+        <SectionTitle id="deliveries">Entregas</SectionTitle>
+        {items.length === 0 ? (
+          <p className="rounded-card border border-dashed border-control-line p-5 text-sm text-muted">Todavía no hay entregas.</p>
         ) : (
-          <ul className="mt-4 space-y-3">
-            {list.map((d) => (
-              <li key={d.id} className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-                <div>
-                  <p className="font-medium">{d.name} · <span className="tabular-nums">{formatMxn(d.priceMxn)}</span></p>
-                  <p className="text-sm text-[var(--muted)]">{d.description}</p>
-                  <div className="mt-2 flex gap-2">
-                    <Badge>{STATUS[d.status] ?? d.status}</Badge>
-                    {d.sensitivity !== "none" ? <Badge>Con verificación facial</Badge> : null}
-                  </div>
-                </div>
-                {d.status !== "delivered" ? (
-                  <Link href={`/entregas/${d.id}`} className="rounded-md border border-[var(--border)] px-4 py-2 text-sm hover:border-[var(--brand)]">
-                    Cobrar
-                  </Link>
-                ) : null}
-              </li>
-            ))}
+          <ul className={list}>
+            {items.map((d) => {
+              const [text, tone] = STATUS[d.status] ?? [d.status, "idle"];
+              const row = (
+                <>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{d.name}</span>
+                    <span className="mt-0.5 block truncate text-sm text-muted">{d.description}</span>
+                    <span className="mt-2 block"><Status tone={tone}>{text}</Status></span>
+                  </span>
+                  <span className="text-base font-semibold">{formatMxn(d.priceMxn)}</span>
+                </>
+              );
+              return (
+                <li key={d.id}>
+                  {d.status === "delivered" ? (
+                    <div className="flex items-center gap-3 px-4 py-4">{row}<span className="w-5" /></div>
+                  ) : (
+                    <Link href={`/entregas/${d.id}`} aria-label={`Cobrar ${d.name}`} className="flex items-center gap-3 px-4 py-4 active:bg-sunken">
+                      {row}
+                      <ChevronRight className="h-5 w-5 shrink-0 text-muted" aria-hidden="true" />
+                    </Link>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

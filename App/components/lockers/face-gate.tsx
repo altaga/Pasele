@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { FaceCamera } from "@/components/face-camera";
+import { Consent } from "@/components/ui/consent";
 import { send } from "@/lib/utils";
 
 export function FaceGate({ assetId, onDone }: { assetId: string; onDone: () => void }) {
@@ -19,25 +20,12 @@ export function FaceGate({ assetId, onDone }: { assetId: string; onDone: () => v
       : `El rostro no coincide con una persona autorizada. Intentos restantes: ${data.attemptsLeft}.`;
   };
 
+  if (consent) return <FaceCamera action="Verificar rostro" onPhoto={verify} />;
+
   return (
-    <div className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-      <div>
-        <h2 className="font-[family-name:var(--font-display)] text-xl">Confirmación facial</h2>
-        <p className="mt-1 text-sm text-[var(--muted)]">
-          El pago ya quedó confirmado. Este casillero solo se abre para una persona autorizada.
-        </p>
-      </div>
-      {consent ? (
-        <FaceCamera action="Verificar con cámara" onPhoto={verify} />
-      ) : (
-        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--border)] p-4 text-sm">
-          <input type="checkbox" className="mt-1" onChange={(e) => setConsent(e.target.checked)} />
-          <span>
-            Consiento que se tome una foto de mi rostro y se compare con Amazon Rekognition para verificar mi
-            identidad. La foto no se guarda.
-          </span>
-        </label>
-      )}
-    </div>
+    <Consent checked={consent} onChange={setConsent}>
+      Consiento que se tome una foto de mi rostro y se compare con Amazon Rekognition para verificar mi identidad. La
+      foto no se guarda.
+    </Consent>
   );
 }

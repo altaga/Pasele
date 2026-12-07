@@ -2,9 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Consent } from "@/components/ui/consent";
+import { field, label as labelClass } from "@/components/ui/field";
+import { Notice, SectionTitle } from "@/components/ui/shell";
+import { Status } from "@/components/ui/status";
 import { FaceCamera } from "@/components/face-camera";
 import { EventsBoard } from "@/components/ops/events-board";
-import { send, SENSITIVITY_LABEL, STATUS_LABEL } from "@/lib/utils";
+import { send, SENSITIVITY_LABEL, STATUS_LABEL, STATUS_TONE } from "@/lib/utils";
 
 type Row = { id: string; name: string; sensitivity: string; status: string };
 
@@ -23,19 +27,22 @@ export function OperatorLogin() {
   };
 
   return (
-    <form onSubmit={submit} className="max-w-sm space-y-3">
-      <label className="block text-sm" htmlFor="operator-password">Contraseña de operador</label>
-      <input
-        id="operator-password"
-        type="password"
-        autoComplete="current-password"
-        required
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-        className="h-11 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3"
-      />
+    <form onSubmit={submit} className="space-y-4">
+      <label className={labelClass} htmlFor="operator-password">
+        Contraseña de operador
+        <input
+          id="operator-password"
+          type="password"
+          autoComplete="current-password"
+          enterKeyHint="go"
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          className={field}
+        />
+      </label>
       <Button type="submit">Entrar</Button>
-      <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>
+      {error ? <Notice>{error}</Notice> : null}
     </form>
   );
 }
@@ -63,48 +70,40 @@ function LockerRow({ row, onChange }: { row: Row; onChange: () => void }) {
   };
 
   return (
-    <li className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="font-semibold">{row.name}</p>
-          <p className="text-sm text-[var(--muted)]">
-            {SENSITIVITY_LABEL[row.sensitivity]} · {STATUS_LABEL[row.status]}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {row.sensitivity !== "none" ? (
-            <>
-              <Button size="sm" onClick={() => setEnrolling((v) => !v)}>
-                {enrolling ? "Cerrar cámara" : "Registrar persona"}
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => run("face/enroll", "DELETE", "Registros faciales eliminados.")}>
-                Borrar registros
-              </Button>
-            </>
-          ) : null}
-          <Button size="sm" variant="outline" onClick={() => run("reset", "POST", "Casillero cerrado.")}>
-            Forzar cierre
-          </Button>
-        </div>
+    <li className="space-y-4 rounded-card border border-line bg-surface p-4">
+      <div>
+        <p className="font-semibold">{row.name}</p>
+        <p className="mt-0.5 text-sm text-muted">{SENSITIVITY_LABEL[row.sensitivity] ?? row.sensitivity}</p>
+        <p className="mt-2">
+          <Status tone={STATUS_TONE[row.status] ?? "idle"}>{STATUS_LABEL[row.status] ?? row.status}</Status>
+        </p>
       </div>
+      {row.sensitivity !== "none" ? (
+        <Button onClick={() => setEnrolling((v) => !v)} aria-expanded={enrolling} variant={enrolling ? "secondary" : "primary"}>
+          {enrolling ? "Cerrar cámara" : "Registrar persona autorizada"}
+        </Button>
+      ) : null}
       {enrolling ? (
-        <div className="max-w-md space-y-3">
-          <input
-            aria-label="Nombre de la persona autorizada"
-            placeholder="Nombre de la persona autorizada"
-            maxLength={60}
-            value={label}
-            onChange={(e) => setLabel(e.target.value)}
-            className="h-11 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3"
-          />
-          <label className="flex items-start gap-3 text-sm">
-            <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-            <span>La persona está presente y consiente que su rostro se registre en Amazon Rekognition. La foto no se guarda.</span>
+        <div className="space-y-3">
+          <label className={labelClass}>
+            Nombre de la persona
+            <input maxLength={60} autoComplete="off" value={label} onChange={(e) => setLabel(e.target.value)} className={field} />
           </label>
+          <Consent checked={consent} onChange={setConsent}>
+            La persona está presente y consiente que su rostro se registre en Amazon Rekognition. La foto no se guarda.
+          </Consent>
           <FaceCamera action="Registrar rostro" disabled={!consent || !label.trim()} onPhoto={enroll} />
         </div>
       ) : null}
-      {message ? <p role="status" className="text-sm">{message}</p> : null}
+      <div className="grid auto-cols-fr grid-flow-col gap-2">
+        <Button variant="secondary" onClick={() => run("reset", "POST", "Caja cerrada.")}>Forzar cierre</Button>
+        {row.sensitivity !== "none" ? (
+          <Button variant="danger" onClick={() => run("face/enroll", "DELETE", "Registros faciales eliminados.")}>
+            Borrar rostros
+          </Button>
+        ) : null}
+      </div>
+      <p role="status" className="text-sm empty:hidden">{message}</p>
     </li>
   );
 }
@@ -133,13 +132,19 @@ export function OperatorConsole() {
 
   return (
     <div className="space-y-8">
-      <Button variant="outline" size="sm" onClick={logout}>Salir</Button>
-      <ul className="space-y-3">
-        {rows.map((row) => (
-          <LockerRow key={row.id} row={row} onChange={refresh} />
-        ))}
-      </ul>
-      <EventsBoard />
+      <section aria-labelledby="boxes">
+        <SectionTitle id="boxes">Cajas</SectionTitle>
+        <ul className="space-y-3">
+          {rows.map((row) => (
+            <LockerRow key={row.id} row={row} onChange={refresh} />
+          ))}
+        </ul>
+      </section>
+      <section aria-labelledby="activity">
+        <SectionTitle id="activity">Actividad reciente</SectionTitle>
+        <EventsBoard />
+      </section>
+      <Button variant="secondary" onClick={logout}>Cerrar sesión</Button>
     </div>
   );
 }

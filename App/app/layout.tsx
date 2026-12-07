@@ -1,41 +1,26 @@
-import type { Metadata } from "next";
-import { Fraunces, Source_Sans_3, IBM_Plex_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Schibsted_Grotesk, IBM_Plex_Mono } from "next/font/google";
 import { connection } from "next/server";
 import "./globals.css";
 
-const display = Fraunces({
-  variable: "--font-display",
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-});
+const body = Schibsted_Grotesk({ variable: "--font-body", subsets: ["latin"] });
 
-const body = Source_Sans_3({
-  variable: "--font-body",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
-
-const mono = IBM_Plex_Mono({
-  variable: "--font-mono",
-  subsets: ["latin"],
-  weight: ["400", "500"],
-});
+const mono = IBM_Plex_Mono({ variable: "--font-code", subsets: ["latin"], weight: ["400", "500"] });
 
 export const metadata: Metadata = {
   title: "Pasele — Pásale. Cara solo si importa.",
   description:
-    "Acceso a casilleros y entregas con pago CoDi; confirmación facial solo cuando el contenido lo requiere.",
+    "Cajas y entregas con pago CoDi; confirmación facial solo cuando el contenido lo requiere.",
 };
+
+export const viewport: Viewport = { viewportFit: "cover", themeColor: "#14c2c3" };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   // Render dinámico: el nonce de la CSP cambia en cada petición.
   await connection();
   return (
-    <html
-      lang="es-MX"
-      className={`${display.variable} ${body.variable} ${mono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">{children}</body>
+    <html lang="es-MX" className={`${body.variable} ${mono.variable} h-full antialiased`}>
+      <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );
 }

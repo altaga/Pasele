@@ -61,13 +61,15 @@ export function FaceCamera({
 
   return (
     <div className="space-y-3">
-      <div className="overflow-hidden rounded-xl bg-black">
-        <video ref={videoRef} playsInline muted className="aspect-[4/3] w-full scale-x-[-1] object-cover" />
+      <div className="relative mx-auto aspect-[3/4] max-h-[42dvh] overflow-hidden rounded-card bg-text">
+        <video ref={videoRef} playsInline muted className="h-full w-full scale-x-[-1] object-cover" />
+        {/* Guía de encuadre. */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-[18%] inset-y-[14%] rounded-[50%] border-2 border-white/70" />
       </div>
       <Button onClick={capture} disabled={disabled || busy || !ready}>
         {busy ? "Analizando…" : ready ? action : "Preparando cámara…"}
       </Button>
-      <p role="status" className="min-h-5 text-sm">{message}</p>
+      <p role="status" className="text-sm empty:hidden">{message}</p>
     </div>
   );
 }

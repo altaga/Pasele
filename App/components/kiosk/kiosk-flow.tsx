@@ -4,9 +4,15 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { FaceGate } from "@/components/lockers/face-gate";
 import { QrPanel } from "@/components/lockers/qr-panel";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { BoxArt, DeliveryArt } from "@/components/ui/art";
+import { ActionBar, Facts, Hero, Notice, Page, PageHeader, Steps } from "@/components/ui/shell";
+import { Status } from "@/components/ui/status";
 import type { AssetView } from "@/lib/server/assets";
 import { QR_GRACE_SECONDS } from "@/lib/server/config";
 import { formatMxn, send } from "@/lib/utils";
+
+const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
 
 /** Segundos que se muestra «Caja abierta» antes de volver al inicio. */
 const THANKS_SECONDS = 8;
@@ -33,7 +39,7 @@ function useWakeLock() {
   }, []);
 }
 
-/** Pantalla de pago del quiosco: una acción por pantalla y letra legible a un metro. */
+/** Flujo de cobro (quiosco y repartidor): arriba el paso, al centro el resumen, abajo una sola acción. */
 export function KioskFlow({ assetId, mode = "box" }: { assetId: string; mode?: "box" | "delivery" }) {
   const [asset, setAsset] = useState<AssetView | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -50,12 +56,15 @@ export function KioskFlow({ assetId, mode = "box" }: { assetId: string; mode?: "
   const refresh = useCallback(async () => {
     try {
       const res = await fetch(`/api/assets/${assetId}`, { cache: "no-store" });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "No se pudo cargar");
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.asset) {
+        setError(data?.error ?? "Sin conexión con la caja. Reintentando…");
+        return;
+      }
       setAsset(data.asset);
       setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Sin conexión");
+    } catch {
+      setError("Sin conexión con la caja. Reintentando…");
     }
   }, [assetId]);
 
@@ -85,179 +94,193 @@ export function KioskFlow({ assetId, mode = "box" }: { assetId: string; mode?: "
     }
   };
 
+  const back =
+    mode === "delivery"
+      ? { href: "/entregas", label: "Volver a las entregas" }
+      : { href: "/kiosko", label: "Cambiar de caja" };
+
   if (!asset) {
-    return <Screen><p role="status" className="text-xl text-white/70">{error ?? "Cargando…"}</p></Screen>;
+    return (
+      <Screen back={back} title="Pasele">
+        {error ? <Notice tone="warn">{error}</Notice> : <p role="status" className="text-muted">Cargando…</p>}
+      </Screen>
+    );
   }
 
   const { status, mine, charge, lastPaid } = asset;
   const price = formatMxn(asset.priceMxn);
   const sinceOpened = lastPaid?.openedAt ? (now - new Date(lastPaid.openedAt).getTime()) / 1000 : null;
+  const needsFace = asset.sensitivity !== "none";
+  const delivery = mode === "delivery";
+  const steps = ["Pago", ...(needsFace ? ["Rostro"] : []), delivery ? "Entrega" : "Apertura"];
+  const last = steps.length - 1;
+  const screen = { back, title: asset.name };
+  const receipt = (extra: [string, React.ReactNode][] = []): [string, React.ReactNode][] => [
+    ["Monto", price],
+    ...(lastPaid ? ([["Referencia", <span key="ref" className="font-mono tabular-nums">{lastPaid.numRef}</span>], ["Pagado", hhmm(lastPaid.paidAt)]] as [string, React.ReactNode][]) : []),
+    ...extra,
+  ];
 
   if (status === "awaiting_payment" && mine && charge?.qrString) {
     const secondsLeft = Math.max(0, Math.round((new Date(asset.stateExpiresAt!).getTime() - QR_GRACE_SECONDS * 1000 - now) / 1000));
     return (
-      <Screen>
-        <h1 className="sr-only">Pago con CoDi pendiente</h1>
-        <p className="text-sm uppercase tracking-[0.2em] text-white/60">Escanea con la app de tu banco</p>
-        <p className="font-[family-name:var(--font-display)] text-5xl tabular-nums">{price}</p>
-        <QrPanel value={charge.qrString} large />
-        <p role="status" className="text-lg tabular-nums text-white/80">
-          Esperando tu pago · {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}
-        </p>
-        <GhostButton onClick={() => act("reset")} disabled={busy}>Cancelar</GhostButton>
-        <Notice error={error} />
+      <Screen {...screen}>
+        <Steps steps={steps} current={0} />
+        <PageHeader title="Escanea con tu banco">Abre la app de tu banco, elige pagar con CoDi y apunta a este código.</PageHeader>
+        <QrPanel value={charge.qrString} />
+        <div role="status" className="mt-4 flex items-center justify-between gap-3">
+          <span className="text-2xl font-bold">{price}</span>
+          <Status tone="wait">
+            Esperando pago ·{" "}
+            <span className="tabular-nums">{Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}</span>
+          </Status>
+        </div>
+        <ActionBar error={error}>
+          <Button variant="secondary" onClick={() => act("reset")} disabled={busy}>Cancelar</Button>
+        </ActionBar>
       </Screen>
     );
   }
 
   if (status === "awaiting_face" && mine) {
     return (
-      <Screen>
-        <p className="text-sm uppercase tracking-[0.2em] text-white/60">Pago recibido</p>
-        <h1 className="font-[family-name:var(--font-display)] text-4xl">Ahora confirma que eres tú</h1>
-        <div className="w-full max-w-md rounded-2xl bg-[var(--paper)] p-4 text-[var(--ink)]">
-          <FaceGate assetId={asset.id} onDone={refresh} />
-        </div>
-        <Notice error={error} />
+      <Screen {...screen}>
+        <Steps steps={steps} current={1} />
+        <PageHeader title={delivery ? "Confirma quién recibe" : "Confirma que eres tú"}>
+          {delivery
+            ? "El pago ya quedó. Toma la foto de la persona que recibe el pedido."
+            : "Tu pago ya quedó. Solo la persona autorizada puede abrir esta caja."}
+        </PageHeader>
+        <FaceGate assetId={asset.id} onDone={refresh} />
+        <ActionBar error={error} />
       </Screen>
     );
   }
 
-  if (mode === "delivery" && status === "delivered") {
+  if (delivery && status === "delivered") {
     return (
-      <Screen>
-        <Check />
-        <h1 className="font-[family-name:var(--font-display)] text-5xl">Entrega completada</h1>
-        <p className="text-xl text-white/80">{asset.name} · {price} cobrados con CoDi.</p>
-        <Link href="/entregas" className="min-h-12 rounded-xl border border-white/50 px-6 py-3 text-lg text-white/80">Volver a las entregas</Link>
+      <Screen {...screen} art={<DeliveryArt />}>
+        <Steps steps={steps} current={steps.length} />
+        <PageHeader title="Entrega completada">El cobro quedó registrado.</PageHeader>
+        <Facts items={receipt()} />
+        <ActionBar error={error}>
+          <Link href="/entregas" className={buttonVariants({ variant: "secondary" })}>Volver a las entregas</Link>
+        </ActionBar>
       </Screen>
     );
   }
 
-  if (mode === "delivery" && status === "unlocked" && mine) {
+  if (delivery && status === "unlocked" && mine) {
     return (
-      <Screen>
-        <Check />
-        <h1 className="font-[family-name:var(--font-display)] text-5xl">Pago verificado</h1>
-        <p role="status" className="max-w-md text-xl text-white/80">
-          {asset.sensitivity !== "none" ? "La persona que recibe quedó confirmada. " : ""}Entrega el pedido {asset.name}.
-        </p>
-        <button
-          type="button"
-          onClick={() => act("deliver")}
-          disabled={busy}
-          className="min-h-16 w-full max-w-md rounded-2xl bg-[var(--brand)] px-8 text-2xl font-semibold text-[var(--brand-fg)] disabled:opacity-60"
-        >
-          {busy ? "Guardando…" : "Entregado"}
-        </button>
-        <Notice error={error} />
+      <Screen {...screen} art={<DeliveryArt />}>
+        <Steps steps={steps} current={last} />
+        <PageHeader title="Pago recibido">
+          {needsFace ? "Quien recibe quedó confirmado. " : ""}Entrega el pedido y márcalo como entregado.
+        </PageHeader>
+        <Facts items={receipt()} />
+        <ActionBar error={error}>
+          <Button onClick={() => act("deliver")} disabled={busy}>{busy ? "Guardando…" : "Marcar como entregado"}</Button>
+        </ActionBar>
       </Screen>
     );
   }
 
   if (status === "unlocked" && mine) {
     return (
-      <Screen>
-        <Check />
-        <h1 className="font-[family-name:var(--font-display)] text-5xl">Pago recibido</h1>
-        <p role="status" className="text-xl text-white/80">Abriendo la caja…</p>
+      <Screen {...screen} art={<BoxArt />}>
+        <Steps steps={steps} current={last} />
+        <PageHeader title="Pago recibido" />
+        <div role="status" className="mb-4">
+          <Status tone="wait">Abriendo la caja…</Status>
+        </div>
+        <Facts items={receipt()} />
       </Screen>
     );
   }
 
   if (status === "locked" && sinceOpened !== null && sinceOpened < THANKS_SECONDS) {
     return (
-      <Screen>
-        <Check />
-        <h1 className="font-[family-name:var(--font-display)] text-5xl">Caja abierta</h1>
-        <p role="status" className="text-xl text-white/80">Gracias. Cierra la tapa al terminar.</p>
+      <Screen {...screen} art={<BoxArt open />}>
+        <Steps steps={steps} current={steps.length} />
+        <PageHeader title="Caja abierta">Gracias. Cierra la tapa al terminar.</PageHeader>
+        <Facts items={receipt()} />
       </Screen>
     );
   }
 
-  if (mode === "box" && status === "locked" && lastPaid && !lastPaid.openedAt) {
+  if (!delivery && status === "locked" && lastPaid && !lastPaid.openedAt) {
     return (
-      <Screen>
-        <h1 className="font-[family-name:var(--font-display)] text-4xl">Recibimos tu pago, pero la caja no abrió</h1>
-        <p role="alert" className="max-w-md text-xl text-white/80">
-          No se perdió: anota la referencia <span className="font-mono tabular-nums">{lastPaid.numRef}</span> y avisa al
-          responsable.
-        </p>
-        <GhostButton onClick={() => act("charge")} disabled={busy}>Volver al inicio</GhostButton>
+      <Screen {...screen} art={<BoxArt />}>
+        <PageHeader title="Recibimos tu pago, pero la caja no abrió">
+          No se perdió. Muestra esta referencia al responsable de la caja.
+        </PageHeader>
+        <Facts items={receipt()} />
+        <ActionBar error={error}>
+          <Button variant="secondary" onClick={() => act("charge")} disabled={busy}>Hacer un pago nuevo</Button>
+        </ActionBar>
       </Screen>
     );
   }
 
   if (status !== "locked") {
     return (
-      <Screen>
-        <h1 className="font-[family-name:var(--font-display)] text-4xl">{mode === "delivery" ? "Cobro en curso" : "Caja en uso"}</h1>
-        <p className="text-xl text-white/70">{mode === "delivery" ? "Este pedido se está cobrando desde otro teléfono." : "Espera unos minutos."}</p>
+      <Screen {...screen} art={delivery ? <DeliveryArt /> : <BoxArt />}>
+        <PageHeader title={delivery ? "Cobro en curso" : "Caja en uso"}>
+          {delivery ? "Este pedido se está cobrando desde otro teléfono." : "Alguien más está pagando. Espera unos minutos."}
+        </PageHeader>
+        <Status tone="wait">{delivery ? "Cobro en curso" : "En uso"}</Status>
       </Screen>
     );
   }
 
-  const needsFace = asset.sensitivity !== "none";
+  const unavailable = needsFace && !asset.hasAuthorizedFace;
   return (
-    <Screen>
-      <p className="text-sm uppercase tracking-[0.2em] text-white/60">{asset.name}</p>
-      <p className="font-[family-name:var(--font-display)] text-8xl tabular-nums">{price}</p>
-      <p className="max-w-md text-xl text-white/80">
-        {mode === "delivery"
-          ? `${asset.description}. Paga con CoDi desde la app de tu banco.`
-          : "Paga con CoDi desde la app de tu banco y la caja se abre."}
-        {needsFace
-          ? mode === "delivery"
-            ? " Por el monto, después del pago se confirma la cara de quien recibe."
-            : " Contiene algo valioso: después del pago confirmaremos tu cara."
-          : ""}
-      </p>
-      {needsFace && !asset.hasAuthorizedFace ? (
-        <p role="alert" className="max-w-md text-lg text-[var(--accent-on-ink)]">Aún no hay una persona autorizada registrada para esta caja.</p>
-      ) : (
-        <button
-          type="button"
-          onClick={() => act("charge")}
-          disabled={busy}
-          className="min-h-16 w-full max-w-md rounded-2xl bg-[var(--brand)] px-8 text-2xl font-semibold text-[var(--brand-fg)] transition-opacity disabled:opacity-60"
-        >
-          {busy ? "Generando QR…" : mode === "delivery" ? "Cobrar con CoDi" : "Pagar con CoDi"}
-        </button>
-      )}
-      <Notice error={error} />
+    <Screen {...screen} art={delivery ? <DeliveryArt /> : <BoxArt face={needsFace} />}>
+      <Steps steps={steps} current={0} />
+      <PageHeader title={delivery ? "Cobra el pedido" : needsFace ? "Paga y confirma tu rostro" : "Paga y la caja se abre"}>
+        {delivery ? asset.description : "Se paga con CoDi desde la app de tu banco."}
+      </PageHeader>
+      <Facts
+        items={[
+          ["Pago", "CoDi"],
+          ["Verificación", needsFace ? (delivery ? "Rostro de quien recibe" : "Rostro autorizado") : "No se requiere"],
+          ["Total", <span key="total" className="text-xl font-bold">{price}</span>],
+        ]}
+      />
+      {unavailable ? (
+        <div className="mt-4">
+          <Notice tone="warn">Esta caja aún no tiene una persona autorizada registrada. Avisa al responsable.</Notice>
+        </div>
+      ) : null}
+      <ActionBar error={error}>
+        {unavailable ? null : (
+          <Button onClick={() => act("charge")} disabled={busy}>
+            {busy ? "Generando QR…" : delivery ? "Cobrar con CoDi" : "Pagar con CoDi"}
+          </Button>
+        )}
+      </ActionBar>
     </Screen>
   );
 }
 
-function Screen({ children }: { children: React.ReactNode }) {
+/** Misma cabecera y hoja que el resto de la app, sin pestañas. La ilustración muestra el estado. */
+function Screen({
+  back,
+  title,
+  art,
+  children,
+}: {
+  back: { href: string; label: string };
+  title: string;
+  art?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-6 on-ink bg-[var(--ink)] px-6 py-8 text-center text-white">
-      {children}
-    </div>
-  );
-}
-
-function Notice({ error }: { error: string | null }) {
-  return <p role="alert" className="min-h-6 text-base text-[var(--accent-on-ink)]">{error}</p>;
-}
-
-function GhostButton({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  return (
-    <button
-      type="button"
-      className="min-h-12 rounded-xl border border-white/50 px-6 text-lg text-white/80 disabled:opacity-60"
-      {...props}
-    >
-      {children}
-    </button>
-  );
-}
-
-function Check() {
-  return (
-    <svg viewBox="0 0 64 64" className="h-28 w-28 text-[var(--brand)]" aria-hidden="true">
-      <circle cx="32" cy="32" r="30" fill="currentColor" />
-      <path d="M18 33l9 9 19-20" fill="none" stroke="var(--brand-fg)" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+    <>
+      <Hero back={back} title={title}>
+        {art ? <div className="mx-auto mt-1 h-[22dvh] max-h-48 [&>svg]:h-full [&>svg]:w-full">{art}</div> : null}
+      </Hero>
+      <Page>{children}</Page>
+    </>
   );
 }

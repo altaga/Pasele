@@ -13,6 +13,11 @@ const nextConfig: NextConfig = {
   // Solo desarrollo: permite abrir `next dev` desde 127.0.0.1 (como indica el README).
   allowedDevOrigins: ["127.0.0.1"],
   turbopack: { rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } } },
+  // Las antiguas vistas de casilleros ahora son el inicio y la pantalla de cobro.
+  redirects: async () => [
+    { source: "/casilleros", destination: "/", permanent: false },
+    { source: "/casilleros/:assetId", destination: "/kiosko/:assetId", permanent: false },
+  ],
   headers: async () => [{ source: "/(.*)", headers: securityHeaders }],
   // Face / QR work client-side; keep server bundles lean.
   serverExternalPackages: ["@prisma/client", "prisma"],

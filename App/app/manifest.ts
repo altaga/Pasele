@@ -10,8 +10,8 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: "/kiosko",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#1c1712",
-    theme_color: "#1c1712",
+    background_color: "#14c2c3",
+    theme_color: "#14c2c3",
     lang: "es-MX",
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },

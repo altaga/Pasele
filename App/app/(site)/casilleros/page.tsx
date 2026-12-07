@@ -9,6 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function LockersPage() {
   await expireStale();
   const assets = await prisma.asset.findMany({
+    where: { kind: "locker" },
     orderBy: { name: "asc" },
   });
 

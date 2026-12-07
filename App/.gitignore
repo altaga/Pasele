@@ -1,0 +1,5 @@
+.vercel
+.env*
+
+# Secretos locales
+.secrets/

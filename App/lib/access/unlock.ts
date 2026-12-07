@@ -37,11 +37,14 @@ export async function expireStale() {
   }
 }
 
-async function openAccess(db: Db, assetId: string, chargeId: string, reason: string) {
-  const stateExpiresAt = inMinutes(unlockTtlMinutes());
+/** Las entregas no vencen tras el pago: el repartidor confirma cuando entrega el paquete. */
+const NO_EXPIRY = null;
+
+async function openAccess(db: Db, assetId: string, chargeId: string, reason: string, kind: string) {
+  const stateExpiresAt = kind === "delivery" ? NO_EXPIRY : inMinutes(unlockTtlMinutes());
   await db.asset.update({ where: { id: assetId }, data: { status: "unlocked", stateExpiresAt } });
   await logAccessEvent(
-    { assetId, chargeId, type: "unlocked", payload: { reason, expiresAt: stateExpiresAt.toISOString() } },
+    { assetId, chargeId, type: "unlocked", payload: { reason, expiresAt: stateExpiresAt?.toISOString() ?? null } },
     db,
   );
 }
@@ -114,12 +117,15 @@ export async function applyPayment(input: {
       );
 
       if (asset.sensitivity === "none") {
-        await openAccess(db, asset.id, chargeId, "payment_only");
+        await openAccess(db, asset.id, chargeId, "payment_only", asset.kind);
         return "unlocked";
       }
       await db.asset.update({
         where: { id: asset.id },
-        data: { status: "awaiting_face", stateExpiresAt: inMinutes(faceWindowMinutes()) },
+        data: {
+          status: "awaiting_face",
+          stateExpiresAt: asset.kind === "delivery" ? NO_EXPIRY : inMinutes(faceWindowMinutes()),
+        },
       });
       await logAccessEvent({ assetId: asset.id, chargeId, type: "face_required" }, db);
       return "awaiting_face";
@@ -141,7 +147,7 @@ export async function openAfterFace(assetId: string, chargeId: string) {
     const asset = await db.asset.findUnique({ where: { id: assetId } });
     if (asset?.status !== "awaiting_face" || asset.activeChargeId !== chargeId) return false;
     await logAccessEvent({ assetId, chargeId, type: "face_matched" }, db);
-    await openAccess(db, assetId, chargeId, "face_matched");
+    await openAccess(db, assetId, chargeId, "face_matched", asset.kind);
     return true;
   });
 }

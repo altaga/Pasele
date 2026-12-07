@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
 import { Fraunces, Source_Sans_3, IBM_Plex_Mono } from "next/font/google";
-import { SiteBanner } from "@/components/site-banner";
-import { SiteHeader } from "@/components/site-header";
 import "./globals.css";
 
 const display = Fraunces({
@@ -34,11 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="es-MX"
       className={`${display.variable} ${body.variable} ${mono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
-        <SiteBanner />
-        <SiteHeader />
-        <main className="flex-1">{children}</main>
-      </body>
+      <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );
 }

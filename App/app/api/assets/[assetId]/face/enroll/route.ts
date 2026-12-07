@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
-import { logAccessEvent } from "@/lib/access/events";
-import { isDescriptor } from "@/lib/face/match";
+import { enrollFace, removeFaces } from "@/lib/access/face";
+import { FaceNotConfiguredError, FaceRejectedError, getFaceEngine } from "@/lib/face/engine";
+import { MAX_IMAGE_JSON_BYTES, parseJpeg } from "@/lib/face/image";
 import { crossSite, fail, readJson } from "@/lib/security/request";
 import { isOperator } from "@/lib/security/session";
 
 type Params = { params: Promise<{ assetId: string }> };
+
+export const runtime = "nodejs";
 
 async function guard(req: Request, params: Params["params"]) {
   const blocked = crossSite(req);
@@ -15,27 +18,49 @@ async function guard(req: Request, params: Params["params"]) {
   return asset ?? fail("Casillero no encontrado", 404);
 }
 
+function engineOrFail() {
+  try {
+    return getFaceEngine();
+  } catch (err) {
+    if (err instanceof FaceNotConfiguredError) console.error("[face] faltan credenciales de Rekognition");
+    return null;
+  }
+}
+
+const UNAVAILABLE = "La verificación facial no está disponible en este momento.";
+
 export async function POST(req: Request, { params }: Params) {
   const asset = await guard(req, params);
   if (asset instanceof Response) return asset;
 
-  const body = await readJson(req);
+  const body = await readJson(req, MAX_IMAGE_JSON_BYTES);
   if (body?.consent !== true) return fail("Se requiere el consentimiento de la persona a registrar.", 400);
-  if (!isDescriptor(body.descriptor)) return fail("Descriptor facial inválido", 400);
+  const image = parseJpeg(body.image);
+  if (!image) return fail("Foto inválida", 400);
   const userLabel = typeof body.userLabel === "string" ? body.userLabel.trim().slice(0, 60) : "";
   if (!userLabel) return fail("Indica el nombre de la persona autorizada.", 400);
 
-  const enrollment = await prisma.enrollment.create({
-    data: { assetId: asset.id, userLabel, faceDescriptor: JSON.stringify(body.descriptor), consentAt: new Date() },
-  });
-  await logAccessEvent({ assetId: asset.id, type: "face_enrolled", payload: { enrollmentId: enrollment.id } });
+  const engine = engineOrFail();
+  if (!engine) return fail(UNAVAILABLE, 503);
+  try {
+    await enrollFace({ assetId: asset.id, userLabel, image }, engine);
+  } catch (err) {
+    if (err instanceof FaceRejectedError) return fail(err.message, 422);
+    console.error("[face/enroll]", err instanceof Error ? err.name : "error");
+    return fail(UNAVAILABLE, 502);
+  }
   return NextResponse.json({ ok: true }, { status: 201 });
 }
 
 export async function DELETE(req: Request, { params }: Params) {
   const asset = await guard(req, params);
   if (asset instanceof Response) return asset;
-  const { count } = await prisma.enrollment.deleteMany({ where: { assetId: asset.id } });
-  await logAccessEvent({ assetId: asset.id, type: "face_removed", payload: { count } });
-  return NextResponse.json({ ok: true, removed: count });
+  const engine = engineOrFail();
+  if (!engine) return fail(UNAVAILABLE, 503);
+  try {
+    return NextResponse.json({ ok: true, removed: await removeFaces(asset.id, engine) });
+  } catch (err) {
+    console.error("[face/remove]", err instanceof Error ? err.name : "error");
+    return fail(UNAVAILABLE, 502);
+  }
 }

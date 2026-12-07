@@ -2,17 +2,19 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { descriptorFromVideo, loadFaceModels } from "@/lib/face/browser";
 
-/** Cámara en vivo que entrega un descriptor facial al pulsar el botón. */
+/** Ancho de la foto enviada: basta para reconocer un rostro y pesa unos 60 KB. */
+const PHOTO_WIDTH = 640;
+
+/** Cámara en vivo que entrega una foto JPEG (base64) al pulsar el botón. */
 export function FaceCamera({
   action,
   disabled,
-  onDescriptor,
+  onPhoto,
 }: {
   action: string;
   disabled?: boolean;
-  onDescriptor: (descriptor: number[]) => Promise<string>;
+  onPhoto: (image: string) => Promise<string>;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [ready, setReady] = useState(false);
@@ -36,12 +38,7 @@ export function FaceCamera({
         if (!cancelled) setMessage("No se pudo abrir la cámara. Concede el permiso e inténtalo de nuevo.");
         return;
       }
-      try {
-        await loadFaceModels();
-        if (!cancelled) setReady(true);
-      } catch {
-        if (!cancelled) setMessage("No se pudo cargar el reconocimiento facial. Recarga la página.");
-      }
+      if (!cancelled) setReady(true);
     })();
     return () => {
       cancelled = true;
@@ -54,9 +51,9 @@ export function FaceCamera({
     setBusy(true);
     setMessage(null);
     try {
-      setMessage(await onDescriptor(await descriptorFromVideo(videoRef.current)));
+      setMessage(await onPhoto(photoFrom(videoRef.current)));
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : "No se pudo analizar el rostro");
+      setMessage(err instanceof Error ? err.message : "No se pudo verificar el rostro");
     } finally {
       setBusy(false);
     }
@@ -73,4 +70,13 @@ export function FaceCamera({
       <p role="status" className="min-h-5 text-sm">{message}</p>
     </div>
   );
+}
+
+function photoFrom(video: HTMLVideoElement) {
+  const scale = PHOTO_WIDTH / (video.videoWidth || PHOTO_WIDTH);
+  const canvas = document.createElement("canvas");
+  canvas.width = PHOTO_WIDTH;
+  canvas.height = Math.round((video.videoHeight || 480) * scale);
+  canvas.getContext("2d")?.drawImage(video, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.85);
 }

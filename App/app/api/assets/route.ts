@@ -7,6 +7,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   await expireStale();
   const assets = await prisma.asset.findMany({
+    where: { kind: "locker" },
     select: { id: true, name: true, description: true, sensitivity: true, priceMxn: true, status: true },
     orderBy: { name: "asc" },
   });

@@ -24,6 +24,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Solo desarrollo: permite abrir `next dev` desde 127.0.0.1 (como indica el README).
+  allowedDevOrigins: ["127.0.0.1"],
   turbopack: { rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } } },
   headers: async () => [{ source: "/(.*)", headers: securityHeaders }],
   // Face / QR work client-side; keep server bundles lean.

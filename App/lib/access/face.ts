@@ -1,0 +1,57 @@
+import { prisma } from "@/lib/db/prisma";
+import { logAccessEvent } from "@/lib/access/events";
+import { openAfterFace } from "@/lib/access/unlock";
+import { FaceRejectedError, type FaceEngine } from "@/lib/face/engine";
+import { MAX_FACE_ATTEMPTS } from "@/lib/server/config";
+
+/** Registra a la persona autorizada de un casillero. La imagen se descarta; solo queda el id del rostro. */
+export async function enrollFace(input: { assetId: string; userLabel: string; image: Buffer }, engine: FaceEngine) {
+  const faceId = await engine.index(input.image);
+  try {
+    const enrollment = await prisma.enrollment.create({
+      data: { assetId: input.assetId, userLabel: input.userLabel, faceId, consentAt: new Date() },
+    });
+    await logAccessEvent({ assetId: input.assetId, type: "face_enrolled", payload: { enrollmentId: enrollment.id } });
+  } catch (err) {
+    await engine.remove([faceId]).catch(() => undefined); // sin registro local no debe quedar el rostro en AWS
+    throw err;
+  }
+}
+
+/** Borra los rostros autorizados de un casillero, también en Rekognition. */
+export async function removeFaces(assetId: string, engine: FaceEngine) {
+  const rows = await prisma.enrollment.findMany({ where: { assetId } });
+  await engine.remove(rows.map((r) => r.faceId));
+  const { count } = await prisma.enrollment.deleteMany({ where: { assetId } });
+  await logAccessEvent({ assetId, type: "face_removed", payload: { count } });
+  return count;
+}
+
+export type FaceOutcome =
+  | { result: "matched" }
+  | { result: "no_match"; attemptsLeft: number }
+  | { result: "no_attempts" }
+  | { result: "state_changed" };
+
+/** Compara la foto del titular con las personas autorizadas y, si coincide, libera el acceso. */
+export async function verifyFace(
+  input: { assetId: string; chargeId: string; image: Buffer },
+  engine: FaceEngine,
+): Promise<FaceOutcome> {
+  const { count } = await prisma.charge.updateMany({
+    where: { id: input.chargeId, faceAttempts: { lt: MAX_FACE_ATTEMPTS } },
+    data: { faceAttempts: { increment: 1 } },
+  });
+  if (!count) return { result: "no_attempts" };
+  const used = (await prisma.charge.findUniqueOrThrow({ where: { id: input.chargeId } })).faceAttempts;
+
+  const found = new Set(await engine.search(input.image));
+  const allowed = await prisma.enrollment.findMany({ where: { assetId: input.assetId }, select: { faceId: true } });
+  if (!allowed.some((e) => found.has(e.faceId))) {
+    await logAccessEvent({ assetId: input.assetId, chargeId: input.chargeId, type: "face_rejected" });
+    return { result: "no_match", attemptsLeft: Math.max(0, MAX_FACE_ATTEMPTS - used) };
+  }
+  return (await openAfterFace(input.assetId, input.chargeId)) ? { result: "matched" } : { result: "state_changed" };
+}
+
+export { FaceRejectedError };

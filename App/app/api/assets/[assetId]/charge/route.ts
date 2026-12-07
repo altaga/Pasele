@@ -5,7 +5,7 @@ import { logAccessEvent } from "@/lib/access/events";
 import { expireStale } from "@/lib/access/unlock";
 import { createCodiQr, PeyNotConfiguredError, peyConfigured } from "@/lib/pey/client";
 import { crossSite, fail, limited } from "@/lib/security/request";
-import { ensureHolder } from "@/lib/security/session";
+import { ensureHolder, isOperator } from "@/lib/security/session";
 import { QR_GRACE_SECONDS, QR_TTL_SECONDS } from "@/lib/server/config";
 
 type Params = { params: Promise<{ assetId: string }> };
@@ -35,6 +35,8 @@ export async function POST(req: Request, { params }: Params) {
     include: { _count: { select: { enrollments: true } } },
   });
   if (!asset) return fail("Casillero no encontrado", 404);
+  // Solo el reparto cobra una entrega; si no, un desconocido podría quedarse con el cobro.
+  if (asset.kind === "delivery" && !(await isOperator())) return fail("Requiere sesión de operador", 401);
   if (asset.sensitivity !== "none" && asset._count.enrollments === 0) {
     return fail("Este casillero aún no tiene una persona autorizada registrada.", 409);
   }

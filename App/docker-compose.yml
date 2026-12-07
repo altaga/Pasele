@@ -1,0 +1,14 @@
+# Base de datos local para desarrollo y pruebas. En producción se usa PostgreSQL gestionado.
+services:
+  db:
+    image: postgres:17-alpine
+    ports:
+      - "127.0.0.1:5433:5432"
+    environment:
+      POSTGRES_USER: pasele
+      POSTGRES_PASSWORD: pasele
+      POSTGRES_DB: pasele
+    volumes:
+      - pasele-db:/var/lib/postgresql/data
+volumes:
+  pasele-db:

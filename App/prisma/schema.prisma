@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -21,15 +21,17 @@ model Asset {
   name           String
   description    String
   // none | identity | age | authorized | high_value
+  // locker (caja con chapa) | delivery (cobro contra entrega, sin dispositivo)
+  kind           String        @default("locker")
   sensitivity    String        @default("none")
   priceMxn       Float
-  // locked | awaiting_payment | awaiting_face | unlocked
+  // locked | awaiting_payment | awaiting_face | unlocked | delivered (final, solo entregas)
   status         String        @default("locked")
   // Cobro que tiene reservado el casillero y fecha límite del estado actual.
   activeChargeId String?
   stateExpiresAt DateTime?
-  deviceId       String
-  device         Device        @relation(fields: [deviceId], references: [id])
+  deviceId       String?
+  device         Device?       @relation(fields: [deviceId], references: [id])
   charges        Charge[]
   enrollments    Enrollment[]
   events         AccessEvent[]
@@ -64,8 +66,8 @@ model Enrollment {
   assetId        String
   asset          Asset    @relation(fields: [assetId], references: [id])
   userLabel      String
-  // Descriptor facial de 128 dimensiones (JSON). No se guarda la imagen.
-  faceDescriptor String
+  // Id del rostro en la colección de Amazon Rekognition. Aquí no se guarda ninguna imagen.
+  faceId         String   @unique
   consentAt      DateTime
   createdAt      DateTime @default(now())
 }

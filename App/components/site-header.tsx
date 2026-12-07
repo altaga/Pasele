@@ -11,6 +11,12 @@ export function SiteHeader() {
           <Link href="/casilleros" className="hover:text-[var(--foreground)]">
             Casilleros
           </Link>
+          <Link href="/kiosko" className="hover:text-[var(--foreground)]">
+            Quiosco
+          </Link>
+          <Link href="/entregas" className="hover:text-[var(--foreground)]">
+            Entregas
+          </Link>
           <Link href="/ops" className="hover:text-[var(--foreground)]">
             Operador
           </Link>

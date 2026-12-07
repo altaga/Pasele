@@ -99,7 +99,7 @@ export function AssetFlow({ assetId }: { assetId: string }) {
             </p>
           ) : null}
         </div>
-        <DoorPanel open={status === "unlocked"} label={asset.device} />
+        <DoorPanel open={status === "unlocked"} label={asset.device ?? ""} />
       </div>
     </div>
   );

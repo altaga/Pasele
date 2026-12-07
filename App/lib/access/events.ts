@@ -13,6 +13,8 @@ export type AccessEventType =
   | "unlocked"
   | "opened"
   | "lock_reset"
+  | "delivery_created"
+  | "delivered"
   | "expired";
 
 export async function logAccessEvent(

@@ -1,27 +1,22 @@
 import assert from "node:assert/strict";
-import { execSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { after, before, beforeEach, test } from "node:test";
+import { createTestSchema } from "./helpers";
 
-// Base SQLite temporal: las pruebas nunca tocan la base de la aplicación.
-const dir = mkdtempSync(join(tmpdir(), "pasele-test-"));
-process.env.DATABASE_URL = `file:${join(dir, "test.db").replace(/\\/g, "/")}`;
+const db = createTestSchema();
 
 type Access = typeof import("../lib/access/unlock");
 let access: Access;
 let prisma: typeof import("../lib/db/prisma").prisma;
 
 before(async () => {
-  execSync("npx prisma db push --skip-generate", { env: process.env, stdio: "ignore" });
+  db.push();
   access = await import("../lib/access/unlock");
   ({ prisma } = await import("../lib/db/prisma"));
 });
 
 after(async () => {
+  await prisma.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${db.schema}" CASCADE`);
   await prisma.$disconnect();
-  rmSync(dir, { recursive: true, force: true });
 });
 
 beforeEach(async () => {

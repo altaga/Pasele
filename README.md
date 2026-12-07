@@ -12,7 +12,7 @@ Este repositorio contiene **tres proyectos completamente independientes** (Regla
 
 | Proyecto | Carpeta | Stack | Estado |
 | --- | --- | --- | --- |
-| **Pasele Web** (ranking general) | [`App/`](./App/) | Next.js 16 + TypeScript + Prisma/SQLite + Pey CoDi | `npm test`, `npm run lint` y `npm run build` |
+| **Pasele Web** (ranking general) | [`App/`](./App/) | Next.js 16 + TypeScript + Prisma/PostgreSQL + Pey CoDi + Amazon Rekognition | `npm test`, `npm run lint` y `npm run build` |
 | **CoDi Gateway para Shopify** (bounty) | [`Bounties/shopify/`](./Bounties/shopify/) | AWS CDK (`CodiShopifyStack`) + Lambda Python 3.12 + DynamoDB | 100 % independiente; probado en producción; 46 pruebas |
 | **CoDi Gateway para WooCommerce** (bounty) | [`Bounties/wordpress/`](./Bounties/wordpress/) | AWS CDK (`CodiWpStack`) + Lambda Python 3.12 + DynamoDB + Plugin `codi-gateway-woo` 1.3.0 | 100 % independiente; probado en producción; 33 pruebas |
 
@@ -30,15 +30,17 @@ Este repositorio contiene **tres proyectos completamente independientes** (Regla
 ### Stack
 
 - Next.js (App Router) + TypeScript + Tailwind CSS + primitivas Radix UI
-- SQLite + Prisma
+- PostgreSQL + Prisma
 - Pey CoDi QR + webhooks firmados (Standard Webhooks)
-- Reconocimiento facial en el navegador con `@vladmandic/face-api` (descriptor de 128 dimensiones)
+- Reconocimiento facial en el servidor con Amazon Rekognition ([cómo se configura](./Docs/docs/rekognition.md))
+- PWA de quiosco para el celular junto a la caja ([cómo se conectará la chapa](./Docs/docs/iot-caja.md))
 
 ### Arranque local
 
 ```bash
 cd App
 cp .env.example .env
+docker compose up -d db
 npm install
 npx prisma db push
 npm run db:seed
@@ -50,11 +52,11 @@ Abre [http://localhost:3456](http://localhost:3456).
 | Script | Qué hace |
 | --- | --- |
 | `npm run dev` | Next.js en puerto **3456** |
-| `npm test` | Pruebas de cobro, expiración y apertura (SQLite temporal) |
+| `npm test` | Pruebas de cobro, apertura, rostros y entregas (esquema temporal en la base local; no llama a AWS ni a Pey) |
 | `npm run lint` | ESLint |
 | `npm run build` | Build de producción + verificación TypeScript |
 | `npm run db:push` | Aplica schema Prisma |
-| `npm run db:seed` | **Borra los datos** y crea 2 casilleros y 1 dispositivo |
+| `npm run db:seed` | **Borra los datos** y crea la caja con sus 2 demos |
 
 ### Configuración
 
@@ -65,9 +67,21 @@ Variables en `App/.env` (ver `App/.env.example`):
 | `PEY_API_KEY`, `PEY_WEBHOOK_SECRET` | Obligatorias juntas: sin ambas no se generan cobros |
 | `OPERATOR_PASSWORD` | Acceso a `/ops` (mínimo 12 caracteres) |
 | `DEVICE_SECRET` | Firma del controlador de la chapa (`whsec_<base64>`) |
-| `FACE_MAX_DISTANCE`, `FACE_WINDOW_MINUTES`, `UNLOCK_TTL_MINUTES` | Umbral facial y plazos |
+| `REKOGNITION_*`, `FACE_MIN_SIMILARITY` | Verificación facial (obligatorias para los demos con cara) |
+| `COD_IDENTITY_THRESHOLD_MXN` | Monto desde el cual una entrega verifica la cara de quien recibe |
+| `FACE_WINDOW_MINUTES`, `UNLOCK_TTL_MINUTES` | Plazos |
 
 Webhook de Pey: expón la app con HTTPS (por ejemplo `cloudflared tunnel --url http://127.0.0.1:3456`) y registra `https://<tu-dominio>/api/webhooks/pey`.
+
+### Los tres demos
+
+| Demo | Ruta | Qué pasa |
+| --- | --- | --- |
+| 1. Caja | `/kiosko/asset_caja` | Pagas $0.01 con CoDi y la caja se abre |
+| 2. Caja valiosa | `/kiosko/asset_caja_valiosa` | Igual, pero después del pago se confirma la cara de la persona autorizada |
+| 3. Contra entrega | `/entregas` (operador) | El repartidor cobra con CoDi; desde `COD_IDENTITY_THRESHOLD_MXN` se confirma la cara de quien recibe |
+
+El celular de la caja abre `/kiosko` y se instala como app («Agregar a la pantalla de inicio»). Mientras no esté el firmware, `node App/scripts/device-poll.mjs` hace de chapa.
 
 ### Reglas de acceso
 

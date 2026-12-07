@@ -5,8 +5,11 @@ function positive(name: string, fallback: number) {
 
 export const unlockTtlMinutes = () => positive("UNLOCK_TTL_MINUTES", 5);
 export const faceWindowMinutes = () => positive("FACE_WINDOW_MINUTES", 30);
-/** Distancia euclidiana máxima entre descriptores. Menor = más estricto. */
-export const faceMaxDistance = () => positive("FACE_MAX_DISTANCE", 0.5);
+/** Similitud mínima (0-100) que Rekognition debe dar para aceptar un rostro. Mayor = más estricto. */
+export const faceMinSimilarity = () => Math.min(100, positive("FACE_MIN_SIMILARITY", 95));
+
+/** Monto (MXN) desde el cual una entrega contra pago exige verificar la cara de quien recibe. */
+export const codIdentityThresholdMxn = () => positive("COD_IDENTITY_THRESHOLD_MXN", 1000);
 
 export const QR_TTL_SECONDS = 600;
 /** Margen para webhooks que llegan justo después de vencer el QR. */

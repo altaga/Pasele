@@ -4,10 +4,10 @@
 | --- | --- |
 | Next.js / React / TypeScript | App web |
 | Tailwind CSS | Estilos |
-| Prisma + SQLite | Persistencia local |
+| Prisma + PostgreSQL | Persistencia (Docker en local, base gestionada en producción) |
 | Pey API CoDi | Creación de QR y webhooks de pago |
 | Standard Webhooks | Verificación de firma |
-| @vladmandic/face-api (MIT) y sus modelos | Detección y descriptor facial en el navegador |
+| Amazon Rekognition (`@aws-sdk/client-rekognition`) | Registro y comparación de rostros en el servidor |
 | qrcode | Render del `qrString` |
 | Radix UI primitives | Botones accesibles (estilo shadcn) |
 | Google Fonts (Fraunces, Source Sans 3, IBM Plex Mono) | Tipografía |

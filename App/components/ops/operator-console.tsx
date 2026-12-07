@@ -56,8 +56,8 @@ function LockerRow({ row, onChange }: { row: Row; onChange: () => void }) {
     }
   };
 
-  const enroll = async (descriptor: number[]) => {
-    await send(`/api/assets/${row.id}/face/enroll`, "POST", { descriptor, userLabel: label, consent });
+  const enroll = async (image: string) => {
+    await send(`/api/assets/${row.id}/face/enroll`, "POST", { image, userLabel: label, consent });
     onChange();
     return "Persona autorizada registrada.";
   };
@@ -99,9 +99,9 @@ function LockerRow({ row, onChange }: { row: Row; onChange: () => void }) {
           />
           <label className="flex items-start gap-3 text-sm">
             <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-            <span>La persona está presente y consiente que se guarde un descriptor numérico de su rostro.</span>
+            <span>La persona está presente y consiente que su rostro se registre en Amazon Rekognition. La foto no se guarda.</span>
           </label>
-          <FaceCamera action="Registrar rostro" disabled={!consent || !label.trim()} onDescriptor={enroll} />
+          <FaceCamera action="Registrar rostro" disabled={!consent || !label.trim()} onPhoto={enroll} />
         </div>
       ) : null}
       {message ? <p role="status" className="text-sm">{message}</p> : null}

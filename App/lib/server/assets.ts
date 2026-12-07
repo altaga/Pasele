@@ -15,18 +15,34 @@ export async function assetView(assetId: string, viewer: string | null) {
     ? await prisma.charge.findUnique({ where: { id: asset.activeChargeId } })
     : null;
   const mine = !!charge && !!viewer && charge.holderHash === viewer;
+
+  // Último pago de este titular: permite al quiosco decir si la caja llegó a abrirse.
+  const paid = viewer
+    ? await prisma.charge.findFirst({
+        where: { assetId, holderHash: viewer, status: "paid", paidAt: { gt: new Date(Date.now() - 15 * 60_000) } },
+        orderBy: { paidAt: "desc" },
+      })
+    : null;
+  const opened = paid
+    ? await prisma.accessEvent.findFirst({ where: { chargeId: paid.id, type: "opened" }, orderBy: { createdAt: "desc" } })
+    : null;
   return {
     id: asset.id,
+    kind: asset.kind,
     name: asset.name,
     description: asset.description,
     sensitivity: asset.sensitivity,
     priceMxn: asset.priceMxn,
     status: asset.status,
     stateExpiresAt: asset.stateExpiresAt?.toISOString() ?? null,
-    device: asset.device.name,
+    device: asset.device?.name ?? null,
     hasAuthorizedFace: asset._count.enrollments > 0,
     mine,
     charge: mine ? { numRef: charge.numRef, qrString: charge.qrString } : null,
+    lastPaid:
+      paid && paid.paidAt
+        ? { numRef: paid.numRef, paidAt: paid.paidAt.toISOString(), openedAt: opened?.createdAt.toISOString() ?? null }
+        : null,
   };
 }
 

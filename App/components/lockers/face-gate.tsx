@@ -7,11 +7,11 @@ import { send } from "@/lib/utils";
 export function FaceGate({ assetId, onDone }: { assetId: string; onDone: () => void }) {
   const [consent, setConsent] = useState(false);
 
-  const verify = async (descriptor: number[]) => {
+  const verify = async (image: string) => {
     const data = await send<{ matched: boolean; attemptsLeft?: number }>(
       `/api/assets/${assetId}/face/verify`,
       "POST",
-      { descriptor },
+      { image },
     );
     onDone();
     return data.matched
@@ -28,13 +28,13 @@ export function FaceGate({ assetId, onDone }: { assetId: string; onDone: () => v
         </p>
       </div>
       {consent ? (
-        <FaceCamera action="Verificar con cámara" onDescriptor={verify} />
+        <FaceCamera action="Verificar con cámara" onPhoto={verify} />
       ) : (
         <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--border)] p-4 text-sm">
           <input type="checkbox" className="mt-1" onChange={(e) => setConsent(e.target.checked)} />
           <span>
-            Consiento que mi rostro se analice con la cámara para verificar mi identidad. La imagen no sale de este
-            equipo; solo se envía un descriptor numérico.
+            Consiento que se tome una foto de mi rostro y se compare con Amazon Rekognition para verificar mi
+            identidad. La foto no se guarda.
           </span>
         </label>
       )}

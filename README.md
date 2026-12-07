@@ -13,10 +13,11 @@ Este repositorio contiene **tres proyectos completamente independientes** (Regla
 | Proyecto | Carpeta | Stack | Estado |
 | --- | --- | --- | --- |
 | **Pasele Web** (ranking general) | [`App/`](./App/) | Next.js 16 + TypeScript + Prisma/SQLite + Pey CoDi | `npm test`, `npm run lint` y `npm run build` |
-| **CoDi Gateway para Shopify** (bounty) | [`Bounties/shopify/`](./Bounties/shopify/) | AWS CDK (`CodiShopifyStack`) + Lambda Python 3.12 + DynamoDB + Express BFF | 100 % independiente; 36 tests Python + 8 Node OK |
-| **CoDi Gateway para WooCommerce** (bounty) | [`Bounties/wordpress/`](./Bounties/wordpress/) | AWS CDK (`CodiWpStack`) + Lambda Python 3.12 + DynamoDB + Plugin `codi-gateway-woo` 1.3.0 | 100 % independiente; 28 tests Python + Woo 9.8.5 local OK |
+| **CoDi Gateway para Shopify** (bounty) | [`Bounties/shopify/`](./Bounties/shopify/) | AWS CDK (`CodiShopifyStack`) + Lambda Python 3.12 + DynamoDB | 100 % independiente; probado en producción; 46 pruebas |
+| **CoDi Gateway para WooCommerce** (bounty) | [`Bounties/wordpress/`](./Bounties/wordpress/) | AWS CDK (`CodiWpStack`) + Lambda Python 3.12 + DynamoDB + Plugin `codi-gateway-woo` 1.3.0 | 100 % independiente; probado en producción; 33 pruebas |
 
 - [`Docs/docs/`](./Docs/docs/) — documentación general del proyecto Pasele Web y reglas/checklist del hackatón.
+- [`Hook/`](./Hook/README.md) — una sola URL de webhook de Pey que reparte cada aviso al proyecto que corresponde.
 - [`Bounties/README.md`](./Bounties/README.md) — índice de los dos proyectos de bounty y entorno local Docker ([`Bounties/local/`](./Bounties/local/)).
 - [`Bounties/textos-entrega-pey-build.md`](./Bounties/textos-entrega-pey-build.md) — borradores de entrega en pey.build por bounty.
 

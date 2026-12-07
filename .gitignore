@@ -78,18 +78,5 @@ Docs/privateDocs/
 # Reglas locales de Trae (no se suben a git)
 .trae/
 
-# Restos locales de connect/ (movido a Docs/)
-Docs/connect/
-
 # Modelos faciales copiados desde node_modules (npm run dev / build)
 App/public/models/
-
-# Dependencias Python copiadas dentro de las lambdas para empaquetar
-Bounties/*/lambdas/**/*.dist-info/
-Bounties/*/lambdas/**/bin/
-Bounties/*/lambdas/**/certifi/
-Bounties/*/lambdas/**/charset_normalizer/
-Bounties/*/lambdas/**/idna/
-Bounties/*/lambdas/**/requests/
-Bounties/*/lambdas/**/standardwebhooks/
-Bounties/*/lambdas/**/urllib3/

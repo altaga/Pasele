@@ -18,7 +18,7 @@ Este repositorio contiene **tres proyectos completamente independientes** (Regla
 
 - [`Docs/docs/`](./Docs/docs/) — documentación general del proyecto Pasele Web y reglas/checklist del hackatón.
 - [`Hook/`](./Hook/README.md) — una sola URL de webhook de Pey que reparte cada aviso al proyecto que corresponde.
-- [`Bounties/README.md`](./Bounties/README.md) — índice de los dos proyectos de bounty y entorno local Docker ([`Bounties/local/`](./Bounties/local/)).
+- [`Bounties/README.md`](./Bounties/README.md) — índice de los dos proyectos de bounty ; cada uno trae su entorno local Docker en `local/`.
 - [`Bounties/textos-entrega-pey-build.md`](./Bounties/textos-entrega-pey-build.md) — borradores de entrega en pey.build por bounty.
 
 > Los dos bounties no tienen relación de código, marca ni funcionalidad con Pasele Web ni entre sí.

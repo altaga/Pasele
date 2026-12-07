@@ -3,7 +3,7 @@ import { crossSite, fail, limited, readJson } from "@/lib/security/request";
 import { endOperatorSession, operatorConfigured, startOperatorSession } from "@/lib/security/session";
 
 export async function POST(req: Request) {
-  const blocked = crossSite(req) ?? limited("operator-login", 8);
+  const blocked = crossSite(req) ?? (await limited("operator-login", 8));
   if (blocked) return blocked;
   if (!operatorConfigured()) {
     console.error("[operator] OPERATOR_PASSWORD ausente o menor de 12 caracteres");

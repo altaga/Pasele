@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Fraunces, Source_Sans_3, IBM_Plex_Mono } from "next/font/google";
+import { connection } from "next/server";
 import "./globals.css";
 
 const display = Fraunces({
@@ -26,7 +27,9 @@ export const metadata: Metadata = {
     "Acceso a casilleros y entregas con pago CoDi; confirmación facial solo cuando el contenido lo requiere.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // Render dinámico: el nonce de la CSP cambia en cada petición.
+  await connection();
   return (
     <html
       lang="es-MX"

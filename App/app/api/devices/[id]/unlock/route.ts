@@ -15,8 +15,6 @@ export const runtime = "nodejs";
  */
 export async function POST(req: Request, { params }: Params) {
   const { id } = await params;
-  const throttled = limited(`device:${id.slice(0, 64)}`, 120);
-  if (throttled) return throttled;
   const secret = process.env.DEVICE_SECRET;
   if (!secret) return fail("Servicio no disponible", 503);
 
@@ -28,6 +26,9 @@ export async function POST(req: Request, { params }: Params) {
   } catch {
     return fail("Firma inválida", 401);
   }
+  // Tras la firma: un tercero sin la clave no puede agotar el cupo de la chapa.
+  const throttled = await limited(`device:${id.slice(0, 64)}`, 120);
+  if (throttled) return throttled;
 
   await prisma.deviceNonce.deleteMany({ where: { expiresAt: { lt: new Date() } } });
   try {

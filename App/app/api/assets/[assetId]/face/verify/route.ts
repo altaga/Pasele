@@ -16,7 +16,7 @@ export async function POST(req: Request, { params }: Params) {
   if (blocked) return blocked;
   const holder = await holderHash();
   if (!holder) return fail("Sesión de pago no encontrada", 401);
-  const throttled = limited(`face:${holder}`, 10);
+  const throttled = await limited(`face:${holder}`, 10);
   if (throttled) return throttled;
 
   const { assetId } = await params;

@@ -99,3 +99,9 @@ model DeviceNonce {
   id        String   @id
   expiresAt DateTime
 }
+
+model RateBucket {
+  key         String   @id
+  count       Int
+  windowStart DateTime
+}

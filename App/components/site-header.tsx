@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export function SiteHeader() {
   return (
-    <header className="border-b border-[var(--border)] bg-[var(--surface)]/80 backdrop-blur">
+    <header className="border-b border-[var(--border)] bg-[var(--surface)]">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
         <Link href="/" className="font-[family-name:var(--font-display)] text-xl tracking-tight">
           Pasele

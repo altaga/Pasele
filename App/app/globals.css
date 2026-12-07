@@ -13,6 +13,10 @@
   --brand: #0f6a5a;
   --brand-fg: #f4fff9;
   --accent: #c45c26;
+  /* El acento sobre fondo oscuro (quiosco): 8.9:1 contra --ink; --accent solo da 4.2:1. */
+  --accent-on-ink: #f2a679;
+  --on-ink: #ffffff;
+  --focus-on-ink: #f2a679;
   --success: #1f7a3f;
   --danger: #a3322a;
   --glow: color-mix(in oklab, var(--brand) 25%, transparent);
@@ -47,6 +51,11 @@ a {
 :focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
+}
+
+/* Sobre fondo oscuro el verde de marca no llega a 3:1; el anillo cambia de color. */
+.on-ink :focus-visible {
+  outline-color: var(--focus-on-ink);
 }
 
 @media (prefers-reduced-motion: reduce) {

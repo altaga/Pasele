@@ -4,11 +4,6 @@ import { Button } from "@/components/ui/button";
 export default function HomePage() {
   return (
     <div className="relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-40">
-        <div className="absolute -left-24 top-24 h-72 w-72 rounded-full bg-[var(--brand)] blur-3xl" />
-        <div className="absolute right-0 top-0 h-[28rem] w-[28rem] bg-[radial-gradient(circle_at_center,color-mix(in_oklab,var(--accent)_35%,transparent),transparent_65%)]" />
-      </div>
-
       <section className="relative mx-auto flex min-h-[calc(100vh-7rem)] max-w-6xl flex-col justify-center px-4 py-16">
         <p className="mb-4 text-sm uppercase tracking-[0.25em] text-[var(--muted)]">
           Hackatón México 2026

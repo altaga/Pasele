@@ -25,7 +25,7 @@ export async function POST(req: Request, { params }: Params) {
   const blocked = crossSite(req);
   if (blocked) return blocked;
   const holder = await ensureHolder();
-  const throttled = limited(`charge:${holder}`, 5) ?? limited("charge:all", 60);
+  const throttled = (await limited(`charge:${holder}`, 5)) ?? (await limited("charge:all", 60));
   if (throttled) return throttled;
 
   const { assetId } = await params;

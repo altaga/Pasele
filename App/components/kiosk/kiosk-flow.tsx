@@ -97,6 +97,7 @@ export function KioskFlow({ assetId, mode = "box" }: { assetId: string; mode?: "
     const secondsLeft = Math.max(0, Math.round((new Date(asset.stateExpiresAt!).getTime() - QR_GRACE_SECONDS * 1000 - now) / 1000));
     return (
       <Screen>
+        <h1 className="sr-only">Pago con CoDi pendiente</h1>
         <p className="text-sm uppercase tracking-[0.2em] text-white/60">Escanea con la app de tu banco</p>
         <p className="font-[family-name:var(--font-display)] text-5xl tabular-nums">{price}</p>
         <QrPanel value={charge.qrString} large />
@@ -128,7 +129,7 @@ export function KioskFlow({ assetId, mode = "box" }: { assetId: string; mode?: "
         <Check />
         <h1 className="font-[family-name:var(--font-display)] text-5xl">Entrega completada</h1>
         <p className="text-xl text-white/80">{asset.name} · {price} cobrados con CoDi.</p>
-        <Link href="/entregas" className="min-h-12 rounded-xl border border-white/30 px-6 py-3 text-lg text-white/80">Volver a las entregas</Link>
+        <Link href="/entregas" className="min-h-12 rounded-xl border border-white/50 px-6 py-3 text-lg text-white/80">Volver a las entregas</Link>
       </Screen>
     );
   }
@@ -212,7 +213,7 @@ export function KioskFlow({ assetId, mode = "box" }: { assetId: string; mode?: "
           : ""}
       </p>
       {needsFace && !asset.hasAuthorizedFace ? (
-        <p role="alert" className="max-w-md text-lg text-[var(--accent)]">Aún no hay una persona autorizada registrada para esta caja.</p>
+        <p role="alert" className="max-w-md text-lg text-[var(--accent-on-ink)]">Aún no hay una persona autorizada registrada para esta caja.</p>
       ) : (
         <button
           type="button"
@@ -230,21 +231,21 @@ export function KioskFlow({ assetId, mode = "box" }: { assetId: string; mode?: "
 
 function Screen({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-[var(--ink)] px-6 py-8 text-center text-white">
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-6 on-ink bg-[var(--ink)] px-6 py-8 text-center text-white">
       {children}
     </div>
   );
 }
 
 function Notice({ error }: { error: string | null }) {
-  return <p role="alert" className="min-h-6 text-base text-[var(--accent)]">{error}</p>;
+  return <p role="alert" className="min-h-6 text-base text-[var(--accent-on-ink)]">{error}</p>;
 }
 
 function GhostButton({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
       type="button"
-      className="min-h-12 rounded-xl border border-white/30 px-6 text-lg text-white/80 disabled:opacity-60"
+      className="min-h-12 rounded-xl border border-white/50 px-6 text-lg text-white/80 disabled:opacity-60"
       {...props}
     >
       {children}
@@ -256,7 +257,7 @@ function Check() {
   return (
     <svg viewBox="0 0 64 64" className="h-28 w-28 text-[var(--brand)]" aria-hidden="true">
       <circle cx="32" cy="32" r="30" fill="currentColor" />
-      <path d="M18 33l9 9 19-20" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M18 33l9 9 19-20" fill="none" stroke="var(--brand-fg)" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

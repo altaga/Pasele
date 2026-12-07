@@ -103,3 +103,7 @@ El celular de la caja abre `/kiosko` y se instala como app («Agregar a la panta
 - [Integración Pey](./Docs/docs/integracion-pey.md)
 - [Componentes previos y de terceros](./Docs/docs/componentes-terceros.md)
 - [Alertas de dependencias y cómo se resolvieron](./Docs/docs/dependencias-seguridad.md)
+
+## Uso de IA
+
+Para este proyecto se usaron herramientas de inteligencia artificial como apoyo en el código, el diseño y la documentación.

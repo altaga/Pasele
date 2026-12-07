@@ -10,6 +10,10 @@
 | Amazon Rekognition (`@aws-sdk/client-rekognition`) | Registro y comparación de rostros en el servidor |
 | qrcode | Render del `qrString` |
 | Radix UI primitives | Botones accesibles (estilo shadcn) |
-| Google Fonts (Fraunces, Source Sans 3, IBM Plex Mono) | Tipografía |
+| Google Fonts (Schibsted Grotesk, IBM Plex Mono) | Tipografía |
 
 **No** se reutiliza firmware ESP32 ni SDK biométrico comercial.
+
+## Uso de IA
+
+Para este proyecto se usaron herramientas de inteligencia artificial como apoyo en el código, el diseño y la documentación.

@@ -6,8 +6,8 @@
 
 struct UiInput {
   NetStatus net;
-  uint32_t openRemainingMs = 0;  // > 0 mientras la tapa está abierta
-  uint32_t openHoldMs = 1;       // duración total de la apertura (para el anillo)
+  bool paidOpen = false;         // abierta por un pago, espera un toque al botón central
+  bool manualOpen = false;       // abierta con la llave de mantenimiento
   uint32_t openCount = 0;        // aperturas desde que se encendió
   time_t lastOpenAt = 0;         // 0: aún ninguna
 };

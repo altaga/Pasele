@@ -8,13 +8,13 @@ La Core2 abre la tapa con un servo cuando Pasele confirma un pago. La decisión 
 2. **Consulta firmada por HTTPS:** `POST /api/devices/<deviceId>/unlock` con firma Standard Webhooks ([contrato](../../Docs/docs/iot-caja.md)). Si hay una apertura pagada, Pasele la entrega una sola vez y la caja abre.
 3. **Red de seguridad:** si MQTT se cae, consulta cada 3 s; con MQTT conectado, cada 30 s.
 
-Garantías de la caja: valida los certificados de AWS y de Pasele (nunca `setInsecure`), la apertura dura como máximo 6 s y el servo se suelta al terminar.
+Garantías de la caja: valida los certificados de AWS y de Pasele (nunca `setInsecure`), solo existen dos ángulos de servo (abierta 15°, cerrada 45°); la apertura por pago queda abierta hasta un toque al botón central y el servo se suelta al terminar de cerrar.
 
 ## Cableado
 
 | Servo | Core2 |
 | --- | --- |
-| Señal (naranja/amarillo) | Puerto B, GPIO 26 |
+| Señal (naranja/amarillo) | GPIO 33 (Port A, cable amarillo) |
 | Tierra (marrón/negro) | GND de la Core2 **y** de la fuente |
 | Positivo (rojo) | 5 V de una fuente aparte, no de la Core2 |
 
@@ -56,8 +56,8 @@ La caja consulta a Pasele al instante, pero **solo abre si hay un pago real pend
 
 Misma identidad que la app: turquesa, logo de la caja y una sola luz amarilla. Se dibuja en un lienzo y se
 muestra de una vez (sin parpadeo). Escenas: arranque (4 pasos con barra), lista, con problema (cambia de color
-y dice la causa), apertura (anillo con la cuenta regresiva) y detalles (un toque; se cierra solo a los 25 s).
-Baja el brillo tras 45 s sin tocarla. Ningún control de la pantalla abre la caja: abrir solo lo decide Pasele.
+y dice la causa), apertura (anillo con la cuenta regresiva) y detalles (botón izquierdo o derecho; se cierra solo a los 25 s).
+Ningún control de la pantalla abre la caja: abrir solo lo decide Pasele.
 
 ## Estructura
 

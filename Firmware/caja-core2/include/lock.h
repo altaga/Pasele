@@ -1,9 +1,14 @@
 #pragma once
 #include <Arduino.h>
 
-// Chapa con servo. Sin bloqueos: la tapa se cierra sola, nunca queda energizada.
+// Chapa con servo. Sin bloqueos; la señal del servo se suelta al terminar de cerrar.
 void lockBegin();                // deja la tapa cerrada y suelta el servo
-void lockOpen(uint32_t holdMs);  // abre; si ya estaba abierta, reinicia el tiempo
+void lockOpen();                 // apertura por pago: queda abierta hasta lockClose()
+void lockClose();                // cierra una apertura por pago (botón central, un toque)
 void lockTick();                 // llamar en cada vuelta de loop()
 bool lockIsOpen();
-uint32_t lockRemainingMs();
+bool lockIsHeld();               // abierta por pago, esperando el botón central
+
+// Llave de mantenimiento: alterna abierta/cerrada sin pago. La abierta manual no se cierra sola.
+void lockToggleManual();
+bool lockIsManual();

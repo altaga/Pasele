@@ -5,13 +5,15 @@
 #include "config.h"
 
 namespace {
-enum class State { Closed, Open, Closing };
+enum class State { Closed, Open, Closing, Manual };
 
 Servo servo;
 State state = State::Closed;
 uint32_t until = 0;  // fin de la apertura o del cierre
 
 void move(int degrees) {
+  // Solo existen dos posiciones permitidas; cualquier otro ángulo se rechaza.
+  if (degrees != SERVO_OPEN_DEG && degrees != SERVO_CLOSED_DEG) return;
   if (!servo.attached()) {
     servo.setPeriodHertz(50);
     servo.attach(SERVO_PIN, 500, 2400);
@@ -21,27 +23,28 @@ void move(int degrees) {
 }  // namespace
 
 void lockBegin() {
-  move(SERVO_CLOSED_DEG);
-  delay(SERVO_SETTLE_MS);
-  servo.detach();
+  // Al encender no se mueve el servo ni se activa su señal: se queda donde estaba.
+  // Solo se mueve al abrir y al cerrar después de una apertura.
   state = State::Closed;
 }
 
-void lockOpen(uint32_t holdMs) {
-  // Tope duro: pase lo que pase, la apertura nunca dura más que OPEN_HOLD_MS.
-  if (holdMs > OPEN_HOLD_MS) holdMs = OPEN_HOLD_MS;
+void lockOpen() {
+  // Apertura por pago: queda abierta hasta que alguien pulse el botón central (lockClose).
+  if (state == State::Manual || state == State::Open) return;  // ya está abierta
   move(SERVO_OPEN_DEG);
-  until = millis() + holdMs;
   state = State::Open;
+}
+
+void lockClose() {
+  if (state != State::Open) return;
+  move(SERVO_CLOSED_DEG);
+  until = millis() + SERVO_SETTLE_MS;
+  state = State::Closing;
 }
 
 void lockTick() {
   const uint32_t now = millis();
-  if (state == State::Open && (int32_t)(now - until) >= 0) {
-    move(SERVO_CLOSED_DEG);
-    until = now + SERVO_SETTLE_MS;
-    state = State::Closing;
-  } else if (state == State::Closing && (int32_t)(now - until) >= 0) {
+  if (state == State::Closing && (int32_t)(now - until) >= 0) {
     servo.detach();  // sin señal no zumba ni se calienta
     state = State::Closed;
   }
@@ -49,8 +52,17 @@ void lockTick() {
 
 bool lockIsOpen() { return state != State::Closed; }
 
-uint32_t lockRemainingMs() {
-  if (state != State::Open) return 0;
-  const int32_t left = (int32_t)(until - millis());
-  return left > 0 ? (uint32_t)left : 0;
+bool lockIsHeld() { return state == State::Open; }
+
+void lockToggleManual() {
+  if (state == State::Manual) {
+    move(SERVO_CLOSED_DEG);
+    until = millis() + SERVO_SETTLE_MS;
+    state = State::Closing;
+  } else {
+    move(SERVO_OPEN_DEG);
+    state = State::Manual;
+  }
 }
+
+bool lockIsManual() { return state == State::Manual; }

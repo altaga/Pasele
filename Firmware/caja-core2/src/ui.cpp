@@ -51,7 +51,6 @@ uint32_t readySince = 0;
 bool details = false;
 uint32_t detailsSince = 0;
 uint32_t lastTouch = 0, lastFrame = 0;
-bool dimmed = false;
 
 // ---- Piezas ----------------------------------------------------------------------------------
 
@@ -252,7 +251,7 @@ void drawReady(G* g, const UiInput& in, uint32_t t, bool degraded) {
     if (localtime_r(&at, &lt)) strftime(hhmm, sizeof hhmm, "%H:%M", &lt);
     snprintf(last, sizeof last, "Última apertura %s · %u desde el arranque", hhmm, (unsigned)in.openCount);
   } else {
-    snprintf(last, sizeof last, "Aún sin aperturas · toca para ver detalles");
+    snprintf(last, sizeof last, "Sin aperturas · botón izq. o der.: detalles");
   }
   text(g, last, 160, 229, &fonts::efontJA_12, cQuiet(), textdatum_t::middle_center);
 }
@@ -264,19 +263,23 @@ void drawOpening(G* g, const UiInput& in, uint32_t t) {
   g->fillCircle(160, 112, (int)(grow * 230), cSun());
   if (grow < 0.35f) return;
 
-  const float frac = constrain((float)in.openRemainingMs / (float)in.openHoldMs, 0.0f, 1.0f);
+  const float frac = 1.0f;
   const int cx = 160, cy = 104;
   g->fillArc(cx, cy, 66, 78, 0, 360, mix(cSun(), cInk(), 0.12f));
   if (frac > 0.01f) {
     const float a1 = 270 + 360 * frac;
     g->fillArc(cx, cy, 66, 78, 270, a1 >= 630 ? 629.9f : a1, cInk());
   }
-  char secs[8];
-  snprintf(secs, sizeof secs, "%u", (unsigned)((in.openRemainingMs + 999) / 1000));
-  text(g, secs, cx, cy - 2, F_BIG, cInk(), textdatum_t::middle_center);
-  text(g, "segundos", cx, cy + 32, F_T, mix(cSun(), cInk(), 0.8f), textdatum_t::middle_center);
+  if (in.manualOpen) {
+    text(g, "Manual", cx, cy - 2, F_MID, cInk(), textdatum_t::middle_center);
+    text(g, "sin pago", cx, cy + 32, F_T, mix(cSun(), cInk(), 0.8f), textdatum_t::middle_center);
+  } else {
+    text(g, "Pagada", cx, cy - 2, F_MID, cInk(), textdatum_t::middle_center);
+    text(g, "pago recibido", cx, cy + 32, F_T, mix(cSun(), cInk(), 0.8f), textdatum_t::middle_center);
+  }
   text(g, "Caja abierta", 160, 206, F_H, cInk(), textdatum_t::middle_center);
-  text(g, "Se cierra sola", 160, 228, F_T, mix(cSun(), cInk(), 0.8f), textdatum_t::middle_center);
+  text(g, in.manualOpen ? "5 toques al botón central para cerrar" : "Botón central: un toque para cerrar", 160, 228, F_T,
+       mix(cSun(), cInk(), 0.8f), textdatum_t::middle_center);
   // Destellos.
   const int ray = (int)(6 + 4 * sinf(t / 140.0f));
   for (int i = 0; i < 8; i++) {
@@ -305,7 +308,7 @@ void drawDetails(G* g, const UiInput& in) {
   g->fillRect(0, 0, W, 44, cBrand());
   logo(g, 12, 8, 28, true);
   text(g, "Detalles de la caja", 50, 22, F_B, cInk());
-  text(g, "toca para cerrar", 308, 22, &fonts::efontJA_12, mix(cBrand(), cInk(), 0.8f), textdatum_t::middle_right);
+  text(g, "izq. o der. para cerrar", 308, 22, &fonts::efontJA_12, mix(cBrand(), cInk(), 0.8f), textdatum_t::middle_right);
 
   char v[64], clock[24] = "--";
   struct tm t;
@@ -333,12 +336,6 @@ void drawDetails(G* g, const UiInput& in) {
   }
 }
 
-void setBrightness(bool dim) {
-  if (dim == dimmed) return;
-  dimmed = dim;
-  M5.Display.setBrightness(dim ? 28 : 150);
-}
-
 }  // namespace
 
 void uiBegin() {
@@ -352,23 +349,21 @@ void uiBegin() {
 
 void uiWake() {
   lastTouch = millis();
-  setBrightness(false);
 }
 
 void uiFrame(const UiInput& in) {
   const uint32_t now = millis();
   const NetStatus& n = in.net;
 
-  // Táctil: un toque enciende la pantalla; con ella ya encendida, abre o cierra los detalles.
-  // No hay ningún control que abra la caja: abrir solo lo decide Pasele.
-  if (M5.Touch.getCount() && M5.Touch.getDetail(0).wasPressed()) {
-    const bool wasDim = dimmed;
+  // Botones izquierdo (A) y derecho (C): alternan los detalles. El central (B) es la llave de mantenimiento
+  // y la pantalla táctil no hace nada. No hay ningún control que abra la caja desde aquí.
+  // Antirrebote: un segundo pulso a menos de 350 ms se ignora.
+  static uint32_t lastToggle = 0;
+  if ((M5.BtnA.wasPressed() || M5.BtnC.wasPressed()) && now - lastToggle > 350) {
+    lastToggle = now;
     lastTouch = now;
-    setBrightness(false);
-    if (!wasDim) {
-      details = !details;
-      detailsSince = now;
-    }
+    details = !details;
+    detailsSince = now;
   }
   if (details && now - detailsSince > 25000) details = false;
 
@@ -382,7 +377,7 @@ void uiFrame(const UiInput& in) {
   const bool stale = everReady && n.lastPollMs && now - n.lastPollMs > 60000;
   const bool bootHold = everReady && now - readySince < 700;
   Scene next;
-  if (in.openRemainingMs > 0) next = Scene::Opening;
+  if (in.paidOpen || in.manualOpen) next = Scene::Opening;
   else if (details) next = Scene::Details;
   else if (!everReady || bootHold) next = Scene::Boot;
   else if (!n.wifi || n.lastHttp != 200 || stale) next = Scene::Degraded;
@@ -390,15 +385,12 @@ void uiFrame(const UiInput& in) {
   if (next != scene) {
     scene = next;
     sceneSince = now;
-    if (scene == Scene::Opening) setBrightness(false);
   }
 
-  // Atenúa la pantalla tras 45 s sin tocarla, salvo que haya un problema que mostrar.
-  if (scene == Scene::Ready) setBrightness(now - lastTouch > 45000);
-  else if (scene != Scene::Details) setBrightness(false);
+  // El brillo es fijo: la pantalla nunca se atenúa sola.
 
   // Ritmo de cuadros: fluido cuando hay animación, tranquilo cuando no.
-  const uint32_t every = scene == Scene::Opening ? 33 : scene == Scene::Details ? 400 : dimmed ? 250 : 66;
+  const uint32_t every = scene == Scene::Opening ? 33 : scene == Scene::Details ? 400 : 66;
   if (now - lastFrame < every) return;
   lastFrame = now;
 

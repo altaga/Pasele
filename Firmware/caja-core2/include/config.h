@@ -3,10 +3,9 @@
 
 // Servo (chapa). Puerto B de la Core2: señal en GPIO 26.
 // Aliméntalo con una fuente de 5 V aparte y une su tierra con la de la Core2.
-constexpr int SERVO_PIN = 26;
-constexpr int SERVO_CLOSED_DEG = 0;
-constexpr int SERVO_OPEN_DEG = 90;
-constexpr uint32_t OPEN_HOLD_MS = 6000;      // tiempo máximo con la tapa abierta
+constexpr int SERVO_PIN = 33;  // Port A (Grove), cable amarillo
+constexpr int SERVO_CLOSED_DEG = 45;  // calibrado: cerrada
+constexpr int SERVO_OPEN_DEG = 15;    // calibrado: abierta. Cualquier otro ángulo está prohibido
 constexpr uint32_t SERVO_SETTLE_MS = 700;    // lo que tarda en llegar a la posición
 
 // Cada cuánto consulta a Pasele (la consulta firmada es la que consume la apertura).

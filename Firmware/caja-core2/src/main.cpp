@@ -28,11 +28,60 @@ void setup() {
   netBegin();
 }
 
+// Prueba de banco por el cable USB: "servo 15" abre (queda abierta hasta un toque al botón central). Otros ángulos se ignoran.
+// Solo funciona con acceso físico al puerto serie; no existe por red.
+void serialTest() {
+  static String line;
+  while (Serial.available()) {
+    const char ch = (char)Serial.read();
+    if (ch != '\n' && ch != '\r') {
+      if (line.length() < 24) line += ch;
+      continue;
+    }
+    int deg;
+    if (sscanf(line.c_str(), "servo %d", &deg) == 1 && deg == SERVO_OPEN_DEG) {
+      Serial.printf("[prueba] servo a %d grados\n", deg);
+      lockOpen();
+    }
+    line = "";
+  }
+}
+
+// Llave de mantenimiento: 5 toques seguidos al botón central (cada uno a menos de 1.5 s del anterior).
+void maintenanceKey() {
+  // Abierta por un pago: un solo toque al botón central la cierra.
+  if (lockIsHeld() && M5.BtnB.wasPressed()) {
+    lockClose();
+    M5.Speaker.tone(1400, 160);
+    uiWake();
+    Serial.println("[caja] cerrada con el botón central");
+    return;
+  }
+  static uint8_t taps = 0;
+  static uint32_t lastTap = 0;
+  const uint32_t now = millis();
+  if (taps && now - lastTap > 1500) taps = 0;
+  if (!M5.BtnB.wasPressed()) return;
+  taps++;
+  lastTap = now;
+  if (taps < 5) {
+    M5.Speaker.tone(1800, 30);  // confirma que el toque se registró
+    return;
+  }
+  taps = 0;
+  lockToggleManual();
+  M5.Speaker.tone(lockIsManual() ? 2600 : 1400, 160);
+  uiWake();
+  Serial.printf("[caja] llave de mantenimiento: %s\n", lockIsManual() ? "abierta" : "cerrando");
+}
+
 void loop() {
   M5.update();
+  serialTest();
+  maintenanceKey();
 
   if (netTakeOpening()) {
-    lockOpen(OPEN_HOLD_MS);
+    lockOpen();
     M5.Speaker.tone(2200, 120);
     M5.Power.setVibration(120);
     vibrationOff = millis() + 250;
@@ -50,8 +99,8 @@ void loop() {
 
   UiInput in;
   in.net = netStatus();
-  in.openRemainingMs = lockRemainingMs();
-  in.openHoldMs = OPEN_HOLD_MS;
+  in.paidOpen = lockIsHeld();
+  in.manualOpen = lockIsManual();
   in.openCount = openCount;
   in.lastOpenAt = lastOpenAt;
   uiFrame(in);

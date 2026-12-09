@@ -30,7 +30,7 @@ async function main() {
     data: {
       id: "asset_caja_valiosa",
       name: "Caja Pasele · objeto valioso",
-      description: "Tras el pago CoDi se confirma la cara de la persona autorizada antes de abrir.",
+      description: "Primero se confirma la cara de la persona autorizada; después aparece el QR de pago CoDi y la caja abre.",
       sensitivity: "identity",
       priceMxn: 0.01,
       deviceId: device.id,

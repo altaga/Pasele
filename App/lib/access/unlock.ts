@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { logAccessEvent } from "@/lib/access/events";
 import { nudgeAssetDevice } from "@/lib/access/nudge";
-import { faceWindowMinutes, unlockTtlMinutes } from "@/lib/server/config";
+import { unlockTtlMinutes } from "@/lib/server/config";
 
 type Db = Prisma.TransactionClient;
 
@@ -52,7 +52,6 @@ async function openAccess(db: Db, assetId: string, chargeId: string, reason: str
 
 export type PaymentOutcome =
   | "unlocked"
-  | "awaiting_face"
   | "duplicate"
   | "unmatched"
   | "amount_mismatch"
@@ -118,20 +117,11 @@ export async function applyPayment(input: {
         db,
       );
 
-      if (asset.sensitivity === "none") {
-        await openAccess(db, asset.id, chargeId, "payment_only", asset.kind);
-        unlockedAssetId = asset.id;
-        return "unlocked";
-      }
-      await db.asset.update({
-        where: { id: asset.id },
-        data: {
-          status: "awaiting_face",
-          stateExpiresAt: asset.kind === "delivery" ? NO_EXPIRY : inMinutes(faceWindowMinutes()),
-        },
-      });
-      await logAccessEvent({ assetId: asset.id, chargeId, type: "face_required" }, db);
-      return "awaiting_face";
+      // La verificación del rostro (si el casillero la exige) ocurre ANTES de generar el QR: un cobro
+      // solo existe para quien ya la pasó, así que un pago confirmado abre directamente.
+      await openAccess(db, asset.id, chargeId, asset.sensitivity === "none" ? "payment_only" : "face_then_payment", asset.kind);
+      unlockedAssetId = asset.id;
+      return "unlocked";
     });
     // Ya confirmado en la base: avisar a la caja (no abre nada, solo adelanta su consulta).
     if (unlockedAssetId) await nudgeAssetDevice(unlockedAssetId);
@@ -146,18 +136,6 @@ export async function applyPayment(input: {
     }
     throw err;
   }
-}
-
-export async function openAfterFace(assetId: string, chargeId: string) {
-  const opened = await prisma.$transaction(async (db) => {
-    const asset = await db.asset.findUnique({ where: { id: assetId } });
-    if (asset?.status !== "awaiting_face" || asset.activeChargeId !== chargeId) return false;
-    await logAccessEvent({ assetId, chargeId, type: "face_matched" }, db);
-    await openAccess(db, assetId, chargeId, "face_matched", asset.kind);
-    return true;
-  });
-  if (opened) await nudgeAssetDevice(assetId);
-  return opened;
 }
 
 export async function releaseAsset(assetId: string, by: "holder" | "operator") {

@@ -97,12 +97,10 @@ test("un pago sobre un cobro vencido no abre", async () => {
   assert.equal(await status(), "locked");
 });
 
-test("un casillero sensible queda esperando la cara", async () => {
+test("un casillero sensible abre con el pago: el rostro se verificó antes de generar el QR", async () => {
   await reserved("identity");
-  assert.equal(await pay(100), "awaiting_face");
-  assert.deepEqual(await access.consumeOpenings("d"), []);
-  assert.equal(await access.openAfterFace("a", "otro"), false);
-  assert.equal(await access.openAfterFace("a", "c"), true);
+  assert.equal(await pay(100), "unlocked");
+  assert.deepEqual(await access.consumeOpenings("d"), ["a"]);
 });
 
 test("si aplicar el pago falla, el reintento no se descarta como duplicado", async () => {

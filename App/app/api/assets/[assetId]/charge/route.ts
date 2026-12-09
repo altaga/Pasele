@@ -6,7 +6,7 @@ import { expireStale } from "@/lib/access/unlock";
 import { createCodiQr, PeyNotConfiguredError, peyConfigured } from "@/lib/pey/client";
 import { crossSite, fail, limited } from "@/lib/security/request";
 import { ensureHolder, isOperator } from "@/lib/security/session";
-import { QR_GRACE_SECONDS, QR_TTL_SECONDS } from "@/lib/server/config";
+import { faceWindowMinutes, QR_GRACE_SECONDS, QR_TTL_SECONDS } from "@/lib/server/config";
 
 type Params = { params: Promise<{ assetId: string }> };
 
@@ -47,16 +47,27 @@ export async function POST(req: Request, { params }: Params) {
 
   // Reserva atómica: solo un titular puede tener el casillero a la vez.
   const chargeId = randomUUID();
-  const stateExpiresAt = new Date(Date.now() + (QR_TTL_SECONDS + QR_GRACE_SECONDS) * 1000);
+  // Con verificación de rostro, primero se valida la cara y solo después se genera el QR (ver face/verify).
+  const faceFirst = asset.sensitivity !== "none";
+  const stateExpiresAt = faceFirst
+    ? new Date(Date.now() + faceWindowMinutes() * 60_000)
+    : new Date(Date.now() + (QR_TTL_SECONDS + QR_GRACE_SECONDS) * 1000);
   const { count } = await prisma.asset.updateMany({
     where: { id: asset.id, status: "locked" },
-    data: { status: "awaiting_payment", activeChargeId: chargeId, stateExpiresAt },
+    data: { status: faceFirst ? "awaiting_face" : "awaiting_payment", activeChargeId: chargeId, stateExpiresAt },
   });
   if (!count) return fail("El casillero está ocupado.", 409);
 
   try {
     const numRef = await freeNumRef();
     const concept = `Pasele · ${asset.name}`.slice(0, 40);
+    if (faceFirst) {
+      await prisma.charge.create({
+        data: { id: chargeId, assetId: asset.id, holderHash: holder, amount: asset.priceMxn, concept, numRef },
+      });
+      await logAccessEvent({ assetId: asset.id, chargeId, type: "face_required" });
+      return NextResponse.json({ ok: true }, { status: 201 });
+    }
     const qr = await createCodiQr({
       amount: asset.priceMxn,
       concept,

@@ -112,7 +112,9 @@ export function KioskFlow({ assetId, mode = "box" }: { assetId: string; mode?: "
   const sinceOpened = lastPaid?.openedAt ? (now - new Date(lastPaid.openedAt).getTime()) / 1000 : null;
   const needsFace = asset.sensitivity !== "none";
   const delivery = mode === "delivery";
-  const steps = ["Pago", ...(needsFace ? ["Rostro"] : []), delivery ? "Entrega" : "Apertura"];
+  // Con verificación, primero el rostro y después el pago.
+  const steps = [...(needsFace ? ["Rostro"] : []), "Pago", delivery ? "Entrega" : "Apertura"];
+  const payStep = needsFace ? 1 : 0;
   const last = steps.length - 1;
   const screen = { back, title: asset.name };
   const receipt = (extra: [string, React.ReactNode][] = []): [string, React.ReactNode][] => [
@@ -125,7 +127,7 @@ export function KioskFlow({ assetId, mode = "box" }: { assetId: string; mode?: "
     const secondsLeft = Math.max(0, Math.round((new Date(asset.stateExpiresAt!).getTime() - QR_GRACE_SECONDS * 1000 - now) / 1000));
     return (
       <Screen {...screen}>
-        <Steps steps={steps} current={0} />
+        <Steps steps={steps} current={payStep} />
         <PageHeader title="Escanea con tu banco">Abre la app de tu banco, elige pagar con CoDi y apunta a este código.</PageHeader>
         <QrPanel value={charge.qrString} />
         <div role="status" className="mt-4 flex items-center justify-between gap-3">
@@ -145,11 +147,11 @@ export function KioskFlow({ assetId, mode = "box" }: { assetId: string; mode?: "
   if (status === "awaiting_face" && mine) {
     return (
       <Screen {...screen}>
-        <Steps steps={steps} current={1} />
+        <Steps steps={steps} current={0} />
         <PageHeader title={delivery ? "Confirma quién recibe" : "Confirma que eres tú"}>
           {delivery
-            ? "El pago ya quedó. Toma la foto de la persona que recibe el pedido."
-            : "Tu pago ya quedó. Solo la persona autorizada puede abrir esta caja."}
+            ? "Primero tomamos la foto de la persona que recibe el pedido. Si coincide, aparece el QR de pago."
+            : "Primero confirmamos tu rostro. Si coincide, aparece el QR de pago."}
         </PageHeader>
         <FaceGate assetId={asset.id} onDone={refresh} />
         <ActionBar error={error} />
@@ -175,7 +177,7 @@ export function KioskFlow({ assetId, mode = "box" }: { assetId: string; mode?: "
       <Screen {...screen} art={<DeliveryArt />}>
         <Steps steps={steps} current={last} />
         <PageHeader title="Pago recibido">
-          {needsFace ? "Quien recibe quedó confirmado. " : ""}Entrega el pedido y márcalo como entregado.
+          {needsFace ? "Quien recibe quedó confirmado antes del pago. " : ""}Entrega el pedido y márcalo como entregado.
         </PageHeader>
         <Facts items={receipt()} />
         <ActionBar error={error}>
@@ -237,13 +239,15 @@ export function KioskFlow({ assetId, mode = "box" }: { assetId: string; mode?: "
   return (
     <Screen {...screen} art={delivery ? <DeliveryArt /> : <BoxArt face={needsFace} />}>
       <Steps steps={steps} current={0} />
-      <PageHeader title={delivery ? "Cobra el pedido" : needsFace ? "Paga y confirma tu rostro" : "Paga y la caja se abre"}>
+      <PageHeader title={delivery ? "Cobra el pedido" : needsFace ? "Confirma tu rostro y paga" : "Paga y la caja se abre"}>
         {delivery ? asset.description : "Se paga con CoDi desde la app de tu banco."}
       </PageHeader>
       <Facts
         items={[
-          ["Pago", "CoDi"],
-          ["Verificación", needsFace ? (delivery ? "Rostro de quien recibe" : "Rostro autorizado") : "No se requiere"],
+          ...(needsFace
+            ? ([["Primero", delivery ? "Rostro de quien recibe" : "Rostro autorizado"]] as [string, React.ReactNode][])
+            : []),
+          [needsFace ? "Después" : "Pago", "CoDi"],
           ["Total", <span key="total" className="text-xl font-bold">{price}</span>],
         ]}
       />
@@ -255,7 +259,7 @@ export function KioskFlow({ assetId, mode = "box" }: { assetId: string; mode?: "
       <ActionBar error={error}>
         {unavailable ? null : (
           <Button onClick={() => act("charge")} disabled={busy}>
-            {busy ? "Generando QR…" : delivery ? "Cobrar con CoDi" : "Pagar con CoDi"}
+            {busy ? (needsFace ? "Preparando…" : "Generando QR…") : needsFace ? "Verificar mi rostro" : delivery ? "Cobrar con CoDi" : "Pagar con CoDi"}
           </Button>
         )}
       </ActionBar>

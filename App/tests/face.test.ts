@@ -9,6 +9,18 @@ type Engine = import("../lib/face/engine").FaceEngine;
 let face: Face;
 let access: typeof import("../lib/access/unlock");
 let image: typeof import("../lib/face/image");
+type IssueQr = import("../lib/access/payment").IssueQr;
+
+/** Pey sustituido solo en las pruebas: cuenta cuántos QR se generan. */
+function fakeQr(fail = false) {
+  const calls: string[] = [];
+  const issue: IssueQr = async ({ chargeId }) => {
+    calls.push(chargeId);
+    if (fail) throw new Error("pey caído");
+    return { peyQrId: `q-${chargeId}`, qrString: "000201-prueba" };
+  };
+  return { issue, calls };
+}
 let prisma: typeof import("../lib/db/prisma").prisma;
 
 /** Motor de pruebas: reconoce como misma persona las fotos con el mismo contenido. */
@@ -56,28 +68,61 @@ beforeEach(async () => {
     },
   });
   await prisma.charge.create({
-    data: { id: "c", assetId: "a", holderHash: "h", amount: 0.01, concept: "x", numRef: "123456", status: "paid" },
+    data: { id: "c", assetId: "a", holderHash: "h", amount: 0.01, concept: "x", numRef: "123456" },
   });
 });
 
 const photo = (s: string) => Buffer.from(s);
 const assetStatus = async () => (await prisma.asset.findUniqueOrThrow({ where: { id: "a" } })).status;
 
-test("la persona autorizada abre y su foto no se guarda", async () => {
+test("la persona autorizada recibe el QR y su foto no se guarda", async () => {
+  const qr = fakeQr();
   const engine = fakeEngine();
   await face.enrollFace({ assetId: "a", userLabel: "Ana", image: photo("ana") }, engine);
   const [row] = await prisma.enrollment.findMany();
   assert.equal(row.faceId, "f1");
   assert.ok(!JSON.stringify(row).includes("ana"));
 
-  assert.deepEqual(await face.verifyFace({ assetId: "a", chargeId: "c", image: photo("ana") }, engine), { result: "matched" });
-  assert.equal(await assetStatus(), "unlocked");
+  assert.deepEqual(await face.verifyFace({ assetId: "a", chargeId: "c", image: photo("ana") }, engine, qr.issue), { result: "matched" });
+  assert.equal(await assetStatus(), "awaiting_payment");
+  const charge = await prisma.charge.findUniqueOrThrow({ where: { id: "c" } });
+  assert.equal(charge.qrString, "000201-prueba");
+  assert.deepEqual(qr.calls, ["c"]);
 });
 
-test("otra persona no abre y gasta un intento", async () => {
+test("otra persona no recibe QR: Pey ni se consulta", async () => {
+  const engine = fakeEngine();
+  const qr = fakeQr();
+  await face.enrollFace({ assetId: "a", userLabel: "Ana", image: photo("ana") }, engine);
+  await face.verifyFace({ assetId: "a", chargeId: "c", image: photo("luis") }, engine, qr.issue);
+  assert.equal(qr.calls.length, 0);
+  assert.equal((await prisma.charge.findUniqueOrThrow({ where: { id: "c" } })).qrString, null);
+});
+
+test("dos verificaciones a la vez generan un solo QR", async () => {
+  const engine = fakeEngine();
+  const qr = fakeQr();
+  await face.enrollFace({ assetId: "a", userLabel: "Ana", image: photo("ana") }, engine);
+  const both = await Promise.all([
+    face.verifyFace({ assetId: "a", chargeId: "c", image: photo("ana") }, engine, qr.issue),
+    face.verifyFace({ assetId: "a", chargeId: "c", image: photo("ana") }, engine, qr.issue),
+  ]);
+  assert.deepEqual(both.map((o) => o.result).sort(), ["matched", "state_changed"]);
+  assert.equal(qr.calls.length, 1);
+});
+
+test("si Pey falla tras el rostro, el casillero se libera y no queda un cobro sin QR", async () => {
   const engine = fakeEngine();
   await face.enrollFace({ assetId: "a", userLabel: "Ana", image: photo("ana") }, engine);
-  assert.deepEqual(await face.verifyFace({ assetId: "a", chargeId: "c", image: photo("luis") }, engine), {
+  await assert.rejects(face.verifyFace({ assetId: "a", chargeId: "c", image: photo("ana") }, engine, fakeQr(true).issue));
+  assert.equal(await assetStatus(), "locked");
+  assert.equal((await prisma.charge.findUniqueOrThrow({ where: { id: "c" } })).status, "expired");
+});
+
+test("otra persona no avanza y gasta un intento", async () => {
+  const engine = fakeEngine();
+  await face.enrollFace({ assetId: "a", userLabel: "Ana", image: photo("ana") }, engine);
+  assert.deepEqual(await face.verifyFace({ assetId: "a", chargeId: "c", image: photo("luis") }, engine, fakeQr().issue), {
     result: "no_match",
     attemptsLeft: 4,
   });
@@ -88,15 +133,16 @@ test("un rostro registrado en otro casillero no abre este", async () => {
   const engine = fakeEngine();
   await prisma.asset.create({ data: { id: "b", name: "b", description: "b", sensitivity: "identity", priceMxn: 1, deviceId: "d" } });
   await face.enrollFace({ assetId: "b", userLabel: "Luis", image: photo("luis") }, engine);
-  const out = await face.verifyFace({ assetId: "a", chargeId: "c", image: photo("luis") }, engine);
+  const out = await face.verifyFace({ assetId: "a", chargeId: "c", image: photo("luis") }, engine, fakeQr().issue);
   assert.equal(out.result, "no_match");
 });
 
 test("tras 5 intentos fallidos ya no se intenta más", async () => {
   const engine = fakeEngine();
   await face.enrollFace({ assetId: "a", userLabel: "Ana", image: photo("ana") }, engine);
-  for (let i = 0; i < 5; i++) await face.verifyFace({ assetId: "a", chargeId: "c", image: photo("x") }, engine);
-  assert.deepEqual(await face.verifyFace({ assetId: "a", chargeId: "c", image: photo("ana") }, engine), { result: "no_attempts" });
+  const q = fakeQr();
+  for (let i = 0; i < 5; i++) await face.verifyFace({ assetId: "a", chargeId: "c", image: photo("x") }, engine, q.issue);
+  assert.deepEqual(await face.verifyFace({ assetId: "a", chargeId: "c", image: photo("ana") }, engine, q.issue), { result: "no_attempts" });
   assert.equal(await assetStatus(), "awaiting_face");
 });
 
@@ -124,11 +170,11 @@ test("solo se aceptan fotos JPEG de tamaño razonable", () => {
   assert.equal(image.parseJpeg(42), null);
 });
 
-test("el pago sigue exigiendo la cara antes de abrir", async () => {
-  await prisma.asset.update({ where: { id: "a" }, data: { status: "awaiting_payment" } });
-  await prisma.charge.update({ where: { id: "c" }, data: { status: "pending", peyQrId: "q" } });
-  const outcome = await access.applyPayment({ transactionId: "t", codiQrId: "q", numRef: "123456", amount: 0.01 });
-  assert.equal(outcome, "awaiting_face");
+test("un pago antes de verificar el rostro no abre", async () => {
+  const outcome = await access.applyPayment({ transactionId: "t", codiQrId: "", numRef: "123456", amount: 0.01 });
+  assert.equal(outcome, "not_active");
+  assert.equal(await assetStatus(), "awaiting_face");
+  assert.deepEqual(await access.consumeOpenings("d"), []);
 });
 
 // --- Contra entrega ---------------------------------------------------------------------
@@ -184,18 +230,20 @@ test("una entrega cobrada espera al repartidor sin vencer y se cierra una sola v
   assert.equal((await prisma.asset.findUniqueOrThrow({ where: { id: d.id } })).status, "delivered");
 });
 
-test("una entrega con monto alto exige la cara después del pago", async () => {
+test("una entrega con monto alto exige la cara antes de generar el QR", async () => {
   const deliveries = await import("../lib/access/deliveries");
   const engine = fakeEngine();
   process.env.COD_IDENTITY_THRESHOLD_MXN = "5";
   try {
     const d = await deliveries.createDelivery({ reference: "P-8", recipient: "Ana", amountMxn: 10, image: photo("ana") }, engine);
-    await prisma.asset.update({ where: { id: d.id }, data: { status: "awaiting_payment", activeChargeId: "ce", stateExpiresAt: new Date(Date.now() + 60_000) } });
-    await prisma.charge.create({ data: { id: "ce", assetId: d.id, holderHash: "h", amount: 10, concept: "x", numRef: "888888", peyQrId: "qe" } });
-    assert.equal(await access.applyPayment({ transactionId: "te", codiQrId: "qe", numRef: "888888", amount: 10 }), "awaiting_face");
-    assert.equal((await face.verifyFace({ assetId: d.id, chargeId: "ce", image: photo("otra") }, engine)).result, "no_match");
-    assert.equal(await deliveries.completeDelivery(d.id), false);
-    assert.equal((await face.verifyFace({ assetId: d.id, chargeId: "ce", image: photo("ana") }, engine)).result, "matched");
+    await prisma.asset.update({ where: { id: d.id }, data: { status: "awaiting_face", activeChargeId: "ce", stateExpiresAt: new Date(Date.now() + 60_000) } });
+    await prisma.charge.create({ data: { id: "ce", assetId: d.id, holderHash: "h", amount: 10, concept: "x", numRef: "888888" } });
+    const qr = fakeQr();
+    assert.equal((await face.verifyFace({ assetId: d.id, chargeId: "ce", image: photo("otra") }, engine, qr.issue)).result, "no_match");
+    assert.equal(qr.calls.length, 0);
+    assert.equal((await face.verifyFace({ assetId: d.id, chargeId: "ce", image: photo("ana") }, engine, qr.issue)).result, "matched");
+    assert.equal(await deliveries.completeDelivery(d.id), false); // aún sin pago
+    assert.equal(await access.applyPayment({ transactionId: "te", codiQrId: "q-ce", numRef: "888888", amount: 10 }), "unlocked");
     assert.equal(await deliveries.completeDelivery(d.id), true);
   } finally {
     delete process.env.COD_IDENTITY_THRESHOLD_MXN;

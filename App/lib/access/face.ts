@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db/prisma";
 import { logAccessEvent } from "@/lib/access/events";
-import { openAfterFace } from "@/lib/access/unlock";
+import { startPayment, type IssueQr } from "@/lib/access/payment";
 import { FaceRejectedError, type FaceEngine } from "@/lib/face/engine";
 import { MAX_FACE_ATTEMPTS } from "@/lib/server/config";
 
@@ -33,10 +33,11 @@ export type FaceOutcome =
   | { result: "no_attempts" }
   | { result: "state_changed" };
 
-/** Compara la foto del titular con las personas autorizadas y, si coincide, libera el acceso. */
+/** Compara la foto del titular con las personas autorizadas y, solo si coincide, genera el QR de pago. */
 export async function verifyFace(
   input: { assetId: string; chargeId: string; image: Buffer },
   engine: FaceEngine,
+  issueQr: IssueQr,
 ): Promise<FaceOutcome> {
   const { count } = await prisma.charge.updateMany({
     where: { id: input.chargeId, faceAttempts: { lt: MAX_FACE_ATTEMPTS } },
@@ -51,7 +52,8 @@ export async function verifyFace(
     await logAccessEvent({ assetId: input.assetId, chargeId: input.chargeId, type: "face_rejected" });
     return { result: "no_match", attemptsLeft: Math.max(0, MAX_FACE_ATTEMPTS - used) };
   }
-  return (await openAfterFace(input.assetId, input.chargeId)) ? { result: "matched" } : { result: "state_changed" };
+  await logAccessEvent({ assetId: input.assetId, chargeId: input.chargeId, type: "face_matched" });
+  return (await startPayment(input.assetId, input.chargeId, issueQr)) ? { result: "matched" } : { result: "state_changed" };
 }
 
 export { FaceRejectedError };

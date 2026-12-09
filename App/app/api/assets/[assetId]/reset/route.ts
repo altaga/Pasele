@@ -22,7 +22,7 @@ export async function POST(req: Request, { params }: Params) {
   }
   if (!asset) return fail("Casillero no encontrado", 404);
   // Una entrega ya cobrada no se reinicia: el cliente pagó y debe poder recibirla.
-  if (asset.kind === "delivery" && asset.status !== "awaiting_payment") return fail("La entrega ya no se puede cancelar.", 409);
+  if (asset.kind === "delivery" && asset.status !== "awaiting_payment" && asset.status !== "awaiting_face") return fail("La entrega ya no se puede cancelar.", 409);
   await releaseAsset(assetId, operator ? "operator" : "holder");
   return NextResponse.json({ ok: true });
 }

@@ -78,8 +78,8 @@ Webhook de Pey: expón la app con HTTPS (por ejemplo `cloudflared tunnel --url h
 | Demo | Ruta | Qué pasa |
 | --- | --- | --- |
 | 1. Caja | `/kiosko/asset_caja` | Pagas $0.01 con CoDi y la caja se abre |
-| 2. Caja valiosa | `/kiosko/asset_caja_valiosa` | Igual, pero después del pago se confirma la cara de la persona autorizada |
-| 3. Contra entrega | `/entregas` (operador) | El repartidor cobra con CoDi; desde `COD_IDENTITY_THRESHOLD_MXN` se confirma la cara de quien recibe |
+| 2. Caja valiosa | `/kiosko/asset_caja_valiosa` | Primero se confirma la cara de la persona autorizada; solo si coincide aparece el QR de pago |
+| 3. Contra entrega | `/entregas` (operador) | El repartidor cobra con CoDi; desde `COD_IDENTITY_THRESHOLD_MXN` primero se confirma la cara de quien recibe y luego aparece el QR |
 
 El celular de la caja abre `/kiosko` y se instala como app («Agregar a la pantalla de inicio»). Mientras no esté el firmware, `node App/scripts/device-poll.mjs` hace de chapa.
 
@@ -88,7 +88,7 @@ El celular de la caja abre `/kiosko` y se instala como app («Agregar a la panta
 - El monto pagado debe ser igual al cobrado; si no, no se abre y queda registrado.
 - Un casillero tiene un solo titular a la vez: el navegador que generó el cobro.
 - `sensitivity = none`: el pago confirmado libera el acceso.
-- Cualquier otra sensibilidad: pago confirmado y rostro que coincida con una persona que el **operador** registró antes en `/ops` (máximo 5 intentos).
+- Cualquier otra sensibilidad: rostro que coincida (se valida antes de generar el QR) y pago confirmado con una persona que el **operador** registró antes en `/ops` (máximo 5 intentos).
 - Un pago permite una apertura, y vence a los `UNLOCK_TTL_MINUTES`.
 
 ### Chapa

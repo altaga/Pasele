@@ -55,3 +55,15 @@ Imprime `ABRIR asset_caja` cuando alguien paga. Ahí el firmware activaría el r
 - Pulso al relé con un tiempo máximo, para no dejar la chapa energizada.
 - Sensor de tapa cerrada (opcional): hoy Pasele no sabe si la tapa llegó a abrirse.
 - `DEVICE_SECRET` fuera del código, en la memoria protegida del microcontrolador.
+
+## Aviso inmediato por AWS IoT
+
+Cuando un pago deja el casillero abierto (o el rostro coincide), Pasele publica `{"nudge":true}` en
+`pasele/devices/<id>/nudge`. La caja, suscrita por MQTT, hace su consulta firmada de inmediato en lugar de
+esperar su turno. El mensaje no abre nada: la apertura sigue entregándose una sola vez en la consulta firmada.
+Se activa con `IOT_ENDPOINT`, `IOT_REGION`, `IOT_PUBLISH_ACCESS_KEY_ID` e `IOT_PUBLISH_SECRET_ACCESS_KEY`
+(usuario de IAM con solo `iot:Publish` sobre `pasele/devices/*`). Sin ellas, o si AWS falla, la caja
+consulta sola cada 30 s (MQTT arriba) o 3 s (MQTT caído).
+
+La ruta `unlock` lee primero y escribe poco: "visto por última vez" se guarda como máximo una vez por minuto,
+los nonces vencidos se limpian de vez en cuando y, si no hay aperturas pendientes, no se toca nada más.

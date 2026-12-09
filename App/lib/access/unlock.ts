@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { logAccessEvent } from "@/lib/access/events";
+import { nudgeAssetDevice } from "@/lib/access/nudge";
 import { faceWindowMinutes, unlockTtlMinutes } from "@/lib/server/config";
 
 type Db = Prisma.TransactionClient;
@@ -69,8 +70,9 @@ export async function applyPayment(input: {
   amount: number;
 }): Promise<PaymentOutcome> {
   await expireStale();
+  let unlockedAssetId: string | null = null;
   try {
-    return await prisma.$transaction(async (db) => {
+    const outcome = await prisma.$transaction(async (db) => {
       await db.processedWebhook.create({
         data: { transactionId: input.transactionId, webhookId: input.webhookId },
       });
@@ -118,6 +120,7 @@ export async function applyPayment(input: {
 
       if (asset.sensitivity === "none") {
         await openAccess(db, asset.id, chargeId, "payment_only", asset.kind);
+        unlockedAssetId = asset.id;
         return "unlocked";
       }
       await db.asset.update({
@@ -130,6 +133,9 @@ export async function applyPayment(input: {
       await logAccessEvent({ assetId: asset.id, chargeId, type: "face_required" }, db);
       return "awaiting_face";
     });
+    // Ya confirmado en la base: avisar a la caja (no abre nada, solo adelanta su consulta).
+    if (unlockedAssetId) await nudgeAssetDevice(unlockedAssetId);
+    return outcome;
   } catch (err) {
     if (
       err instanceof Prisma.PrismaClientKnownRequestError &&
@@ -143,13 +149,15 @@ export async function applyPayment(input: {
 }
 
 export async function openAfterFace(assetId: string, chargeId: string) {
-  return prisma.$transaction(async (db) => {
+  const opened = await prisma.$transaction(async (db) => {
     const asset = await db.asset.findUnique({ where: { id: assetId } });
     if (asset?.status !== "awaiting_face" || asset.activeChargeId !== chargeId) return false;
     await logAccessEvent({ assetId, chargeId, type: "face_matched" }, db);
     await openAccess(db, assetId, chargeId, "face_matched", asset.kind);
     return true;
   });
+  if (opened) await nudgeAssetDevice(assetId);
+  return opened;
 }
 
 export async function releaseAsset(assetId: string, by: "holder" | "operator") {
@@ -166,6 +174,9 @@ export async function releaseAsset(assetId: string, by: "holder" | "operator") {
 
 /** Entrega al dispositivo las aperturas pendientes y las consume: 1 pago = 1 apertura. */
 export async function consumeOpenings(deviceId: string) {
+  // Consulta barata primero: la mayoría de las veces no hay nada que abrir.
+  const pending = await prisma.asset.count({ where: { deviceId, status: "unlocked" } });
+  if (!pending) return [];
   await expireStale();
   const ready = await prisma.asset.findMany({ where: { deviceId, status: "unlocked" } });
   const opened: string[] = [];

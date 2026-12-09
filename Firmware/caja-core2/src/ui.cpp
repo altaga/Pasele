@@ -1,0 +1,414 @@
+// Pantalla de la caja (320x240, táctil). Misma identidad que la app de Pasele:
+// banda turquesa con el logo, hoja clara encima, texto en tinta y una sola luz amarilla.
+//
+// Se dibuja en un lienzo en PSRAM y se empuja de una vez: sin parpadeo.
+#include "ui.h"
+
+#include <M5Unified.h>
+#include <math.h>
+
+#include "config.h"
+#include "device_api.h"
+#include "secrets.h"
+
+namespace {
+
+using lgfx::color565;
+using G = lgfx::LovyanGFX;
+
+constexpr int W = 320, H = 240;
+
+// ---- Paleta (la misma de la app) -------------------------------------------------------------
+uint16_t cBrand() { return color565(20, 194, 195); }
+uint16_t cInk() { return color565(6, 42, 46); }
+uint16_t cPaper() { return color565(246, 250, 251); }
+uint16_t cWhite() { return color565(255, 255, 255); }
+uint16_t cLine() { return color565(214, 228, 230); }
+uint16_t cQuiet() { return color565(86, 116, 122); }
+uint16_t cSun() { return color565(255, 210, 63); }
+uint16_t cGood() { return color565(22, 134, 88); }
+uint16_t cWarn() { return color565(255, 186, 66); }
+uint16_t cBad() { return color565(244, 124, 104); }
+
+uint16_t mix(uint16_t a, uint16_t b, float t) {
+  auto ch = [&](int shift, int bits) {
+    const int mask = (1 << bits) - 1;
+    const float x = ((a >> shift) & mask) * (1 - t) + ((b >> shift) & mask) * t;
+    return (int)(x + 0.5f);
+  };
+  return (ch(11, 5) << 11) | (ch(5, 6) << 5) | ch(0, 5);
+}
+
+// ---- Estado del módulo -----------------------------------------------------------------------
+M5Canvas canvas(&M5.Display);
+bool canvasOk = false;
+
+enum class Scene { Boot, Ready, Degraded, Opening, Details };
+Scene scene = Scene::Boot;
+uint32_t sceneSince = 0;
+bool everReady = false;
+uint32_t readySince = 0;
+bool details = false;
+uint32_t detailsSince = 0;
+uint32_t lastTouch = 0, lastFrame = 0;
+bool dimmed = false;
+
+// ---- Piezas ----------------------------------------------------------------------------------
+
+// Símbolo de Pasele (viewBox 64): una caja que se abre y deja salir luz.
+void logo(G* g, int x, int y, int size, bool inverse) {
+  const float k = size / 64.0f;
+  auto P = [&](float px, float py, int& ox, int& oy) {
+    ox = x + (int)(px * k + 0.5f);
+    oy = y + (int)(py * k + 0.5f);
+  };
+  auto tri = [&](float x0, float y0, float x1, float y1, float x2, float y2, uint16_t c) {
+    int a, b, c2, d, e, f;
+    P(x0, y0, a, b);
+    P(x1, y1, c2, d);
+    P(x2, y2, e, f);
+    g->fillTriangle(a, b, c2, d, e, f, c);
+  };
+  const uint16_t tile = inverse ? cWhite() : cBrand();
+  const uint16_t face = inverse ? cBrand() : cWhite();
+  const uint16_t side = inverse ? cInk() : color565(214, 246, 246);
+  g->fillRoundRect(x, y, size, size, (int)(18 * k), tile);
+  tri(12, 31, 31, 40, 31, 57, face);
+  tri(12, 31, 31, 57, 14.5f, 49.2f, face);
+  tri(52, 31, 33, 40, 33, 57, side);
+  tri(52, 31, 33, 57, 49.5f, 49.2f, side);
+  tri(12.5f, 29, 32, 20, 51.5f, 29, cSun());
+  tri(12.5f, 29, 51.5f, 29, 32, 38, cSun());
+  tri(13, 17.5f, 32, 8.5f, 51, 17.5f, face);
+  tri(13, 17.5f, 51, 17.5f, 32, 26.5f, face);
+}
+
+void check(G* g, int cx, int cy, uint16_t c) {
+  g->drawWideLine(cx - 5, cy, cx - 1, cy + 4, 1.6f, c);
+  g->drawWideLine(cx - 1, cy + 4, cx + 6, cy - 4, 1.6f, c);
+}
+
+void wifiBars(G* g, int x, int y, int rssi, bool on, uint16_t c) {
+  const int level = !on ? 0 : rssi > -55 ? 4 : rssi > -65 ? 3 : rssi > -75 ? 2 : 1;
+  for (int i = 0; i < 4; i++) {
+    const int h = 5 + i * 4;
+    g->fillRoundRect(x + i * 6, y + 16 - h, 4, h, 1, i < level ? c : cLine());
+  }
+}
+
+void cloud(G* g, int x, int y, uint16_t c) {
+  g->fillCircle(x + 7, y + 11, 6, c);
+  g->fillCircle(x + 14, y + 7, 7, c);
+  g->fillCircle(x + 21, y + 11, 6, c);
+  g->fillRect(x + 7, y + 11, 14, 6, c);
+}
+
+void server(G* g, int x, int y, uint16_t c, uint16_t dot) {
+  g->fillRoundRect(x + 2, y + 1, 22, 8, 3, c);
+  g->fillRoundRect(x + 2, y + 11, 22, 8, 3, c);
+  g->fillCircle(x + 7, y + 5, 1, dot);
+  g->fillCircle(x + 7, y + 15, 1, dot);
+}
+
+void spinner(G* g, int cx, int cy, int r, uint16_t c, uint32_t t) {
+  const int a = (t / 3) % 360;
+  g->fillArc(cx, cy, r - 2, r, a, a + 100, c);
+}
+
+void text(G* g, const char* s, int x, int y, const lgfx::IFont* f, uint16_t c, textdatum_t d = textdatum_t::middle_left) {
+  g->setFont(f);
+  g->setTextColor(c);
+  g->setTextDatum(d);
+  g->drawString(s, x, y);
+}
+
+const lgfx::IFont* F_BIG = &fonts::FreeSansBold24pt7b;
+const lgfx::IFont* F_MID = &fonts::FreeSansBold18pt7b;
+const lgfx::IFont* F_H = &fonts::efontJA_24_b;
+const lgfx::IFont* F_B = &fonts::efontJA_16_b;
+const lgfx::IFont* F_T = &fonts::efontJA_16;
+
+void sheet(G* g, int top) { g->fillRoundRect(0, top, W, H - top + 28, 26, cPaper()); }
+
+// Una fila de la lista de estado: icono, título, detalle a la derecha y punto de color.
+void statusRow(G* g, int y, int kind, const char* title, const char* detail, int level, const NetStatus& n) {
+  const uint16_t dot = level == 2 ? cGood() : level == 1 ? cWarn() : cBad();
+  const uint16_t ic = level == 0 ? cQuiet() : cInk();
+  if (kind == 0) wifiBars(g, 20, y + 7, n.rssi, n.wifi, ic);
+  if (kind == 1) cloud(g, 18, y + 6, ic);
+  if (kind == 2) server(g, 17, y + 6, ic, level == 2 ? cGood() : cBad());
+  text(g, title, 52, y + 14, F_B, cInk());
+  text(g, detail, 276, y + 14, F_T, cQuiet(), textdatum_t::middle_right);
+  g->fillCircle(298, y + 14, 5, dot);
+}
+
+const char* quality(int rssi) { return rssi > -55 ? "excelente" : rssi > -65 ? "buena" : rssi > -75 ? "regular" : "débil"; }
+
+void clockText(char* out, size_t n, bool ok) {
+  struct tm t;
+  if (ok && getLocalTime(&t, 0)) strftime(out, n, "%H:%M", &t);
+  else strlcpy(out, "--:--", n);
+}
+
+// ---- Escenas ---------------------------------------------------------------------------------
+
+void drawBoot(G* g, const UiInput& in, uint32_t t) {
+  const NetStatus& n = in.net;
+  g->fillScreen(cBrand());
+  logo(g, 20, 18, 40, true);
+  text(g, "pasele", 70, 38, F_H, cInk());
+
+  const bool done[4] = {n.wifi, n.timeOk, n.mqtt, n.lastHttp == 200};
+  const char* names[4] = {"Wi-Fi", "Hora", "AWS IoT", "Pasele"};
+  char detail[4][40];
+  snprintf(detail[0], 40, "%s", !n.configured ? "falta configurar" : n.wifi ? n.ssid : "buscando red");
+  snprintf(detail[1], 40, "%s", n.timeOk ? "sincronizada" : "esperando");
+  snprintf(detail[2], 40, "%s", n.mqtt ? "en línea" : "conectando");
+  snprintf(detail[3], 40, "%s", n.lastHttp == 0 ? "sin consultar" : describePoll(n.lastHttp).c_str());
+
+  int current = -1, finished = 0;
+  for (int i = 0; i < 4; i++) {
+    if (done[i]) finished++;
+    else if (current < 0) current = i;
+  }
+  for (int i = 0; i < 4; i++) {
+    const int y = 84 + i * 30;
+    const int cx = 34, cy = y + 11;
+    if (done[i]) {
+      g->fillCircle(cx, cy, 11, cWhite());
+      check(g, cx, cy, cGood());
+    } else if (i == current) {
+      g->fillCircle(cx, cy, 11, mix(cBrand(), cWhite(), 0.35f));
+      spinner(g, cx, cy, 11, cInk(), t);
+    } else {
+      g->drawCircle(cx, cy, 11, mix(cBrand(), cInk(), 0.3f));
+    }
+    text(g, names[i], 56, cy, F_B, cInk());
+    text(g, detail[i], 308, cy, F_T, mix(cBrand(), cInk(), 0.78f), textdatum_t::middle_right);
+  }
+  // Barra de avance.
+  g->fillRoundRect(20, 214, 280, 8, 4, mix(cBrand(), cWhite(), 0.35f));
+  const int fill = max(8, finished * 70);
+  g->fillRoundRect(20, 214, fill, 8, 4, cWhite());
+}
+
+void drawReady(G* g, const UiInput& in, uint32_t t, bool degraded) {
+  const NetStatus& n = in.net;
+  const bool serverOk = n.lastHttp == 200;
+  const uint16_t hero = !degraded ? cBrand() : (n.wifi && n.lastHttp != 0 && n.lastHttp != 200 && n.lastHttp != -1 && n.lastHttp != -2 ? cBad() : cWarn());
+  g->fillScreen(hero);
+
+  // Solo la hora arriba: el logo grande ya es la marca.
+  char clock[8];
+  clockText(clock, sizeof clock, n.timeOk);
+  text(g, clock, 306, 22, F_B, cInk(), textdatum_t::middle_right);
+
+  // Logo grande con un halo que respira.
+  const float breath = (sinf(t / 520.0f) + 1) * 0.5f;
+  if (!degraded) {
+    const uint16_t halo = mix(hero, cWhite(), 0.22f + 0.28f * breath);
+    g->drawCircle(62, 62, 46 + (int)(breath * 4), halo);
+    g->drawCircle(62, 62, 47 + (int)(breath * 4), halo);
+  }
+  logo(g, 22, 22, 80, true);
+
+  // Mensaje principal.
+  const char* title;
+  const char* sub;
+  if (!degraded) {
+    title = "Lista";
+    sub = "Esperando un pago";
+  } else if (!n.wifi) {
+    title = "Sin Wi-Fi";
+    sub = "Buscando red…";
+  } else if (n.lastHttp == 401) {
+    title = "Sin acceso";
+    sub = "Clave rechazada";
+  } else if (n.lastHttp == 404) {
+    title = "Sin registro";
+    sub = "Caja no registrada";
+  } else {
+    title = "Sin Pasele";
+    sub = "Reintentando…";
+  }
+  text(g, title, 118, 52, degraded ? F_MID : F_BIG, cInk());
+  text(g, sub, 118, 86, F_T, mix(hero, cInk(), 0.85f));
+
+  // Hoja con el estado.
+  sheet(g, 112);
+  const bool mqttOk = n.mqtt;
+  char wifiDetail[48];
+  if (n.wifi) snprintf(wifiDetail, sizeof wifiDetail, "%s · %s", n.ssid, quality(n.rssi));
+  else snprintf(wifiDetail, sizeof wifiDetail, "%s", n.configured ? "buscando" : "sin configurar");
+  statusRow(g, 124, 0, "Wi-Fi", wifiDetail, n.wifi ? (n.rssi > -75 ? 2 : 1) : 0, n);
+  statusRow(g, 156, 1, "Aviso en vivo", mqttOk ? "AWS IoT" : "consulta cada 3 s", mqttOk ? 2 : 1, n);
+  statusRow(g, 188, 2, "Pasele", serverOk ? "conectada" : n.lastHttp == 0 ? "sin consultar" : describePoll(n.lastHttp).c_str(), serverOk ? 2 : 0, n);
+
+  char last[64];
+  if (in.lastOpenAt > 0) {
+    struct tm lt;
+    char hhmm[8] = "--:--";
+    time_t at = in.lastOpenAt;
+    if (localtime_r(&at, &lt)) strftime(hhmm, sizeof hhmm, "%H:%M", &lt);
+    snprintf(last, sizeof last, "Última apertura %s · %u desde el arranque", hhmm, (unsigned)in.openCount);
+  } else {
+    snprintf(last, sizeof last, "Aún sin aperturas · toca para ver detalles");
+  }
+  text(g, last, 160, 229, &fonts::efontJA_12, cQuiet(), textdatum_t::middle_center);
+}
+
+void drawOpening(G* g, const UiInput& in, uint32_t t) {
+  g->fillScreen(cPaper());
+  // El amarillo se expande desde el centro.
+  const float grow = min(1.0f, (millis() - sceneSince) / 260.0f);
+  g->fillCircle(160, 112, (int)(grow * 230), cSun());
+  if (grow < 0.35f) return;
+
+  const float frac = constrain((float)in.openRemainingMs / (float)in.openHoldMs, 0.0f, 1.0f);
+  const int cx = 160, cy = 104;
+  g->fillArc(cx, cy, 66, 78, 0, 360, mix(cSun(), cInk(), 0.12f));
+  if (frac > 0.01f) {
+    const float a1 = 270 + 360 * frac;
+    g->fillArc(cx, cy, 66, 78, 270, a1 >= 630 ? 629.9f : a1, cInk());
+  }
+  char secs[8];
+  snprintf(secs, sizeof secs, "%u", (unsigned)((in.openRemainingMs + 999) / 1000));
+  text(g, secs, cx, cy - 2, F_BIG, cInk(), textdatum_t::middle_center);
+  text(g, "segundos", cx, cy + 32, F_T, mix(cSun(), cInk(), 0.8f), textdatum_t::middle_center);
+  text(g, "Caja abierta", 160, 206, F_H, cInk(), textdatum_t::middle_center);
+  text(g, "Se cierra sola", 160, 228, F_T, mix(cSun(), cInk(), 0.8f), textdatum_t::middle_center);
+  // Destellos.
+  const int ray = (int)(6 + 4 * sinf(t / 140.0f));
+  for (int i = 0; i < 8; i++) {
+    const float a = i * 0.785398f + t / 2400.0f;
+    g->drawWideLine(cx + cosf(a) * (88), cy + sinf(a) * 88, cx + cosf(a) * (88 + ray), cy + sinf(a) * (88 + ray), 1.5f, cInk());
+  }
+}
+
+struct DetailRow {
+  const char* k = "";
+  char v[64] = "";
+};
+
+void setRow(DetailRow& r, const char* k, const char* fmt, ...) __attribute__((format(printf, 3, 4)));
+void setRow(DetailRow& r, const char* k, const char* fmt, ...) {
+  r.k = k;
+  va_list ap;
+  va_start(ap, fmt);
+  vsnprintf(r.v, sizeof r.v, fmt, ap);
+  va_end(ap);
+}
+
+void drawDetails(G* g, const UiInput& in) {
+  const NetStatus& n = in.net;
+  g->fillScreen(cPaper());
+  g->fillRect(0, 0, W, 44, cBrand());
+  logo(g, 12, 8, 28, true);
+  text(g, "Detalles de la caja", 50, 22, F_B, cInk());
+  text(g, "toca para cerrar", 308, 22, &fonts::efontJA_12, mix(cBrand(), cInk(), 0.8f), textdatum_t::middle_right);
+
+  char v[64], clock[24] = "--";
+  struct tm t;
+  if (n.timeOk && getLocalTime(&t, 0)) strftime(clock, sizeof clock, "%d/%m  %H:%M:%S", &t);
+  const uint32_t up = millis() / 1000;
+  const uint32_t age = n.lastPollMs ? (millis() - n.lastPollMs) / 1000 : 0;
+
+  DetailRow rows[8];
+  if (n.wifi) setRow(rows[0], "Red", "%s  (%d dBm)", n.ssid, n.rssi);
+  else setRow(rows[0], "Red", "sin conexión");
+  setRow(rows[1], "IP", "%s", n.wifi ? n.ip : "—");
+  setRow(rows[2], "Hora", "%s", clock);
+  setRow(rows[3], "AWS IoT", "%s", n.mqtt ? "en línea" : "sin conexión");
+  if (n.lastPollMs) setRow(rows[4], "Pasele", "%s · hace %u s", describePoll(n.lastHttp).c_str(), (unsigned)age);
+  else setRow(rows[4], "Pasele", "sin consultar");
+  setRow(rows[5], "Caja", "%s", DEVICE_ID);
+  setRow(rows[6], "Versión", "v%s · encendida %u min", FW_VERSION, (unsigned)(up / 60));
+  setRow(rows[7], "Memoria", "%u KB libres", (unsigned)(ESP.getFreeHeap() / 1024));
+  (void)v;
+  for (int i = 0; i < 8; i++) {
+    const int y = 62 + i * 22;
+    text(g, rows[i].k, 16, y, F_T, cQuiet());
+    text(g, rows[i].v, 304, y, F_B, cInk(), textdatum_t::middle_right);
+    if (i < 7) g->drawFastHLine(16, y + 11, 288, cLine());
+  }
+}
+
+void setBrightness(bool dim) {
+  if (dim == dimmed) return;
+  dimmed = dim;
+  M5.Display.setBrightness(dim ? 28 : 150);
+}
+
+}  // namespace
+
+void uiBegin() {
+  M5.Display.setBrightness(150);
+  M5.Display.fillScreen(cBrand());
+  canvas.setPsram(true);
+  canvas.setColorDepth(16);
+  canvasOk = canvas.createSprite(W, H) != nullptr;
+  sceneSince = lastTouch = millis();
+}
+
+void uiWake() {
+  lastTouch = millis();
+  setBrightness(false);
+}
+
+void uiFrame(const UiInput& in) {
+  const uint32_t now = millis();
+  const NetStatus& n = in.net;
+
+  // Táctil: un toque enciende la pantalla; con ella ya encendida, abre o cierra los detalles.
+  // No hay ningún control que abra la caja: abrir solo lo decide Pasele.
+  if (M5.Touch.getCount() && M5.Touch.getDetail(0).wasPressed()) {
+    const bool wasDim = dimmed;
+    lastTouch = now;
+    setBrightness(false);
+    if (!wasDim) {
+      details = !details;
+      detailsSince = now;
+    }
+  }
+  if (details && now - detailsSince > 25000) details = false;
+
+  // Escena.
+  const bool serverOk = n.wifi && n.timeOk && n.lastHttp == 200;
+  if (!everReady && serverOk) {
+    everReady = true;
+    readySince = now;
+    M5.Speaker.tone(1800, 80);
+  }
+  const bool stale = everReady && n.lastPollMs && now - n.lastPollMs > 60000;
+  const bool bootHold = everReady && now - readySince < 700;
+  Scene next;
+  if (in.openRemainingMs > 0) next = Scene::Opening;
+  else if (details) next = Scene::Details;
+  else if (!everReady || bootHold) next = Scene::Boot;
+  else if (!n.wifi || n.lastHttp != 200 || stale) next = Scene::Degraded;
+  else next = Scene::Ready;
+  if (next != scene) {
+    scene = next;
+    sceneSince = now;
+    if (scene == Scene::Opening) setBrightness(false);
+  }
+
+  // Atenúa la pantalla tras 45 s sin tocarla, salvo que haya un problema que mostrar.
+  if (scene == Scene::Ready) setBrightness(now - lastTouch > 45000);
+  else if (scene != Scene::Details) setBrightness(false);
+
+  // Ritmo de cuadros: fluido cuando hay animación, tranquilo cuando no.
+  const uint32_t every = scene == Scene::Opening ? 33 : scene == Scene::Details ? 400 : dimmed ? 250 : 66;
+  if (now - lastFrame < every) return;
+  lastFrame = now;
+
+  G* g = canvasOk ? static_cast<G*>(&canvas) : static_cast<G*>(&M5.Display);
+  switch (scene) {
+    case Scene::Boot: drawBoot(g, in, now); break;
+    case Scene::Ready: drawReady(g, in, now, false); break;
+    case Scene::Degraded: drawReady(g, in, now, true); break;
+    case Scene::Opening: drawOpening(g, in, now); break;
+    case Scene::Details: drawDetails(g, in); break;
+  }
+  if (canvasOk) canvas.pushSprite(0, 0);
+}

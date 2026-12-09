@@ -1,0 +1,3 @@
+.pio/
+certs/
+include/secrets.h

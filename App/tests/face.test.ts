@@ -83,7 +83,7 @@ test("la persona autorizada recibe el QR y su foto no se guarda", async () => {
   assert.equal(row.faceId, "f1");
   assert.ok(!JSON.stringify(row).includes("ana"));
 
-  assert.deepEqual(await face.verifyFace({ assetId: "a", chargeId: "c", image: photo("ana") }, engine, qr.issue), { result: "matched" });
+  assert.deepEqual(await face.verifyFace({ assetId: "a", chargeId: "c", image: photo("ana") }, engine, qr.issue), { result: "matched", name: "Ana" });
   assert.equal(await assetStatus(), "awaiting_payment");
   const charge = await prisma.charge.findUniqueOrThrow({ where: { id: "c" } });
   assert.equal(charge.qrString, "000201-prueba");

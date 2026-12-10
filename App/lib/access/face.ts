@@ -28,7 +28,7 @@ export async function removeFaces(assetId: string, engine: FaceEngine) {
 }
 
 export type FaceOutcome =
-  | { result: "matched" }
+  | { result: "matched"; name: string }
   | { result: "no_match"; attemptsLeft: number }
   | { result: "no_attempts" }
   | { result: "state_changed" };
@@ -47,13 +47,20 @@ export async function verifyFace(
   const used = (await prisma.charge.findUniqueOrThrow({ where: { id: input.chargeId } })).faceAttempts;
 
   const found = new Set(await engine.search(input.image));
-  const allowed = await prisma.enrollment.findMany({ where: { assetId: input.assetId }, select: { faceId: true } });
-  if (!allowed.some((e) => found.has(e.faceId))) {
+  const allowed = await prisma.enrollment.findMany({
+    where: { assetId: input.assetId },
+    select: { faceId: true, userLabel: true },
+  });
+  const match = allowed.find((e) => found.has(e.faceId));
+  if (!match) {
     await logAccessEvent({ assetId: input.assetId, chargeId: input.chargeId, type: "face_rejected" });
     return { result: "no_match", attemptsLeft: Math.max(0, MAX_FACE_ATTEMPTS - used) };
   }
-  await logAccessEvent({ assetId: input.assetId, chargeId: input.chargeId, type: "face_matched" });
-  return (await startPayment(input.assetId, input.chargeId, issueQr)) ? { result: "matched" } : { result: "state_changed" };
+  // El nombre es el que el operador guardó al registrar ese rostro: nunca se adivina.
+  await logAccessEvent({ assetId: input.assetId, chargeId: input.chargeId, type: "face_matched", payload: { name: match.userLabel } });
+  return (await startPayment(input.assetId, input.chargeId, issueQr))
+    ? { result: "matched", name: match.userLabel }
+    : { result: "state_changed" };
 }
 
 export { FaceRejectedError };

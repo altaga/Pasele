@@ -55,7 +55,7 @@ export async function POST(req: Request, { params }: Params) {
     if (outcome.result === "no_attempts") return fail("Se agotaron los intentos. Acude con el operador.", 429);
     if (outcome.result === "state_changed") return fail("El estado del casillero cambió.", 409);
     return NextResponse.json(
-      outcome.result === "matched" ? { matched: true } : { matched: false, attemptsLeft: outcome.attemptsLeft },
+      outcome.result === "matched" ? { matched: true, name: outcome.name } : { matched: false, attemptsLeft: outcome.attemptsLeft },
     );
   } catch (err) {
     console.error("[face/verify]", err instanceof Error ? err.name : "error");

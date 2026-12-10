@@ -9,14 +9,14 @@ export function FaceGate({ assetId, onDone }: { assetId: string; onDone: () => v
   const [consent, setConsent] = useState(false);
 
   const verify = async (image: string) => {
-    const data = await send<{ matched: boolean; attemptsLeft?: number }>(
+    const data = await send<{ matched: boolean; name?: string; attemptsLeft?: number }>(
       `/api/assets/${assetId}/face/verify`,
       "POST",
       { image },
     );
     onDone();
     return data.matched
-      ? "Identidad confirmada."
+      ? `Identidad confirmada: ${data.name}.`
       : `El rostro no coincide con una persona autorizada. Intentos restantes: ${data.attemptsLeft}.`;
   };
 

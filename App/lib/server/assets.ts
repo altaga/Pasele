@@ -15,6 +15,17 @@ export async function assetView(assetId: string, viewer: string | null) {
     ? await prisma.charge.findUnique({ where: { id: asset.activeChargeId } })
     : null;
   const mine = !!charge && !!viewer && charge.holderHash === viewer;
+  // Nombre registrado del rostro que pasó la verificación de este cobro (solo lo ve su titular).
+  const matched = mine
+    ? await prisma.accessEvent.findFirst({ where: { chargeId: charge.id, type: "face_matched" }, orderBy: { createdAt: "desc" } })
+    : null;
+  let verifiedName: string | null = null;
+  try {
+    const name = matched?.payload ? (JSON.parse(matched.payload) as { name?: unknown }).name : null;
+    verifiedName = typeof name === "string" ? name : null;
+  } catch {
+    verifiedName = null;
+  }
 
   // Último pago de este titular: permite al quiosco decir si la caja llegó a abrirse.
   const paid = viewer
@@ -39,6 +50,7 @@ export async function assetView(assetId: string, viewer: string | null) {
     hasAuthorizedFace: asset._count.enrollments > 0,
     mine,
     charge: mine ? { numRef: charge.numRef, qrString: charge.qrString } : null,
+    verifiedName,
     lastPaid:
       paid && paid.paidAt
         ? { numRef: paid.numRef, paidAt: paid.paidAt.toISOString(), openedAt: opened?.createdAt.toISOString() ?? null }

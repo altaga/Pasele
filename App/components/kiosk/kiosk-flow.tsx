@@ -129,6 +129,11 @@ export function KioskFlow({ assetId, mode = "box" }: { assetId: string; mode?: "
       <Screen {...screen}>
         <Steps steps={steps} current={payStep} />
         <PageHeader title="Escanea con tu banco">Abre la app de tu banco, elige pagar con CoDi y apunta a este código.</PageHeader>
+        {asset.verifiedName ? (
+          <div role="status" className="mb-4">
+            <Status tone="ok">Identidad confirmada: {asset.verifiedName}</Status>
+          </div>
+        ) : null}
         <QrPanel value={charge.qrString} />
         <div role="status" className="mt-4 flex items-center justify-between gap-3">
           <span className="text-2xl font-bold">{price}</span>
@@ -177,7 +182,7 @@ export function KioskFlow({ assetId, mode = "box" }: { assetId: string; mode?: "
       <Screen {...screen} art={<DeliveryArt />}>
         <Steps steps={steps} current={last} />
         <PageHeader title="Pago recibido">
-          {needsFace ? "Quien recibe quedó confirmado antes del pago. " : ""}Entrega el pedido y márcalo como entregado.
+          {needsFace ? `Quien recibe quedó confirmado${asset.verifiedName ? `: ${asset.verifiedName}` : ""}. ` : ""}Entrega el pedido y márcalo como entregado.
         </PageHeader>
         <Facts items={receipt()} />
         <ActionBar error={error}>

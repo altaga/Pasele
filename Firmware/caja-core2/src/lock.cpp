@@ -46,6 +46,7 @@ RTC_NOINIT_ATTR int32_t rtcPos;
 int target = SERVO_CLOSED_DEG;  // a dónde va
 uint32_t lastStep = 0;
 uint32_t arrivedAt = 0;         // millis() al llegar; 0 = en camino
+uint32_t settleMs = SERVO_SETTLE_MS;  // cuánto se sostiene la señal al llegar antes de soltarla
 
 void savePos() {
   rtcPos = pos;
@@ -128,7 +129,7 @@ void lockFreeze() {
 }
 
 void lockBegin() {
-  // Al encender no se mueve el servo ni se activa su señal: se queda donde estaba.
+  // Antes de M5.begin() el pin ya está en bajo y trabado; aquí, con todo listo, se lleva el servo a cerrada.
   lockQuietPin();
   ledcSetup(CHANNEL, 1000000 / PERIOD_US, BITS);
   state = State::Closed;
@@ -144,6 +145,15 @@ void lockBegin() {
   savePos();
   Serial.printf("[servo] parte de %d grados%s (abierta %d, cerrada %d)\n", start, known ? "" : " (supuesto)",
                 SERVO_OPEN_DEG, SERVO_CLOSED_DEG);
+
+  // Al encender se lleva a cerrada para corregir lo que se haya movido sin señal. Si se sabe dónde quedó, baja de
+  // grado en grado; si no (arranque en frío), recibe directo el pulso de cerrada y se le da tiempo de llegar.
+  goTo(SERVO_CLOSED_DEG);
+  state = State::Closing;
+  if (pos == target) {
+    arrivedAt = millis() ? millis() : 1;
+    settleMs = known ? SERVO_SETTLE_MS : SERVO_BOOT_SETTLE_MS;
+  }
 }
 
 void lockOpen() {
@@ -171,8 +181,9 @@ void lockTick() {
       savePos();
     }
   }
-  if (state == State::Closing && pos == target && arrivedAt && now - arrivedAt >= SERVO_SETTLE_MS) {
+  if (state == State::Closing && pos == target && arrivedAt && now - arrivedAt >= settleMs) {
     release();  // sin señal no zumba ni se calienta
+    settleMs = SERVO_SETTLE_MS;
     state = State::Closed;
   }
 }

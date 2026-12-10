@@ -46,7 +46,7 @@ Con la caja armada no hace falta abrirla: basta con que la PC y la caja estén e
 - Para cambiar la contraseña, la caja todavía tiene la anterior: pon la nueva en `secrets.h` y sube una vez con
   la anterior en `PASELE_OTA_AUTH`.
 - Durante la actualización la pantalla muestra el avance, la red deja de consultar y el servo no se mueve. Al
-  terminar se reinicia sola. Si la transferencia falla, sigue el firmware anterior.
+  terminar se reinicia sola y lleva el servo a cerrada. Si la transferencia falla, sigue el firmware anterior.
 - La primera vez hay que grabar por USB un firmware que ya traiga la OTA (desde la versión 0.2.0).
 - Hay dos espacios de programa de 6.25 MB (`default_16MB.csv`); el firmware ocupa la mitad de uno.
 
@@ -103,7 +103,8 @@ la caja; manda una línea por cada toque. Es solo para diagnóstico: la versión
 - Recuerda el último ángulo en la memoria RTC (RAM que sobrevive a los reinicios por software; no escribe en la
   flash): al reiniciar, el primer pulso es ese ángulo. Tras un apagado completo supone que quedó cerrada. Si la
   calibración cambia, regresa desde donde quedó de grado en grado.
-- Al encender no se mueve. Sin señal, el pin queda en bajo y trabado por hardware (`gpio_hold_en`) desde lo
+- Al encender se lleva a cerrada (35°) para corregir lo que se haya movido sin señal: de grado en grado si sabe dónde
+  quedó; tras un arranque en frío, con un pulso directo de cerrada sostenido 0.7 s. Sin señal, el pin queda en bajo y trabado por hardware (`gpio_hold_en`) desde lo
   primero que corre del programa (un constructor, antes de `setup()`). Esa retención sobrevive a los reinicios por
   software (OTA, vigilante), así que ni el reinicio ni el gestor de arranque lo dejan flotar. Antes de reiniciar por
   OTA se suelta la señal y se traba el pin.

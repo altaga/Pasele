@@ -254,7 +254,7 @@ void drawReady(G* g, const UiInput& in, uint32_t t, bool degraded) {
   const char* sub;
   if (!degraded) {
     title = "Pasele";
-    sub = "Págame y te abro";
+    sub = "Esperando un pago";
   } else if (!n.wifi) {
     title = "Sin Wi-Fi";
     sub = "Buscando señal…";

@@ -100,7 +100,10 @@ la caja; manda una línea por cada toque. Es solo para diagnóstico: la versión
 - La señal sale del LEDC del ESP32 (sin ESP32Servo). El ancho de pulso se fija antes de conectar el pin y se
   conecta en la parte baja del ciclo: el primer pulso ya es el ángulo correcto. ESP32Servo mandaba primero 90°.
 - Se mueve de grado en grado (35 ms por grado, ~1.2 s de punta a punta) y nunca sale del rango abierta–cerrada.
-- Sin señal, el pin queda en bajo desde lo primero del arranque, nunca flotando.
+- Al encender no se mueve. Sin señal, el pin queda en bajo y trabado por hardware (`gpio_hold_en`) desde lo
+  primero que corre del programa (un constructor, antes de `setup()`). Esa retención sobrevive a los reinicios por
+  software (OTA, vigilante), así que ni el reinicio ni el gestor de arranque lo dejan flotar. Antes de reiniciar por
+  OTA se suelta la señal y se traba el pin.
 - M5Unified ya no busca pantallas ni bocinas externas en el Port A: esa búsqueda le mandaba pulsos al servo al arrancar.
-- Lo único que el firmware no controla son los milisegundos del reinicio, antes de que corra el código: ahí el pin
-  flota. Una resistencia de 10 kΩ entre la señal (amarillo) y tierra lo deja en bajo también en ese momento.
+- Lo único que el firmware no controla es un arranque en frío (sin batería ni USB): ahí el pin flota hasta que corre
+  el programa. Una resistencia de 10 kΩ entre la señal (amarillo) y tierra lo deja en bajo también en ese momento.

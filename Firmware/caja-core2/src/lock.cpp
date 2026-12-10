@@ -1,5 +1,6 @@
 #include "lock.h"
 
+#include <driver/gpio.h>
 #include <soc/ledc_struct.h>
 
 #include "config.h"
@@ -9,7 +10,10 @@
 //
 // Sin brincos: la señal se genera con el LEDC del ESP32 y el ancho de pulso se fija ANTES de conectar el pin, así
 // el primer pulso ya es el ángulo correcto. (ESP32Servo, al reconectar, mandaba primero 1500 µs = 90°.)
-// Sin señal, el pin queda en bajo, nunca flotando.
+// Sin señal, el pin queda en bajo y trabado por hardware (gpio_hold_en): la retención sobrevive a los reinicios
+// por software (OTA, vigilante, esp_restart), así que ni el reinicio ni el gestor de arranque lo dejan flotar.
+// Solo un arranque en frío (sin batería ni USB) parte con el pin flotando: eso lo resuelve una resistencia de 10 kΩ
+// a tierra en la señal.
 namespace {
 enum class State { Closed, Open, Closing, Manual };
 
@@ -27,6 +31,20 @@ int pos = SERVO_CLOSED_DEG;     // último ángulo enviado (al encender se supon
 int target = SERVO_CLOSED_DEG;  // a dónde va
 uint32_t lastStep = 0;
 uint32_t arrivedAt = 0;         // millis() al llegar; 0 = en camino
+
+// Pin en bajo y trabado. Con la retención puesta, cambiar la configuración del pin no tiene efecto.
+void holdLow() {
+  gpio_hold_dis((gpio_num_t)SERVO_PIN);
+  gpio_set_level((gpio_num_t)SERVO_PIN, 0);
+  gpio_set_direction((gpio_num_t)SERVO_PIN, GPIO_MODE_OUTPUT);
+  gpio_set_level((gpio_num_t)SERVO_PIN, 0);
+  gpio_hold_en((gpio_num_t)SERVO_PIN);
+}
+
+// Lo primero que corre del programa, antes de setup() y de cualquier librería.
+__attribute__((constructor(101))) void servoPinLowAtBoot() {
+  holdLow();
+}
 
 uint32_t dutyFor(int degrees) {
   const uint32_t us = MIN_US + (uint32_t)(MAX_US - MIN_US) * degrees / 180;
@@ -50,6 +68,7 @@ void write(int degrees) {
   const uint32_t duty = dutyFor(degrees);
   ledcWrite(CHANNEL, duty);
   if (!attached) {
+    gpio_hold_dis((gpio_num_t)SERVO_PIN);
     // El ancho ya está puesto. Además se conecta solo en la parte baja del ciclo: si se conectara a mitad de un
     // pulso, el servo vería un pulso recortado (otro ángulo) por un instante.
     waitLowPhase(duty);
@@ -63,8 +82,7 @@ void release() {
   if (!attached) return;
   ledcDetachPin(SERVO_PIN);
   attached = false;
-  pinMode(SERVO_PIN, OUTPUT);
-  digitalWrite(SERVO_PIN, LOW);  // sin pulsos y sin flotar: el servo se queda quieto
+  holdLow();  // sin pulsos y sin flotar: el servo se queda quieto
 }
 
 // Empieza a moverse hacia abierta o cerrada; cualquier otro destino se rechaza.
@@ -79,8 +97,12 @@ void goTo(int degrees) {
 }  // namespace
 
 void lockQuietPin() {
-  pinMode(SERVO_PIN, OUTPUT);
-  digitalWrite(SERVO_PIN, LOW);
+  if (!attached) holdLow();
+}
+
+void lockFreeze() {
+  // Antes de un reinicio (OTA): suelta la señal donde esté y traba el pin en bajo. El servo se queda en su lugar.
+  release();
 }
 
 void lockBegin() {

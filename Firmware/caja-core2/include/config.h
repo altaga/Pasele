@@ -16,4 +16,4 @@ constexpr uint32_t POLL_MQTT_DOWN_MS = 3000;
 constexpr uint32_t MQTT_RETRY_MS = 5000;
 constexpr uint32_t HTTP_TIMEOUT_MS = 8000;
 
-constexpr const char* FW_VERSION = "0.2.5";
+constexpr const char* FW_VERSION = "0.2.6";

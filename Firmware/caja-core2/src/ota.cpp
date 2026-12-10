@@ -1,11 +1,12 @@
 // Actualización por Wi-Fi. Mientras llega el firmware, loop() queda dentro de ArduinoOTA.handle(); la pantalla
 // sigue viva porque se dibuja en su propia tarea y la red pausa sus consultas (ver net.cpp).
-// El servo no se mueve: al reiniciar, lockBegin() tampoco lo mueve.
+// El servo no se mueve: antes del reinicio se suelta su señal y su pin queda trabado en bajo.
 #include "ota.h"
 
 #include <ArduinoOTA.h>
 #include <WiFi.h>
 
+#include "lock.h"
 #include "secrets.h"
 
 #ifndef OTA_PASSWORD
@@ -50,6 +51,7 @@ void otaHandle() {
       if (total) progress = (int)(done * 100ULL / total);
     });
     ArduinoOTA.onEnd([] {
+      lockFreeze();  // el reinicio que sigue no debe mover el servo
       progress = 100;
       Serial.println("[ota] listo, reiniciando");
     });

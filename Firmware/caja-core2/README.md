@@ -8,7 +8,7 @@ La Core2 abre la tapa con un servo cuando Pasele confirma un pago. La decisión 
 2. **Consulta firmada por HTTPS:** `POST /api/devices/<deviceId>/unlock` con firma Standard Webhooks ([contrato](../../Docs/docs/iot-caja.md)). Si hay una apertura pagada, Pasele la entrega una sola vez y la caja abre.
 3. **Red de seguridad:** si MQTT se cae, consulta cada 3 s; con MQTT conectado, cada 30 s.
 
-Garantías de la caja: valida los certificados de AWS y de Pasele (nunca `setInsecure`), solo existen dos ángulos de servo (abierta 15°, cerrada 45°); la apertura por pago queda abierta hasta un toque al botón central y el servo se suelta al terminar de cerrar.
+Garantías de la caja: valida los certificados de AWS y de Pasele (nunca `setInsecure`), solo existen dos ángulos de servo (abierta 10°, cerrada 45°); la apertura por pago queda abierta hasta un toque al botón central y el servo se suelta al terminar de cerrar.
 
 ## Cableado
 
@@ -31,8 +31,24 @@ Garantías de la caja: valida los certificados de AWS y de Pasele (nunca `setIns
 ```powershell
 $pio = "$env:USERPROFILE\.platformio\penv\Scripts\pio.exe"
 & $pio run -d Firmware/caja-core2
-& $pio run -d Firmware/caja-core2 -t upload --upload-port COM12
+& $pio run -d Firmware/caja-core2 -e m5stack-core2 -t upload --upload-port COM12   # por USB
+& $pio run -d Firmware/caja-core2 -e ota -t upload                                 # por Wi-Fi (OTA)
 ```
+
+### Actualizar por Wi-Fi (OTA)
+
+Con la caja armada no hace falta abrirla: basta con que la PC y la caja estén en la misma red.
+
+- La caja escucha en el puerto 3232 con el nombre `caja-pasele.local`. Si ese nombre no resuelve, usa la IP
+  que aparece en la pantalla de detalles: `-e ota -t upload --upload-port 192.168.x.x`.
+- Pide la contraseña `OTA_PASSWORD` de `include/secrets.h` (fuera de git, mínimo 16 caracteres). Sin ella la OTA
+  queda apagada. `scripts/ota_auth.py` la lee de ahí y quita `--debug` de espota, que la imprimiría.
+- Para cambiar la contraseña, la caja todavía tiene la anterior: pon la nueva en `secrets.h` y sube una vez con
+  la anterior en `PASELE_OTA_AUTH`.
+- Durante la actualización la pantalla muestra el avance, la red deja de consultar y el servo no se mueve. Al
+  terminar se reinicia sola. Si la transferencia falla, sigue el firmware anterior.
+- La primera vez hay que grabar por USB un firmware que ya traiga la OTA (desde la versión 0.2.0).
+- Hay dos espacios de programa de 6.25 MB (`default_16MB.csv`); el firmware ocupa la mitad de uno.
 
 ## Probar el aviso desde AWS
 
@@ -49,6 +65,8 @@ La caja consulta a Pasele al instante, pero **solo abre si hay un pago real pend
 
 - La llave del certificado y `DEVICE_SECRET` quedan en la flash sin cifrar: quien tenga la caja en la mano puede extraerlos. Para producción real habría que activar el cifrado de flash.
 - No hay sensor de tapa: Pasele no sabe si la tapa llegó a abrirse.
+- La OTA confía en la red local: quien esté en la misma red y tenga la contraseña puede instalar firmware. No hay
+  firma del binario ni vuelta atrás automática si el firmware nuevo arranca pero falla después.
 - El aviso MQTT depende de que Pasele tenga las variables `IOT_*` (ver `Docs/docs/iot-caja.md`); sin ellas la caja se entera por su consulta periódica.
 - El flujo completo (pago real, aviso, servo y tiempos) aún no está probado de punta a punta.
 
@@ -61,7 +79,16 @@ Ningún control de la pantalla abre la caja: abrir solo lo decide Pasele.
 
 ## Estructura
 
-- Núcleo 1 (`main.cpp`, `ui.cpp`, `lock.cpp`): servo, pantalla y táctil, siempre fluidos.
-- Núcleo 0 (`net.cpp`): Wi-Fi, hora, AWS IoT y consultas firmadas (`device_api.cpp`); puede bloquearse sin afectar al servo.
+- Núcleo 1 (`main.cpp`, `buttons.cpp`, `lock.cpp`, `ota.cpp`): botones, servo, llave de mantenimiento y OTA. Da una vuelta
+  cada ~5 ms y nunca espera a la pantalla ni a la red.
+- Núcleo 0: la pantalla (`ui.cpp`, tarea propia) y la red (`net.cpp`: Wi-Fi, hora, AWS IoT y consultas firmadas con
+  `device_api.cpp`). Pueden tardar sin afectar a los botones ni al servo.
+
+## Botones
+
+Los tres botones del frente son zonas táctiles. `buttons.cpp` las lee directo del táctil: cuenta desde la franja
+baja de la pantalla (y ≥ 200), aunque el dedo se deslice, y sin antirrebote. M5Unified solo contaba toques por
+debajo de la pantalla y sin movimiento, por eso a veces no respondían. Izquierdo o derecho: detalles. Central:
+cierra tras un pago y, con 5 toques seguidos (cada uno a menos de 1.5 s), es la llave de mantenimiento.
 
 Grabar desde PowerShell, no desde Git Bash (ahí se cuelga), a 115200 y con `board_upload.flash_size = 16MB`.

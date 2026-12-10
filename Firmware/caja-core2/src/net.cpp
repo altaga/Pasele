@@ -4,6 +4,7 @@
 // una apertura pagada. AWS IoT (MQTT) solo avisa "consulta ya": el mensaje no abre nada por sí mismo.
 // Si MQTT se cae, la consulta periódica sigue funcionando.
 #include "net.h"
+#include "ota.h"
 
 #include <PubSubClient.h>
 #include <WiFi.h>
@@ -93,7 +94,7 @@ void netTask(void*) {
     }
     if (wifi != (bool)lastWifiState) {
       lastWifiState = wifi;
-      Serial.printf("[wifi] %s\n", wifi ? (String("conectado a ") + WiFi.SSID()).c_str() : "desconectado");
+      Serial.printf("[wifi] %s\n", wifi ? (String("conectado a ") + WiFi.SSID() + " (" + WiFi.localIP().toString() + ")").c_str() : "desconectado");
     }
 
     static bool hadTime = false;
@@ -102,7 +103,8 @@ void netTask(void*) {
       Serial.println("[hora] sincronizada");
     }
 
-    if (wifi && timeOk()) {
+    // Durante una actualización OTA no se consulta: el ancho de banda y la memoria son para el firmware nuevo.
+    if (wifi && timeOk() && otaProgress() < 0) {
       const uint32_t now = millis();
       if (!mqtt.connected() && now - lastMqttTry > MQTT_RETRY_MS) connectMqtt();
       mqtt.loop();

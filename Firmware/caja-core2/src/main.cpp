@@ -6,8 +6,10 @@
 #include <time.h>
 
 #include "config.h"
+#include "buttons.h"
 #include "lock.h"
 #include "net.h"
+#include "ota.h"
 #include "ui.h"
 
 namespace {
@@ -28,7 +30,7 @@ void setup() {
   netBegin();
 }
 
-// Prueba de banco por el cable USB: "servo 15" abre (queda abierta hasta un toque al botón central). Otros ángulos se ignoran.
+// Prueba de banco por el cable USB: "servo 10" abre (queda abierta hasta un toque al botón central). Otros ángulos se ignoran.
 // Solo funciona con acceso físico al puerto serie; no existe por red.
 void serialTest() {
   static String line;
@@ -50,7 +52,7 @@ void serialTest() {
 // Llave de mantenimiento: 5 toques seguidos al botón central (cada uno a menos de 1.5 s del anterior).
 void maintenanceKey() {
   // Abierta por un pago: un solo toque al botón central la cierra.
-  if (lockIsHeld() && M5.BtnB.wasPressed()) {
+  if (lockIsHeld() && buttonTapped(Front::Center)) {
     lockClose();
     M5.Speaker.tone(1400, 160);
     uiWake();
@@ -61,7 +63,7 @@ void maintenanceKey() {
   static uint32_t lastTap = 0;
   const uint32_t now = millis();
   if (taps && now - lastTap > 1500) taps = 0;
-  if (!M5.BtnB.wasPressed()) return;
+  if (!buttonTapped(Front::Center)) return;
   taps++;
   lastTap = now;
   if (taps < 5) {
@@ -90,7 +92,9 @@ void loopTiming() {
 
 void loop() {
   loopTiming();
+  otaHandle();
   M5.update();
+  buttonsUpdate();
   serialTest();
   maintenanceKey();
 

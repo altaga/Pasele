@@ -10,6 +10,8 @@
 #include "config.h"
 #include "device_api.h"
 #include "secrets.h"
+#include "ota.h"
+#include "buttons.h"
 #include <esp_system.h>
 
 namespace {
@@ -340,6 +342,19 @@ void setRow(DetailRow& r, const char* k, const char* fmt, ...) {
   va_end(ap);
 }
 
+// Actualización por Wi-Fi: barra de avance. No hay que tocar nada; al terminar se reinicia sola.
+void drawUpdate(G* g, int pct) {
+  g->fillScreen(cBrand());
+  logo(g, 20, 18, 40, true);
+  text(g, "pasele", 70, 38, F_H, cInk());
+  text(g, "Actualizando", 160, 104, F_MID, cInk(), textdatum_t::middle_center);
+  g->fillRoundRect(40, 140, 240, 16, 8, cWhite());
+  if (pct > 0) g->fillRoundRect(40, 140, 240 * pct / 100, 16, 8, cInk());
+  char line[32];
+  snprintf(line, sizeof line, "%d%% · no la desconectes", pct);
+  text(g, line, 160, 182, F_T, cInk(), textdatum_t::middle_center);
+}
+
 void drawDetails(G* g, const UiInput& in) {
   const NetStatus& n = in.net;
   g->fillScreen(cPaper());
@@ -363,7 +378,7 @@ void drawDetails(G* g, const UiInput& in) {
   if (n.lastPollMs) setRow(rows[4], "Pasele", "%s · hace %u s", describePoll(n.lastHttp).c_str(), (unsigned)age);
   else setRow(rows[4], "Pasele", "sin consultar");
   setRow(rows[5], "Caja", "%s", DEVICE_ID);
-  setRow(rows[6], "Versión", "v%s · encendida %u min", FW_VERSION, (unsigned)(up / 60));
+  setRow(rows[6], "Versión", "v%s%s · %u min", FW_VERSION, otaEnabled() ? " · OTA" : "", (unsigned)(up / 60));
   setRow(rows[7], "Memoria", "%u KB libres", (unsigned)(ESP.getFreeHeap() / 1024));
   if (power.level >= 0) setRow(rows[8], "Batería", "%d%% · %.2f V%s", power.level, power.volts, power.charging ? " · cargando" : "");
   else setRow(rows[8], "Batería", "sin lectura");
@@ -394,6 +409,15 @@ void renderTask(void*) {
     in = shared;
     xSemaphoreGive(inputGuard);
     const NetStatus& n = in.net;
+
+    const int ota = otaProgress();
+    if (ota >= 0) {
+      G* g = canvasOk ? static_cast<G*>(&canvas) : static_cast<G*>(&M5.Display);
+      drawUpdate(g, ota);
+      if (canvasOk) canvas.pushSprite(0, 0);
+      vTaskDelay(pdMS_TO_TICKS(150));
+      continue;
+    }
 
     const bool stale = everReady && n.lastPollMs && now - n.lastPollMs > 60000;
     const bool bootHold = everReady && now - readySince < 700;
@@ -439,8 +463,8 @@ void uiBegin() {
   canvasOk = canvas.createSprite(W, H) != nullptr;
   sceneSince = lastTouch = millis();
   inputGuard = xSemaphoreCreateMutex();
-  // Mismo núcleo que loop() y misma prioridad: FreeRTOS reparte el tiempo y loop() nunca espera un cuadro.
-  xTaskCreatePinnedToCore(renderTask, "pantalla", 8192, nullptr, 1, nullptr, 1);
+  // Núcleo 0, junto a la red: el núcleo 1 queda solo para loop() (botones, servo, llave), que nunca espera un cuadro.
+  xTaskCreatePinnedToCore(renderTask, "pantalla", 8192, nullptr, 1, nullptr, 0);
 }
 
 void uiWake() {
@@ -455,11 +479,8 @@ void uiFrame(const UiInput& in) {
 
   readPower(now);  // I2C: se queda en esta tarea, la misma que lee el táctil
 
-  // Botones izquierdo (A) y derecho (C): alternan los detalles. El central (B) es la llave de mantenimiento.
-  // Antirrebote: un segundo pulso a menos de 350 ms se ignora.
-  static uint32_t lastToggle = 0;
-  if ((M5.BtnA.wasPressed() || M5.BtnC.wasPressed()) && now - lastToggle > 350) {
-    lastToggle = now;
+  // Botones izquierdo y derecho: alternan los detalles, sin antirrebote. El central es la llave de mantenimiento.
+  if (buttonTapped(Front::Left) || buttonTapped(Front::Right)) {
     lastTouch = now;
     details = !details;
     detailsSince = now;

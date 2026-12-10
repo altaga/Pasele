@@ -8,7 +8,7 @@ La Core2 abre la tapa con un servo cuando Pasele confirma un pago. La decisión 
 2. **Consulta firmada por HTTPS:** `POST /api/devices/<deviceId>/unlock` con firma Standard Webhooks ([contrato](../../Docs/docs/iot-caja.md)). Si hay una apertura pagada, Pasele la entrega una sola vez y la caja abre.
 3. **Red de seguridad:** si MQTT se cae, consulta cada 3 s; con MQTT conectado, cada 30 s.
 
-Garantías de la caja: valida los certificados de AWS y de Pasele (nunca `setInsecure`), el servo solo va a dos posiciones (abierta 12°, cerrada 45°), de grado en grado (~1.2 s) para no jalar picos de corriente y sin salir de ese rango; la apertura por pago queda abierta hasta un toque al botón central y el servo se suelta al terminar de cerrar.
+Garantías de la caja: valida los certificados de AWS y de Pasele (nunca `setInsecure`), el servo solo va a dos posiciones (abierta 12°, cerrada 35°), de grado en grado (35 ms por grado) para no jalar picos de corriente y sin salir de ese rango; la apertura por pago queda abierta hasta un toque al botón central y el servo se suelta al terminar de cerrar.
 
 ## Cableado
 
@@ -99,7 +99,10 @@ la caja; manda una línea por cada toque. Es solo para diagnóstico: la versión
 
 - La señal sale del LEDC del ESP32 (sin ESP32Servo). El ancho de pulso se fija antes de conectar el pin y se
   conecta en la parte baja del ciclo: el primer pulso ya es el ángulo correcto. ESP32Servo mandaba primero 90°.
-- Se mueve de grado en grado (35 ms por grado, ~1.2 s de punta a punta) y nunca sale del rango abierta–cerrada.
+- Se mueve de grado en grado (35 ms por grado) y nunca sale del rango abierta–cerrada.
+- Recuerda el último ángulo en la memoria RTC (RAM que sobrevive a los reinicios por software; no escribe en la
+  flash): al reiniciar, el primer pulso es ese ángulo. Tras un apagado completo supone que quedó cerrada. Si la
+  calibración cambia, regresa desde donde quedó de grado en grado.
 - Al encender no se mueve. Sin señal, el pin queda en bajo y trabado por hardware (`gpio_hold_en`) desde lo
   primero que corre del programa (un constructor, antes de `setup()`). Esa retención sobrevive a los reinicios por
   software (OTA, vigilante), así que ni el reinicio ni el gestor de arranque lo dejan flotar. Antes de reiniciar por

@@ -3,8 +3,11 @@
 
 // Servo (chapa). Aliméntalo con una fuente de 5 V aparte y une su tierra con la de la Core2.
 constexpr int SERVO_PIN = 33;  // Port A (Grove), cable amarillo
-constexpr int SERVO_CLOSED_DEG = 45;  // calibrado: cerrada
+constexpr int SERVO_CLOSED_DEG = 35;  // calibrado: cerrada
 constexpr int SERVO_OPEN_DEG = 12;    // calibrado: abierta. Nunca sale del rango entre abierta y cerrada
+// Las versiones 0.2.6 y anteriores cerraban en 45°. Al actualizar desde ellas (reinicio por software sin registro en
+// la memoria RTC) se supone que el servo está ahí, para que el primer movimiento no brinque.
+constexpr int SERVO_LEGACY_CLOSED_DEG = 45;
 constexpr uint32_t SERVO_STEP_MS = 35;      // 1° cada 35 ms: ~1.2 s de punta a punta, sin picos de corriente
 constexpr uint32_t SERVO_SETTLE_MS = 300;   // margen al llegar antes de soltar la señal
 
@@ -16,4 +19,4 @@ constexpr uint32_t POLL_MQTT_DOWN_MS = 3000;
 constexpr uint32_t MQTT_RETRY_MS = 5000;
 constexpr uint32_t HTTP_TIMEOUT_MS = 8000;
 
-constexpr const char* FW_VERSION = "0.2.6";
+constexpr const char* FW_VERSION = "0.2.7";

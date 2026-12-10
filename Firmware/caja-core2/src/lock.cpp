@@ -1,5 +1,7 @@
 #include "lock.h"
 
+#include <esp_attr.h>
+#include <esp_system.h>
 #include <driver/gpio.h>
 #include <soc/ledc_struct.h>
 
@@ -7,6 +9,10 @@
 
 // El servo va de una posición a otra de grado en grado (SERVO_STEP_MS por grado) para no jalar un pico de
 // corriente al arrancar. Los destinos solo pueden ser abierta o cerrada, y el recorrido nunca sale de ese rango.
+// El último ángulo enviado se guarda en la memoria RTC (RAM que sobrevive a los reinicios por software y no se
+// desgasta; no se escribe nada en la flash). Al reiniciar, el primer pulso es ese ángulo. Tras un apagado completo
+// no hay registro y se supone cerrada. Si el ángulo quedó fuera del rango (por ejemplo, al cambiar la calibración),
+// el rango se amplía solo para regresar de grado en grado hasta abierta o cerrada; nunca para ir hacia afuera.
 //
 // Sin brincos: la señal se genera con el LEDC del ESP32 y el ancho de pulso se fija ANTES de conectar el pin, así
 // el primer pulso ya es el ángulo correcto. (ESP32Servo, al reconectar, mandaba primero 1500 µs = 90°.)
@@ -27,10 +33,21 @@ constexpr int MIN_US = 500, MAX_US = 2400;  // mismo mapeo que antes: 0° = 500 
 
 bool attached = false;
 State state = State::Closed;
-int pos = SERVO_CLOSED_DEG;     // último ángulo enviado (al encender se supone cerrada)
+int lowLimit = LOW_DEG, highLimit = HIGH_DEG;  // rango permitido ahora mismo (ver arriba)
+int pos = SERVO_CLOSED_DEG;     // último ángulo enviado (al encender: el de la memoria RTC)
+
+// Memoria RTC: no se borra en un reinicio por software. La marca distingue un registro válido de basura.
+constexpr uint32_t RTC_MARK = 0x5E5A0C1A;
+RTC_NOINIT_ATTR uint32_t rtcMark;
+RTC_NOINIT_ATTR int32_t rtcPos;
 int target = SERVO_CLOSED_DEG;  // a dónde va
 uint32_t lastStep = 0;
 uint32_t arrivedAt = 0;         // millis() al llegar; 0 = en camino
+
+void savePos() {
+  rtcPos = pos;
+  rtcMark = RTC_MARK ^ (uint32_t)pos;
+}
 
 // Pin en bajo y trabado. Con la retención puesta, cambiar la configuración del pin no tiene efecto.
 void holdLow() {
@@ -64,9 +81,11 @@ void waitLowPhase(uint32_t duty) {
 }
 
 void write(int degrees) {
-  if (degrees < LOW_DEG || degrees > HIGH_DEG) return;  // fuera del rango permitido: nunca
+  if (degrees < lowLimit || degrees > highLimit) return;  // fuera del rango permitido: nunca
   const uint32_t duty = dutyFor(degrees);
   ledcWrite(CHANNEL, duty);
+  pos = degrees;
+  savePos();
   if (!attached) {
     gpio_hold_dis((gpio_num_t)SERVO_PIN);
     // El ancho ya está puesto. Además se conecta solo en la parte baja del ciclo: si se conectara a mitad de un
@@ -75,7 +94,6 @@ void write(int degrees) {
     ledcAttachPin(SERVO_PIN, CHANNEL);
     attached = true;
   }
-  pos = degrees;
 }
 
 void release() {
@@ -83,6 +101,7 @@ void release() {
   ledcDetachPin(SERVO_PIN);
   attached = false;
   holdLow();  // sin pulsos y sin flotar: el servo se queda quieto
+  savePos();
 }
 
 // Empieza a moverse hacia abierta o cerrada; cualquier otro destino se rechaza.
@@ -110,7 +129,18 @@ void lockBegin() {
   lockQuietPin();
   ledcSetup(CHANNEL, 1000000 / PERIOD_US, BITS);
   state = State::Closed;
-  pos = target = SERVO_CLOSED_DEG;
+  const bool known = rtcMark == (RTC_MARK ^ (uint32_t)rtcPos) && rtcPos >= 0 && rtcPos <= 180;
+  const esp_reset_reason_t why = esp_reset_reason();
+  int start;
+  if (known) start = rtcPos;
+  else if (why == ESP_RST_POWERON || why == ESP_RST_BROWNOUT) start = SERVO_CLOSED_DEG;  // apagado completo
+  else start = SERVO_LEGACY_CLOSED_DEG;  // reinicio por software sin registro: viene de una versión anterior
+  pos = target = start;
+  lowLimit = start < LOW_DEG ? start : LOW_DEG;
+  highLimit = start > HIGH_DEG ? start : HIGH_DEG;
+  savePos();
+  Serial.printf("[servo] parte de %d grados%s (abierta %d, cerrada %d)\n", start, known ? "" : " (supuesto)",
+                SERVO_OPEN_DEG, SERVO_CLOSED_DEG);
 }
 
 void lockOpen() {
@@ -131,7 +161,12 @@ void lockTick() {
   if (pos != target && now - lastStep >= SERVO_STEP_MS) {
     lastStep = now;
     write(pos + (target > pos ? 1 : -1));
-    if (pos == target) arrivedAt = now ? now : 1;
+    if (pos == target) {
+      arrivedAt = now ? now : 1;
+      lowLimit = LOW_DEG;  // ya está en abierta o cerrada: el rango vuelve a ser solo ese
+      highLimit = HIGH_DEG;
+      savePos();
+    }
   }
   if (state == State::Closing && pos == target && arrivedAt && now - arrivedAt >= SERVO_SETTLE_MS) {
     release();  // sin señal no zumba ni se calienta

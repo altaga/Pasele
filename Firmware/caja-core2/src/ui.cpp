@@ -235,12 +235,7 @@ void drawReady(G* g, const UiInput& in, uint32_t t, bool degraded) {
   // Solo la hora arriba: el logo grande ya es la marca.
   char clock[8];
   clockText(clock, sizeof clock, n.timeOk);
-  text(g, clock, 306, 22, F_B, cInk(), textdatum_t::middle_right);
-  if (power.level >= 0) {
-    char bat[12];
-    snprintf(bat, sizeof bat, "%s%d%%", power.charging ? "+" : "", power.level);
-    text(g, bat, 250, 22, F_T, power.level < 20 && !power.charging ? cBad() : cInk(), textdatum_t::middle_right);
-  }
+  text(g, clock, 228, 22, F_B, cInk(), textdatum_t::middle_right);  // la esquina es de la batería
 
   // Logo grande con un halo que respira.
   const float breath = (sinf(t / 520.0f) + 1) * 0.5f;
@@ -342,6 +337,31 @@ void setRow(DetailRow& r, const char* k, const char* fmt, ...) {
   va_end(ap);
 }
 
+// Batería en la esquina superior derecha, en todas las pantallas: pila con su nivel y el porcentaje.
+// Roja abajo de 20 % sin cargar; con un rayo mientras carga.
+void drawBattery(G* g) {
+  if (power.level < 0) return;
+  const int level = power.level > 100 ? 100 : power.level;
+  const bool low = level < 20 && !power.charging;
+  const uint16_t ink = low ? cBad() : cInk();
+  constexpr int bx = 284, by = 15, bw = 24, bh = 13;  // cuerpo de la pila
+  g->fillRoundRect(bx - 2, by - 2, bw + 7, bh + 4, 4, cWhite());  // base clara: se lee sobre cualquier fondo
+  g->drawRoundRect(bx, by, bw, bh, 3, ink);
+  g->fillRect(bx + bw, by + 4, 2, bh - 8, ink);  // borne
+  const int fill = (bw - 4) * level / 100;
+  if (fill > 0) g->fillRect(bx + 2, by + 2, fill, bh - 4, ink);
+  if (power.charging) {  // rayo sobre la pila
+    const int cx = bx + bw / 2, cy = by + bh / 2;
+    g->fillTriangle(cx + 1, cy - 6, cx - 4, cy + 1, cx, cy + 1, cSun());
+    g->fillTriangle(cx - 1, cy + 6, cx + 4, cy - 1, cx, cy - 1, cSun());
+  }
+  char pct[8];
+  snprintf(pct, sizeof pct, "%d%%", level);
+  const int tw = g->textWidth(pct, F_B);
+  g->fillRoundRect(bx - 8 - tw, by - 2, tw + 6, bh + 4, 4, cWhite());
+  text(g, pct, bx - 5, by + bh / 2, F_B, ink, textdatum_t::middle_right);
+}
+
 // Actualización por Wi-Fi: barra de avance. No hay que tocar nada; al terminar se reinicia sola.
 void drawUpdate(G* g, int pct) {
   g->fillScreen(cBrand());
@@ -361,7 +381,7 @@ void drawDetails(G* g, const UiInput& in) {
   g->fillRect(0, 0, W, 44, cBrand());
   logo(g, 12, 8, 28, true);
   text(g, "Detalles de la caja", 50, 22, F_B, cInk());
-  text(g, "izq. o der. para cerrar", 308, 22, &fonts::efontJA_12, mix(cBrand(), cInk(), 0.8f), textdatum_t::middle_right);
+  text(g, "izq. o der. para cerrar", 160, 232, &fonts::efontJA_12, cQuiet(), textdatum_t::middle_center);
 
   char v[64], clock[24] = "--";
   struct tm t;
@@ -414,6 +434,7 @@ void renderTask(void*) {
     if (ota >= 0) {
       G* g = canvasOk ? static_cast<G*>(&canvas) : static_cast<G*>(&M5.Display);
       drawUpdate(g, ota);
+      drawBattery(g);
       if (canvasOk) canvas.pushSprite(0, 0);
       vTaskDelay(pdMS_TO_TICKS(150));
       continue;
@@ -446,6 +467,7 @@ void renderTask(void*) {
         case Scene::Opening: drawOpening(g, in, now); break;
         case Scene::Details: drawDetails(g, in); break;
       }
+      drawBattery(g);
       if (canvasOk) canvas.pushSprite(0, 0);
     }
     vTaskDelay(pdMS_TO_TICKS(10));

@@ -10,6 +10,7 @@
 #include "config.h"
 #include "device_api.h"
 #include "secrets.h"
+#include <esp_system.h>
 
 namespace {
 
@@ -51,6 +52,38 @@ uint32_t readySince = 0;
 bool details = false;
 uint32_t detailsSince = 0;
 uint32_t lastTouch = 0, lastFrame = 0;
+
+// ---- Diagnóstico ------------------------------------------------------------------------------
+struct Power {
+  int level = -1;  // % de batería; -1 sin lectura
+  bool charging = false;
+  float volts = 0;
+} power;
+uint32_t lastPowerRead = 0;
+const char* resetText = "";
+
+const char* describeReset(esp_reset_reason_t r) {
+  switch (r) {
+    case ESP_RST_POWERON: return "encendido";
+    case ESP_RST_BROWNOUT: return "caída de voltaje";
+    case ESP_RST_PANIC: return "error del programa";
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT: return "vigilante (bloqueo)";
+    case ESP_RST_SW: return "por software";
+    case ESP_RST_EXT: return "botón de reset";
+    case ESP_RST_DEEPSLEEP: return "salida de reposo";
+    default: return "desconocido";
+  }
+}
+
+void readPower(uint32_t now) {
+  if (lastPowerRead && now - lastPowerRead < 2000) return;
+  lastPowerRead = now;
+  power.level = M5.Power.getBatteryLevel();
+  power.charging = M5.Power.isCharging() == m5::Power_Class::is_charging_t::is_charging;
+  power.volts = M5.Power.getBatteryVoltage() / 1000.0f;
+}
 
 // ---- Piezas ----------------------------------------------------------------------------------
 
@@ -201,6 +234,11 @@ void drawReady(G* g, const UiInput& in, uint32_t t, bool degraded) {
   char clock[8];
   clockText(clock, sizeof clock, n.timeOk);
   text(g, clock, 306, 22, F_B, cInk(), textdatum_t::middle_right);
+  if (power.level >= 0) {
+    char bat[12];
+    snprintf(bat, sizeof bat, "%s%d%%", power.charging ? "+" : "", power.level);
+    text(g, bat, 250, 22, F_T, power.level < 20 && !power.charging ? cBad() : cInk(), textdatum_t::middle_right);
+  }
 
   // Logo grande con un halo que respira.
   const float breath = (sinf(t / 520.0f) + 1) * 0.5f;
@@ -316,7 +354,7 @@ void drawDetails(G* g, const UiInput& in) {
   const uint32_t up = millis() / 1000;
   const uint32_t age = n.lastPollMs ? (millis() - n.lastPollMs) / 1000 : 0;
 
-  DetailRow rows[8];
+  DetailRow rows[10];
   if (n.wifi) setRow(rows[0], "Red", "%s  (%d dBm)", n.ssid, n.rssi);
   else setRow(rows[0], "Red", "sin conexión");
   setRow(rows[1], "IP", "%s", n.wifi ? n.ip : "—");
@@ -327,36 +365,97 @@ void drawDetails(G* g, const UiInput& in) {
   setRow(rows[5], "Caja", "%s", DEVICE_ID);
   setRow(rows[6], "Versión", "v%s · encendida %u min", FW_VERSION, (unsigned)(up / 60));
   setRow(rows[7], "Memoria", "%u KB libres", (unsigned)(ESP.getFreeHeap() / 1024));
+  if (power.level >= 0) setRow(rows[8], "Batería", "%d%% · %.2f V%s", power.level, power.volts, power.charging ? " · cargando" : "");
+  else setRow(rows[8], "Batería", "sin lectura");
+  setRow(rows[9], "Último reinicio", "%s", resetText);
   (void)v;
-  for (int i = 0; i < 8; i++) {
-    const int y = 62 + i * 22;
+  for (int i = 0; i < 10; i++) {
+    const int y = 56 + i * 18;
     text(g, rows[i].k, 16, y, F_T, cQuiet());
     text(g, rows[i].v, 304, y, F_B, cInk(), textdatum_t::middle_right);
-    if (i < 7) g->drawFastHLine(16, y + 11, 288, cLine());
+    if (i < 9) g->drawFastHLine(16, y + 9, 288, cLine());
   }
 }
 
 }  // namespace
 
+// La pantalla se dibuja en su propia tarea: dibujar un cuadro tarda decenas de ms (lienzo en PSRAM + SPI)
+// y, si lo hiciera loop(), los toques cortos en los botones se perderían.
+namespace {
+SemaphoreHandle_t inputGuard;
+UiInput shared;
+volatile bool forceFrame = false;
+
+void renderTask(void*) {
+  for (;;) {
+    const uint32_t now = millis();
+    UiInput in;
+    xSemaphoreTake(inputGuard, portMAX_DELAY);
+    in = shared;
+    xSemaphoreGive(inputGuard);
+    const NetStatus& n = in.net;
+
+    const bool stale = everReady && n.lastPollMs && now - n.lastPollMs > 60000;
+    const bool bootHold = everReady && now - readySince < 700;
+    Scene next;
+    if (in.paidOpen || in.manualOpen) next = Scene::Opening;
+    else if (details) next = Scene::Details;
+    else if (!everReady || bootHold) next = Scene::Boot;
+    else if (!n.wifi || n.lastHttp != 200 || stale) next = Scene::Degraded;
+    else next = Scene::Ready;
+    if (next != scene) {
+      scene = next;
+      sceneSince = now;
+      forceFrame = true;
+    }
+
+    // Ritmo de cuadros: fluido cuando hay animación, tranquilo cuando no.
+    const uint32_t every = scene == Scene::Opening ? 33 : scene == Scene::Details ? 400 : scene == Scene::Boot ? 66 : 150;
+    if (forceFrame || now - lastFrame >= every) {
+      forceFrame = false;
+      lastFrame = now;
+      G* g = canvasOk ? static_cast<G*>(&canvas) : static_cast<G*>(&M5.Display);
+      switch (scene) {
+        case Scene::Boot: drawBoot(g, in, now); break;
+        case Scene::Ready: drawReady(g, in, now, false); break;
+        case Scene::Degraded: drawReady(g, in, now, true); break;
+        case Scene::Opening: drawOpening(g, in, now); break;
+        case Scene::Details: drawDetails(g, in); break;
+      }
+      if (canvasOk) canvas.pushSprite(0, 0);
+    }
+    vTaskDelay(pdMS_TO_TICKS(10));
+  }
+}
+}  // namespace
+
 void uiBegin() {
+  resetText = describeReset(esp_reset_reason());
+  Serial.printf("[caja] ultimo reinicio: %s\n", resetText);
   M5.Display.setBrightness(150);
   M5.Display.fillScreen(cBrand());
   canvas.setPsram(true);
   canvas.setColorDepth(16);
   canvasOk = canvas.createSprite(W, H) != nullptr;
   sceneSince = lastTouch = millis();
+  inputGuard = xSemaphoreCreateMutex();
+  // Mismo núcleo que loop() y misma prioridad: FreeRTOS reparte el tiempo y loop() nunca espera un cuadro.
+  xTaskCreatePinnedToCore(renderTask, "pantalla", 8192, nullptr, 1, nullptr, 1);
 }
 
 void uiWake() {
   lastTouch = millis();
+  forceFrame = true;
 }
 
+// Se llama desde loop() en cada vuelta: solo lee botones y batería y entrega el estado a la pantalla.
 void uiFrame(const UiInput& in) {
   const uint32_t now = millis();
   const NetStatus& n = in.net;
 
-  // Botones izquierdo (A) y derecho (C): alternan los detalles. El central (B) es la llave de mantenimiento
-  // y la pantalla táctil no hace nada. No hay ningún control que abra la caja desde aquí.
+  readPower(now);  // I2C: se queda en esta tarea, la misma que lee el táctil
+
+  // Botones izquierdo (A) y derecho (C): alternan los detalles. El central (B) es la llave de mantenimiento.
   // Antirrebote: un segundo pulso a menos de 350 ms se ignora.
   static uint32_t lastToggle = 0;
   if ((M5.BtnA.wasPressed() || M5.BtnC.wasPressed()) && now - lastToggle > 350) {
@@ -364,43 +463,18 @@ void uiFrame(const UiInput& in) {
     lastTouch = now;
     details = !details;
     detailsSince = now;
+    forceFrame = true;
   }
   if (details && now - detailsSince > 25000) details = false;
 
-  // Escena.
   const bool serverOk = n.wifi && n.timeOk && n.lastHttp == 200;
   if (!everReady && serverOk) {
     everReady = true;
     readySince = now;
     M5.Speaker.tone(1800, 80);
   }
-  const bool stale = everReady && n.lastPollMs && now - n.lastPollMs > 60000;
-  const bool bootHold = everReady && now - readySince < 700;
-  Scene next;
-  if (in.paidOpen || in.manualOpen) next = Scene::Opening;
-  else if (details) next = Scene::Details;
-  else if (!everReady || bootHold) next = Scene::Boot;
-  else if (!n.wifi || n.lastHttp != 200 || stale) next = Scene::Degraded;
-  else next = Scene::Ready;
-  if (next != scene) {
-    scene = next;
-    sceneSince = now;
-  }
 
-  // El brillo es fijo: la pantalla nunca se atenúa sola.
-
-  // Ritmo de cuadros: fluido cuando hay animación, tranquilo cuando no.
-  const uint32_t every = scene == Scene::Opening ? 33 : scene == Scene::Details ? 400 : 66;
-  if (now - lastFrame < every) return;
-  lastFrame = now;
-
-  G* g = canvasOk ? static_cast<G*>(&canvas) : static_cast<G*>(&M5.Display);
-  switch (scene) {
-    case Scene::Boot: drawBoot(g, in, now); break;
-    case Scene::Ready: drawReady(g, in, now, false); break;
-    case Scene::Degraded: drawReady(g, in, now, true); break;
-    case Scene::Opening: drawOpening(g, in, now); break;
-    case Scene::Details: drawDetails(g, in); break;
-  }
-  if (canvasOk) canvas.pushSprite(0, 0);
+  xSemaphoreTake(inputGuard, portMAX_DELAY);
+  shared = in;
+  xSemaphoreGive(inputGuard);
 }

@@ -75,7 +75,21 @@ void maintenanceKey() {
   Serial.printf("[caja] llave de mantenimiento: %s\n", lockIsManual() ? "abierta" : "cerrando");
 }
 
+// Diagnóstico: peor tiempo entre dos vueltas de loop() (si sube, los botones pueden perder toques).
+void loopTiming() {
+  static uint32_t last = 0, worst = 0, report = 0;
+  const uint32_t now = millis();
+  if (last && now - last > worst) worst = now - last;
+  last = now;
+  if (now - report >= 10000) {
+    report = now;
+    Serial.printf("[diag] lazo: peor %u ms en 10 s\n", (unsigned)worst);
+    worst = 0;
+  }
+}
+
 void loop() {
+  loopTiming();
   M5.update();
   serialTest();
   maintenanceKey();
@@ -104,5 +118,5 @@ void loop() {
   in.openCount = openCount;
   in.lastOpenAt = lastOpenAt;
   uiFrame(in);
-  delay(5);
+  delay(4);
 }

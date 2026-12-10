@@ -27,7 +27,7 @@ void setup() {
   cfg.external_speaker_value = 0;
   cfg.external_imu = false;
   cfg.external_rtc = false;
-  cfg.output_power = false;  // el servo no recibe corriente hasta que se mueve (ver lock.cpp)
+  // output_power queda encendido: el servo recibe corriente una sola vez, aquí, con su señal trabada en bajo.
   M5.begin(cfg);
   lockQuietPin();
   Serial.printf("[caja] PMIC %s\n", M5.Power.getType() == m5::Power_Class::pmic_axp2101 ? "AXP2101 (Core2 v1.1)"

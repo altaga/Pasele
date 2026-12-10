@@ -108,8 +108,7 @@ la caja; manda una línea por cada toque. Es solo para diagnóstico: la versión
   software (OTA, vigilante), así que ni el reinicio ni el gestor de arranque lo dejan flotar. Antes de reiniciar por
   OTA se suelta la señal y se traba el pin.
 - M5Unified ya no busca pantallas ni bocinas externas en el Port A: esa búsqueda le mandaba pulsos al servo al arrancar.
-- Corriente solo al usarlo: los 5 V del Port A se apagan desde `M5.begin()` y se encienden solo para mover el servo o
-  mantener la caja abierta (primero la señal en el ángulo donde quedó, luego la corriente). Sin corriente, el ruido
-  del cable no lo mueve. Con el USB conectado, la Core2 v1.1 sigue pasando 5 V al Port A aunque la salida esté apagada.
+- Los 5 V del Port A quedan siempre encendidos. Apagarlos entre movimientos se probó (0.2.9) y el pico al volver
+  a encenderlos (elevador + servo) reiniciaba la Core2.
 - Lo único que el firmware no controla es un arranque en frío (sin batería ni USB): ahí el pin flota hasta que corre
   el programa. Una resistencia de 10 kΩ entre la señal (amarillo) y tierra lo deja en bajo también en ese momento.

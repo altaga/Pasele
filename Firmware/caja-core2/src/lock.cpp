@@ -1,6 +1,5 @@
 #include "lock.h"
 
-#include <M5Unified.h>
 #include <esp_attr.h>
 #include <esp_system.h>
 #include <driver/gpio.h>
@@ -22,10 +21,8 @@
 // Solo un arranque en frío (sin batería ni USB) parte con el pin flotando: eso lo resuelve una resistencia de 10 kΩ
 // a tierra en la señal.
 //
-// Corriente solo al usarlo: los 5 V del Port A se apagan desde el arranque y se encienden solo para mover el servo o
-// mantener la caja abierta. Primero se conecta la señal en el ángulo donde quedó y después llega la corriente: al
-// encender, el servo ya tiene la orden de quedarse donde está. Sin corriente, el ruido del cable no lo mueve.
-// Con el USB conectado, la Core2 v1.1 sigue pasando sus 5 V al Port A aunque la salida esté apagada.
+// Los 5 V del Port A quedan siempre encendidos: apagarlos y encenderlos para cada movimiento hacía un pico de
+// corriente (elevador + servo) que reiniciaba la Core2.
 namespace {
 enum class State { Closed, Open, Closing, Manual };
 
@@ -38,7 +35,6 @@ constexpr uint32_t PERIOD_US = 20000;  // 50 Hz
 constexpr int MIN_US = 500, MAX_US = 2400;  // mismo mapeo que antes: 0° = 500 µs, 180° = 2400 µs
 
 bool attached = false;
-void servoPower(bool on);
 State state = State::Closed;
 int lowLimit = LOW_DEG, highLimit = HIGH_DEG;  // rango permitido ahora mismo (ver arriba)
 int pos = SERVO_CLOSED_DEG;     // último ángulo enviado (al encender: el de la memoria RTC)
@@ -100,25 +96,13 @@ void write(int degrees) {
     waitLowPhase(duty);
     ledcAttachPin(SERVO_PIN, CHANNEL);
     attached = true;
-    servoPower(true);  // después de la señal: al recibir corriente ya sabe dónde quedarse
   }
-}
-
-bool powered = false;
-
-void servoPower(bool on) {
-  if (on == powered) return;
-  const bool ok = M5.Power.setExtOutput(on);
-  powered = on;
-  if (!ok) Serial.printf("[servo] la PMIC no aceptó %s los 5 V del Port A\n", on ? "encender" : "apagar");
-  if (on) delay(20);  // que suba el voltaje antes del primer paso
 }
 
 void release() {
   if (!attached) return;
   ledcDetachPin(SERVO_PIN);
   attached = false;
-  servoPower(false);  // primero sin corriente, después sin señal
   holdLow();  // sin pulsos y sin flotar: el servo se queda quieto
   savePos();
 }

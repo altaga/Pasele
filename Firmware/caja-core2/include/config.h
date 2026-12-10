@@ -10,7 +10,6 @@ constexpr int SERVO_OPEN_DEG = 12;    // calibrado: abierta. Nunca sale del rang
 constexpr int SERVO_LEGACY_CLOSED_DEG = 45;
 constexpr uint32_t SERVO_STEP_MS = 35;      // 1° cada 35 ms: ~1.2 s de punta a punta, sin picos de corriente
 constexpr uint32_t SERVO_SETTLE_MS = 300;   // margen al llegar antes de soltar la señal
-constexpr uint32_t SERVO_BOOT_SETTLE_MS = 700;  // al encender sin saber dónde quedó: tiempo para llegar a cerrada
 
 // Cada cuánto consulta a Pasele (la consulta firmada es la que consume la apertura).
 // Con MQTT conectado basta una red de seguridad lenta: el aviso de AWS la adelanta.
@@ -20,4 +19,4 @@ constexpr uint32_t POLL_MQTT_DOWN_MS = 3000;
 constexpr uint32_t MQTT_RETRY_MS = 5000;
 constexpr uint32_t HTTP_TIMEOUT_MS = 8000;
 
-constexpr const char* FW_VERSION = "0.2.13";
+constexpr const char* FW_VERSION = "0.2.14";

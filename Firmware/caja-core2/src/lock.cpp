@@ -155,13 +155,12 @@ void lockBegin() {
   Serial.printf("[servo] parte de %d grados%s (abierta %d, cerrada %d)\n", start, known ? "" : " (supuesto)",
                 SERVO_OPEN_DEG, SERVO_CLOSED_DEG);
 
-  // Al encender se lleva a cerrada para corregir lo que se haya movido sin señal. Si se sabe dónde quedó, baja de
-  // grado en grado; si no (arranque en frío), recibe directo el pulso de cerrada y se le da tiempo de llegar.
-  goTo(SERVO_CLOSED_DEG);
-  state = State::Closing;
-  if (pos == target) {
-    arrivedAt = millis() ? millis() : 1;
-    settleMs = known ? SERVO_SETTLE_MS : SERVO_BOOT_SETTLE_MS;
+  // Al encender: si se sabe dónde quedó (reinicio por software) y no está en cerrada, baja de grado en grado.
+  // En un arranque en frío NO se manda ningún pulso: sin saber dónde está, el pulso lo movía a toda velocidad y el
+  // pico de corriente apagaba la Core2 (0.2.13).
+  if (known && pos != SERVO_CLOSED_DEG) {
+    goTo(SERVO_CLOSED_DEG);
+    state = State::Closing;
   }
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, ScanFace } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -13,6 +13,7 @@ import { Status, type Tone } from "@/components/ui/status";
 import { formatMxn, send } from "@/lib/utils";
 
 type Delivery = { id: string; name: string; description: string; sensitivity: string; priceMxn: number; status: string };
+type Person = { id: string; name: string };
 
 const STATUS: Record<string, [string, Tone]> = {
   locked: ["Por cobrar", "wait"],
@@ -25,6 +26,8 @@ const STATUS: Record<string, [string, Tone]> = {
 export function DeliveryConsole() {
   const [items, setItems] = useState<Delivery[]>([]);
   const [threshold, setThreshold] = useState<number | null>(null);
+  const [people, setPeople] = useState<Person[]>([]);
+  const [quickMxn, setQuickMxn] = useState<number | null>(null);
   const [reference, setReference] = useState("");
   const [recipient, setRecipient] = useState("");
   const [amount, setAmount] = useState("");
@@ -39,6 +42,8 @@ export function DeliveryConsole() {
     const data = await res.json();
     setItems(data.deliveries);
     setThreshold(data.thresholdMxn);
+    setPeople(data.people ?? []);
+    setQuickMxn(data.quickMxn ?? null);
   }, []);
 
   useEffect(() => {
@@ -72,8 +77,35 @@ export function DeliveryConsole() {
     }
   };
 
+  const quick = async (person: Person) => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const { id } = await send<{ id: string }>("/api/deliveries", "POST", { quickFor: person.id });
+      router.push(`/entregas/${id}`);
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "No se pudo crear la entrega.");
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-8">
+      {people.length > 0 && quickMxn !== null ? (
+        <section aria-labelledby="quick-delivery" className="space-y-3">
+          <SectionTitle id="quick-delivery">Entrega rápida</SectionTitle>
+          <p className="text-sm text-muted">
+            Con un rostro ya registrado: se cobra {formatMxn(quickMxn)} y se confirma su rostro, sin otra foto.
+          </p>
+          {people.map((person) => (
+            <Button key={person.id} disabled={busy} onClick={() => quick(person)}>
+              <ScanFace className="h-5 w-5" aria-hidden="true" />
+              {busy ? "Creando…" : `Entrega para ${person.name}`}
+            </Button>
+          ))}
+        </section>
+      ) : null}
+
       <section aria-labelledby="new-delivery" className="space-y-4">
         <SectionTitle id="new-delivery">Nueva entrega</SectionTitle>
         <label className={label}>Pedido

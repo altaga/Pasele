@@ -67,9 +67,13 @@ model Enrollment {
   asset          Asset    @relation(fields: [assetId], references: [id])
   userLabel      String
   // Id del rostro en la colección de Amazon Rekognition. Aquí no se guarda ninguna imagen.
-  faceId         String   @unique
+  // Un mismo rostro puede estar autorizado en varios casilleros (una vez en cada uno).
+  faceId         String
   consentAt      DateTime
   createdAt      DateTime @default(now())
+
+  @@unique([assetId, faceId])
+  @@index([faceId])
 }
 
 model AccessEvent {

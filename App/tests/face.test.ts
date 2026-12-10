@@ -249,3 +249,32 @@ test("una entrega con monto alto exige la cara antes de generar el QR", async ()
     delete process.env.COD_IDENTITY_THRESHOLD_MXN;
   }
 });
+
+test("entrega rápida: reutiliza un rostro registrado, exige confirmarlo y borrarla no lo quita del otro casillero", async () => {
+  const deliveries = await import("../lib/access/deliveries");
+  const engine = fakeEngine();
+  await face.enrollFace({ assetId: "a", userLabel: "Victor Altamirano", image: photo("victor") }, engine);
+  const people = await deliveries.registeredPeople();
+  assert.deepEqual(people.map((p) => p.name), ["Victor Altamirano"]);
+
+  const d = await deliveries.createQuickDelivery(people[0].id);
+  assert.equal(d.kind, "delivery");
+  assert.equal(d.sensitivity, "identity");
+  assert.equal(d.priceMxn, deliveries.QUICK_DELIVERY_MXN);
+  assert.equal(d.description, "Entrega para Victor Altamirano");
+  assert.equal(engine.faces.size, 1); // sin otra foto ni otro rostro en el motor
+  assert.equal((await deliveries.registeredPeople()).length, 1); // una persona aunque esté en dos casilleros
+
+  await prisma.asset.update({ where: { id: d.id }, data: { status: "awaiting_face", activeChargeId: "cq", stateExpiresAt: new Date(Date.now() + 60_000) } });
+  await prisma.charge.create({ data: { id: "cq", assetId: d.id, holderHash: "h", amount: 0.01, concept: "x", numRef: "777777" } });
+  const qr = fakeQr();
+  assert.equal((await face.verifyFace({ assetId: d.id, chargeId: "cq", image: photo("otra") }, engine, qr.issue)).result, "no_match");
+  assert.deepEqual(await face.verifyFace({ assetId: d.id, chargeId: "cq", image: photo("victor") }, engine, qr.issue), { result: "matched", name: "Victor Altamirano" });
+
+  assert.equal(await face.removeFaces(d.id, engine), 1);
+  assert.equal(engine.faces.size, 1); // sigue en el motor: la caja "a" lo usa
+  await face.removeFaces("a", engine);
+  assert.equal(engine.faces.size, 0); // ya nadie lo usa
+
+  await assert.rejects(deliveries.createQuickDelivery("no-existe"));
+});

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
-import { createDelivery, DeliveryInputError, MAX_DELIVERY_MXN, requiresIdentity } from "@/lib/access/deliveries";
+import {
+  createDelivery, createQuickDelivery, DeliveryInputError, MAX_DELIVERY_MXN, QUICK_DELIVERY_MXN, registeredPeople, requiresIdentity,
+} from "@/lib/access/deliveries";
 import { expireStale } from "@/lib/access/unlock";
 import { FaceNotConfiguredError, FaceRejectedError, getFaceEngine } from "@/lib/face/engine";
 import { MAX_IMAGE_JSON_BYTES, parseJpeg } from "@/lib/face/image";
@@ -22,7 +24,7 @@ export async function GET() {
     take: 30,
   });
   return NextResponse.json(
-    { deliveries, thresholdMxn: codIdentityThresholdMxn() },
+    { deliveries, thresholdMxn: codIdentityThresholdMxn(), people: await registeredPeople(), quickMxn: QUICK_DELIVERY_MXN },
     { headers: { "Cache-Control": "no-store" } },
   );
 }
@@ -36,6 +38,19 @@ export async function POST(req: Request) {
 
   const body = await readJson(req, MAX_IMAGE_JSON_BYTES);
   if (!body) return fail("Datos inválidos", 400);
+
+  // Entrega en un clic para una persona con rostro ya registrado.
+  if (body.quickFor !== undefined) {
+    if (typeof body.quickFor !== "string" || body.quickFor.length > 40) return fail("Datos inválidos", 400);
+    try {
+      const asset = await createQuickDelivery(body.quickFor);
+      return NextResponse.json({ id: asset.id }, { status: 201 });
+    } catch (err) {
+      if (err instanceof DeliveryInputError) return fail(err.message, 422);
+      console.error("[deliveries] rápida", err instanceof Error ? err.name : "error");
+      return fail("No se pudo crear la entrega.", 502);
+    }
+  }
   const reference = clean(body.reference, 40);
   const recipient = clean(body.recipient, 60);
   const amountMxn = Number(body.amountMxn);

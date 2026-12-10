@@ -67,3 +67,44 @@ export async function completeDelivery(assetId: string) {
     return true;
   });
 }
+
+/** Monto de una entrega rápida: el mínimo que cobra Pey. */
+export const QUICK_DELIVERY_MXN = 0.01;
+
+/** Personas con rostro ya registrado (una por rostro), para crear entregas sin volver a tomar la foto. */
+export async function registeredPeople() {
+  const rows = await prisma.enrollment.findMany({
+    select: { id: true, faceId: true, userLabel: true },
+    orderBy: { createdAt: "asc" },
+  });
+  const seen = new Set<string>();
+  return rows.filter((r) => !seen.has(r.faceId) && seen.add(r.faceId)).map((r) => ({ id: r.id, name: r.userLabel }));
+}
+
+/**
+ * Entrega en un clic para una persona con rostro ya registrado: exige confirmar su rostro aunque el monto sea bajo
+ * y reutiliza ese registro (mismo rostro en Rekognition, sin otra foto). El nombre es el que se guardó al registrarla.
+ */
+export async function createQuickDelivery(enrollmentId: string) {
+  const source = await prisma.enrollment.findUnique({ where: { id: enrollmentId } });
+  if (!source) throw new DeliveryInputError("Esa persona ya no tiene un rostro registrado.");
+  const id = `del_${randomBytes(9).toString("base64url")}`;
+  const asset = await prisma.$transaction(async (db) => {
+    const created = await db.asset.create({
+      data: {
+        id,
+        kind: "delivery",
+        name: `Pedido ${id.slice(4, 10).toUpperCase()}`,
+        description: `Entrega para ${source.userLabel}`,
+        sensitivity: "identity",
+        priceMxn: QUICK_DELIVERY_MXN,
+      },
+    });
+    await db.enrollment.create({
+      data: { assetId: id, userLabel: source.userLabel, faceId: source.faceId, consentAt: source.consentAt },
+    });
+    return created;
+  });
+  await logAccessEvent({ assetId: id, type: "delivery_created", payload: { amount: asset.priceMxn, identity: true, reusedFace: true } });
+  return asset;
+}

@@ -18,10 +18,18 @@ export async function enrollFace(input: { assetId: string; userLabel: string; im
   }
 }
 
-/** Borra los rostros autorizados de un casillero, también en Rekognition. */
+/**
+ * Borra los rostros autorizados de un casillero. En Rekognition solo se borra un rostro si ya no lo usa ningún otro
+ * casillero (una entrega puede reutilizar un rostro registrado en otro lado).
+ */
 export async function removeFaces(assetId: string, engine: FaceEngine) {
-  const rows = await prisma.enrollment.findMany({ where: { assetId } });
-  await engine.remove(rows.map((r) => r.faceId));
+  const rows = await prisma.enrollment.findMany({ where: { assetId }, select: { faceId: true } });
+  const ids = rows.map((r) => r.faceId);
+  const stillUsed = new Set(
+    (await prisma.enrollment.findMany({ where: { faceId: { in: ids }, assetId: { not: assetId } }, select: { faceId: true } }))
+      .map((r) => r.faceId),
+  );
+  await engine.remove(ids.filter((id) => !stillUsed.has(id)));
   const { count } = await prisma.enrollment.deleteMany({ where: { assetId } });
   await logAccessEvent({ assetId, type: "face_removed", payload: { count } });
   return count;

@@ -8,7 +8,7 @@ La Core2 abre la tapa con un servo cuando Pasele confirma un pago. La decisión 
 2. **Consulta firmada por HTTPS:** `POST /api/devices/<deviceId>/unlock` con firma Standard Webhooks ([contrato](../../Docs/docs/iot-caja.md)). Si hay una apertura pagada, Pasele la entrega una sola vez y la caja abre.
 3. **Red de seguridad:** si MQTT se cae, consulta cada 3 s; con MQTT conectado, cada 30 s.
 
-Garantías de la caja: valida los certificados de AWS y de Pasele (nunca `setInsecure`), solo existen dos ángulos de servo (abierta 10°, cerrada 45°); la apertura por pago queda abierta hasta un toque al botón central y el servo se suelta al terminar de cerrar.
+Garantías de la caja: valida los certificados de AWS y de Pasele (nunca `setInsecure`), el servo solo va a dos posiciones (abierta 12°, cerrada 45°), de grado en grado (~1.2 s) para no jalar picos de corriente y sin salir de ese rango; la apertura por pago queda abierta hasta un toque al botón central y el servo se suelta al terminar de cerrar.
 
 ## Cableado
 
@@ -86,9 +86,21 @@ Ningún control de la pantalla abre la caja: abrir solo lo decide Pasele.
 
 ## Botones
 
-Los tres botones del frente son zonas táctiles. `buttons.cpp` las lee directo del táctil: cuenta desde la franja
-baja de la pantalla (y ≥ 200), aunque el dedo se deslice, y sin antirrebote. M5Unified solo contaba toques por
-debajo de la pantalla y sin movimiento, por eso a veces no respondían. Izquierdo o derecho: detalles. Central:
-cierra tras un pago y, con 5 toques seguidos (cada uno a menos de 1.5 s), es la llave de mantenimiento.
+Los tres botones del frente son zonas táctiles. `buttons.cpp` lee el chip táctil (FT6336U, I2C 0x38) directo en
+cada vuelta de `loop()` (~5 ms): cuenta desde la franja baja de la pantalla (y ≥ 200), aunque el dedo se deslice, y
+sin antirrebote. M5Unified perdía toques: se saltaba lecturas según el pin de interrupción, solo contaba toques por
+debajo de la pantalla y sin movimiento. Izquierdo o derecho: detalles. Central: cierra tras un pago y, con 5 toques
+seguidos (cada uno a menos de 1.5 s), es la llave de mantenimiento.
 
-Grabar desde PowerShell, no desde Git Bash (ahí se cuelga), a 115200 y con `board_upload.flash_size = 16MB`.
+Para revisar el táctil sin cable: compila con `PLATFORMIO_BUILD_FLAGS=-DPASELE_DIAG` y conéctate al puerto 2323 de
+la caja; manda una línea por cada toque. Es solo para diagnóstico: la versión normal no abre ese puerto.
+
+## Servo sin brincos
+
+- La señal sale del LEDC del ESP32 (sin ESP32Servo). El ancho de pulso se fija antes de conectar el pin y se
+  conecta en la parte baja del ciclo: el primer pulso ya es el ángulo correcto. ESP32Servo mandaba primero 90°.
+- Se mueve de grado en grado (35 ms por grado, ~1.2 s de punta a punta) y nunca sale del rango abierta–cerrada.
+- Sin señal, el pin queda en bajo desde lo primero del arranque, nunca flotando.
+- M5Unified ya no busca pantallas ni bocinas externas en el Port A: esa búsqueda le mandaba pulsos al servo al arrancar.
+- Lo único que el firmware no controla son los milisegundos del reinicio, antes de que corra el código: ahí el pin
+  flota. Una resistencia de 10 kΩ entre la señal (amarillo) y tierra lo deja en bajo también en ese momento.

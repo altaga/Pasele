@@ -19,8 +19,16 @@ time_t lastOpenAt = 0;
 }  // namespace
 
 void setup() {
+  lockQuietPin();  // antes que nada: el servo no recibe ningún pulso mientras arranca la placa
   auto cfg = M5.config();
+  // El servo está en el Port A (GPIO 33). M5Unified, al arrancar, busca pantallas y bocinas externas por ese
+  // puerto y le manda pulsos de reloj I2C al servo: se desactiva todo lo externo.
+  cfg.external_display_value = 0;
+  cfg.external_speaker_value = 0;
+  cfg.external_imu = false;
+  cfg.external_rtc = false;
   M5.begin(cfg);
+  lockQuietPin();
   Serial.begin(115200);
   Serial.printf("\nCaja Pasele v%s\n", FW_VERSION);
   M5.Speaker.setVolume(90);
@@ -30,7 +38,7 @@ void setup() {
   netBegin();
 }
 
-// Prueba de banco por el cable USB: "servo 10" abre (queda abierta hasta un toque al botón central). Otros ángulos se ignoran.
+// Prueba de banco por el cable USB: "servo 12" abre (queda abierta hasta un toque al botón central). Otros ángulos se ignoran.
 // Solo funciona con acceso físico al puerto serie; no existe por red.
 void serialTest() {
   static String line;

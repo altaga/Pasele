@@ -2,6 +2,7 @@
 #include <Arduino.h>
 
 // Chapa con servo. Sin bloqueos; la señal del servo se suelta al terminar de cerrar.
+void lockQuietPin();             // pin del servo en bajo: lo primero del arranque, antes de M5.begin()
 void lockBegin();                // deja la tapa cerrada y suelta el servo
 void lockOpen();                 // apertura por pago: queda abierta hasta lockClose()
 void lockClose();                // cierra una apertura por pago (botón central, un toque)

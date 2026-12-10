@@ -1,51 +1,118 @@
 #include "lock.h"
 
-#include <ESP32Servo.h>
+#include <soc/ledc_struct.h>
 
 #include "config.h"
 
+// El servo va de una posición a otra de grado en grado (SERVO_STEP_MS por grado) para no jalar un pico de
+// corriente al arrancar. Los destinos solo pueden ser abierta o cerrada, y el recorrido nunca sale de ese rango.
+//
+// Sin brincos: la señal se genera con el LEDC del ESP32 y el ancho de pulso se fija ANTES de conectar el pin, así
+// el primer pulso ya es el ángulo correcto. (ESP32Servo, al reconectar, mandaba primero 1500 µs = 90°.)
+// Sin señal, el pin queda en bajo, nunca flotando.
 namespace {
 enum class State { Closed, Open, Closing, Manual };
 
-Servo servo;
-State state = State::Closed;
-uint32_t until = 0;  // fin de la apertura o del cierre
+constexpr int LOW_DEG = SERVO_OPEN_DEG < SERVO_CLOSED_DEG ? SERVO_OPEN_DEG : SERVO_CLOSED_DEG;
+constexpr int HIGH_DEG = SERVO_OPEN_DEG < SERVO_CLOSED_DEG ? SERVO_CLOSED_DEG : SERVO_OPEN_DEG;
 
-void move(int degrees) {
-  // Solo existen dos posiciones permitidas; cualquier otro ángulo se rechaza.
-  if (degrees != SERVO_OPEN_DEG && degrees != SERVO_CLOSED_DEG) return;
-  if (!servo.attached()) {
-    servo.setPeriodHertz(50);
-    servo.attach(SERVO_PIN, 500, 2400);
+constexpr uint8_t CHANNEL = 14;     // LEDC de baja velocidad, temporizador 3: no lo usa nada más
+constexpr uint8_t BITS = 16;
+constexpr uint32_t PERIOD_US = 20000;  // 50 Hz
+constexpr int MIN_US = 500, MAX_US = 2400;  // mismo mapeo que antes: 0° = 500 µs, 180° = 2400 µs
+
+bool attached = false;
+State state = State::Closed;
+int pos = SERVO_CLOSED_DEG;     // último ángulo enviado (al encender se supone cerrada)
+int target = SERVO_CLOSED_DEG;  // a dónde va
+uint32_t lastStep = 0;
+uint32_t arrivedAt = 0;         // millis() al llegar; 0 = en camino
+
+uint32_t dutyFor(int degrees) {
+  const uint32_t us = MIN_US + (uint32_t)(MAX_US - MIN_US) * degrees / 180;
+  return us * ((1u << BITS) - 1) / PERIOD_US;
+}
+
+// Espera (máx. un periodo, 20 ms) a que el contador del PWM esté lejos del pulso alto.
+void waitLowPhase(uint32_t duty) {
+  constexpr uint8_t GROUP = CHANNEL / 8, TIMER = (CHANNEL / 2) % 4;
+  const uint32_t top = 1u << BITS;
+  const uint32_t from = duty + top / 20, to = top - top / 20;  // 1 ms de margen a cada lado
+  const uint32_t start = micros();
+  while (micros() - start < PERIOD_US) {
+    const uint32_t cnt = LEDC.timer_group[GROUP].timer[TIMER].value.timer_cnt;
+    if (cnt > from && cnt < to) return;
   }
-  servo.write(degrees);
+}
+
+void write(int degrees) {
+  if (degrees < LOW_DEG || degrees > HIGH_DEG) return;  // fuera del rango permitido: nunca
+  const uint32_t duty = dutyFor(degrees);
+  ledcWrite(CHANNEL, duty);
+  if (!attached) {
+    // El ancho ya está puesto. Además se conecta solo en la parte baja del ciclo: si se conectara a mitad de un
+    // pulso, el servo vería un pulso recortado (otro ángulo) por un instante.
+    waitLowPhase(duty);
+    ledcAttachPin(SERVO_PIN, CHANNEL);
+    attached = true;
+  }
+  pos = degrees;
+}
+
+void release() {
+  if (!attached) return;
+  ledcDetachPin(SERVO_PIN);
+  attached = false;
+  pinMode(SERVO_PIN, OUTPUT);
+  digitalWrite(SERVO_PIN, LOW);  // sin pulsos y sin flotar: el servo se queda quieto
+}
+
+// Empieza a moverse hacia abierta o cerrada; cualquier otro destino se rechaza.
+void goTo(int degrees) {
+  if (degrees != SERVO_OPEN_DEG && degrees != SERVO_CLOSED_DEG) return;
+  // Si la señal estaba suelta, el servo sigue donde quedó: el primer pulso repite esa posición, sin brinco.
+  if (!attached) write(pos);
+  target = degrees;
+  lastStep = millis();
+  arrivedAt = 0;
 }
 }  // namespace
 
+void lockQuietPin() {
+  pinMode(SERVO_PIN, OUTPUT);
+  digitalWrite(SERVO_PIN, LOW);
+}
+
 void lockBegin() {
   // Al encender no se mueve el servo ni se activa su señal: se queda donde estaba.
-  // Solo se mueve al abrir y al cerrar después de una apertura.
+  lockQuietPin();
+  ledcSetup(CHANNEL, 1000000 / PERIOD_US, BITS);
   state = State::Closed;
+  pos = target = SERVO_CLOSED_DEG;
 }
 
 void lockOpen() {
   // Apertura por pago: queda abierta hasta que alguien pulse el botón central (lockClose).
   if (state == State::Manual || state == State::Open) return;  // ya está abierta
-  move(SERVO_OPEN_DEG);
+  goTo(SERVO_OPEN_DEG);
   state = State::Open;
 }
 
 void lockClose() {
   if (state != State::Open) return;
-  move(SERVO_CLOSED_DEG);
-  until = millis() + SERVO_SETTLE_MS;
+  goTo(SERVO_CLOSED_DEG);
   state = State::Closing;
 }
 
 void lockTick() {
   const uint32_t now = millis();
-  if (state == State::Closing && (int32_t)(now - until) >= 0) {
-    servo.detach();  // sin señal no zumba ni se calienta
+  if (pos != target && now - lastStep >= SERVO_STEP_MS) {
+    lastStep = now;
+    write(pos + (target > pos ? 1 : -1));
+    if (pos == target) arrivedAt = now ? now : 1;
+  }
+  if (state == State::Closing && pos == target && arrivedAt && now - arrivedAt >= SERVO_SETTLE_MS) {
+    release();  // sin señal no zumba ni se calienta
     state = State::Closed;
   }
 }
@@ -56,11 +123,10 @@ bool lockIsHeld() { return state == State::Open; }
 
 void lockToggleManual() {
   if (state == State::Manual) {
-    move(SERVO_CLOSED_DEG);
-    until = millis() + SERVO_SETTLE_MS;
+    goTo(SERVO_CLOSED_DEG);
     state = State::Closing;
   } else {
-    move(SERVO_OPEN_DEG);
+    goTo(SERVO_OPEN_DEG);
     state = State::Manual;
   }
 }

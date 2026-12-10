@@ -8,6 +8,9 @@ constexpr int SERVO_OPEN_DEG = 12;    // calibrado: abierta. Nunca sale del rang
 // Las versiones 0.2.6 y anteriores cerraban en 45°. Al actualizar desde ellas (reinicio por software sin registro en
 // la memoria RTC) se supone que el servo está ahí, para que el primer movimiento no brinque.
 constexpr int SERVO_LEGACY_CLOSED_DEG = 45;
+// Al encender, el servo va SIEMPRE a este ángulo y se sostiene ahí unos segundos para asegurar que llegó.
+constexpr int SERVO_BOOT_DEG = 45;
+constexpr uint32_t SERVO_BOOT_HOLD_MS = 3000;
 constexpr uint32_t SERVO_STEP_MS = 35;      // 1° cada 35 ms: ~1.2 s de punta a punta, sin picos de corriente
 constexpr uint32_t SERVO_SETTLE_MS = 300;   // margen al llegar antes de soltar la señal
 
@@ -19,4 +22,4 @@ constexpr uint32_t POLL_MQTT_DOWN_MS = 3000;
 constexpr uint32_t MQTT_RETRY_MS = 5000;
 constexpr uint32_t HTTP_TIMEOUT_MS = 8000;
 
-constexpr const char* FW_VERSION = "0.2.14";
+constexpr const char* FW_VERSION = "0.2.15";

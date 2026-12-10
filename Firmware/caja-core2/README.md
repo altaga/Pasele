@@ -104,9 +104,9 @@ la caja; manda una línea por cada toque. Es solo para diagnóstico: la versión
 - Recuerda el último ángulo en la memoria RTC (RAM que sobrevive a los reinicios por software; no escribe en la
   flash): al reiniciar, el primer pulso es ese ángulo. Tras un apagado completo supone que quedó cerrada. Si la
   calibración cambia, regresa desde donde quedó de grado en grado.
-- Al encender, si sabe dónde quedó (reinicio por software) y no está en cerrada, baja de grado en grado. En un
-  arranque en frío no manda ningún pulso: sin saber dónde está, un pulso directo lo movía a toda velocidad y el pico
-  de corriente apagaba la Core2 (0.2.13). Sin señal, el pin queda en bajo y trabado por hardware (`gpio_hold_en`) desde lo
+- Al encender va siempre a 45° y se sostiene 3 s para asegurar que llegó: de grado en grado si sabe dónde quedó
+  (reinicio por software), con el pulso directo en un arranque en frío. Puede jalar un pico de corriente: conviene
+  la batería cargada o una fuente de 5 V aparte para el servo. Sin señal, el pin queda en bajo y trabado por hardware (`gpio_hold_en`) desde lo
   primero que corre del programa (un constructor, antes de `setup()`). Esa retención sobrevive a los reinicios por
   software (OTA, vigilante), así que ni el reinicio ni el gestor de arranque lo dejan flotar. Antes de reiniciar por
   OTA se suelta la señal y se traba el pin.

@@ -138,7 +138,7 @@ void lockFreeze() {
 }
 
 void lockBegin() {
-  // Antes de M5.begin() el pin ya está en bajo y trabado; aquí, con todo listo, se lleva el servo a cerrada.
+  // Antes de M5.begin() el pin ya está en bajo y trabado; aquí, con todo listo, se lleva al ángulo de arranque.
   lockQuietPin();
   ledcSetup(CHANNEL, 1000000 / PERIOD_US, BITS);
   state = State::Closed;
@@ -155,13 +155,22 @@ void lockBegin() {
   Serial.printf("[servo] parte de %d grados%s (abierta %d, cerrada %d)\n", start, known ? "" : " (supuesto)",
                 SERVO_OPEN_DEG, SERVO_CLOSED_DEG);
 
-  // Al encender: si se sabe dónde quedó (reinicio por software) y no está en cerrada, baja de grado en grado.
-  // En un arranque en frío NO se manda ningún pulso: sin saber dónde está, el pulso lo movía a toda velocidad y el
-  // pico de corriente apagaba la Core2 (0.2.13).
-  if (known && pos != SERVO_CLOSED_DEG) {
-    goTo(SERVO_CLOSED_DEG);
-    state = State::Closing;
+  // Al encender, el servo va siempre a SERVO_BOOT_DEG y se sostiene SERVO_BOOT_HOLD_MS para asegurar que llegó.
+  // Si se sabe dónde quedó (reinicio por software), llega de grado en grado; en un arranque en frío recibe el pulso
+  // directo (no hay desde dónde ir de grado en grado).
+  if (SERVO_BOOT_DEG < lowLimit) lowLimit = SERVO_BOOT_DEG;
+  if (SERVO_BOOT_DEG > highLimit) highLimit = SERVO_BOOT_DEG;
+  state = State::Closing;
+  settleMs = SERVO_BOOT_HOLD_MS;
+  if (!known) {
+    pos = SERVO_BOOT_DEG;  // el primer pulso es directo el de arranque
+    savePos();
   }
+  write(pos);  // conecta la señal donde está (o directo en el ángulo de arranque)
+  target = SERVO_BOOT_DEG;
+  lastStep = millis();
+  arrivedAt = pos == target ? (millis() ? millis() : 1) : 0;
+  Serial.printf("[servo] al encender: a %d grados y se sostiene %u ms\n", SERVO_BOOT_DEG, (unsigned)SERVO_BOOT_HOLD_MS);
 }
 
 void lockOpen() {
@@ -184,8 +193,9 @@ void lockTick() {
     write(pos + (target > pos ? 1 : -1));
     if (pos == target) {
       arrivedAt = now ? now : 1;
-      lowLimit = LOW_DEG;  // ya está en abierta o cerrada: el rango vuelve a ser solo ese
-      highLimit = HIGH_DEG;
+      // Llegó: el rango vuelve a ser abierta–cerrada, más el punto donde está (por si es el de arranque).
+      lowLimit = pos < LOW_DEG ? pos : LOW_DEG;
+      highLimit = pos > HIGH_DEG ? pos : HIGH_DEG;
       savePos();
     }
   }

@@ -253,11 +253,11 @@ void drawReady(G* g, const UiInput& in, uint32_t t, bool degraded) {
   const char* title;
   const char* sub;
   if (!degraded) {
-    title = "Lista";
-    sub = "Esperando un pago";
+    title = "Al cien";
+    sub = "Págame y te abro";
   } else if (!n.wifi) {
     title = "Sin Wi-Fi";
-    sub = "Buscando red…";
+    sub = "Buscando señal…";
   } else if (n.lastHttp == 401) {
     title = "Sin acceso";
     sub = "Clave rechazada";
@@ -266,7 +266,7 @@ void drawReady(G* g, const UiInput& in, uint32_t t, bool degraded) {
     sub = "Caja no registrada";
   } else {
     title = "Sin Pasele";
-    sub = "Reintentando…";
+    sub = "Ahorita vuelvo…";
   }
   text(g, title, 118, 52, degraded ? F_MID : F_BIG, cInk());
   text(g, sub, 118, 86, F_T, mix(hero, cInk(), 0.85f));
@@ -315,7 +315,7 @@ void drawOpening(G* g, const UiInput& in, uint32_t t) {
     text(g, "Pagada", cx, cy - 2, F_MID, cInk(), textdatum_t::middle_center);
     text(g, "pago recibido", cx, cy + 32, F_T, mix(cSun(), cInk(), 0.8f), textdatum_t::middle_center);
   }
-  text(g, "Caja abierta", 160, 206, F_H, cInk(), textdatum_t::middle_center);
+  text(g, in.manualOpen ? "Caja abierta" : "¡Pásale!", 160, 206, F_H, cInk(), textdatum_t::middle_center);
   text(g, in.manualOpen ? "5 toques al botón central para cerrar" : "Botón central: un toque para cerrar", 160, 228, F_T,
        mix(cSun(), cInk(), 0.8f), textdatum_t::middle_center);
   // Destellos.

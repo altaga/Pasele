@@ -6,6 +6,7 @@ import { FaceGate } from "@/components/lockers/face-gate";
 import { QrPanel } from "@/components/lockers/qr-panel";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { BoxArt, DeliveryArt } from "@/components/ui/art";
+import { CelebrateArt, CelebrateTitle } from "@/components/ui/celebrate";
 import { ActionBar, Facts, Hero, Notice, Page, PageHeader, Steps } from "@/components/ui/shell";
 import { Status } from "@/components/ui/status";
 import type { AssetView } from "@/lib/server/assets";
@@ -15,7 +16,7 @@ import { formatMxn, send } from "@/lib/utils";
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
 
 /** Segundos que se muestra «Caja abierta» antes de volver al inicio. */
-const THANKS_SECONDS = 8;
+const THANKS_SECONDS = 10;
 
 const POLL_MS = 1500;
 
@@ -166,9 +167,10 @@ export function KioskFlow({ assetId, mode = "box" }: { assetId: string; mode?: "
 
   if (delivery && status === "delivered") {
     return (
-      <Screen {...screen} art={<DeliveryArt />}>
+      <Screen {...screen} art={<CelebrateArt kind="delivery" />}>
         <Steps steps={steps} current={steps.length} />
-        <PageHeader title="Entrega completada">El cobro quedó registrado.</PageHeader>
+        <CelebrateTitle>¡Entregado!</CelebrateTitle>
+        <p role="status" className="mb-4 text-muted">El cobro quedó registrado. Uno menos en la ruta.</p>
         <Facts items={receipt()} />
         <ActionBar error={error}>
           <Link href="/entregas" className={buttonVariants({ variant: "secondary" })}>Volver a las entregas</Link>
@@ -207,9 +209,12 @@ export function KioskFlow({ assetId, mode = "box" }: { assetId: string; mode?: "
 
   if (status === "locked" && sinceOpened !== null && sinceOpened < THANKS_SECONDS) {
     return (
-      <Screen {...screen} art={<BoxArt open />}>
+      <Screen {...screen} art={<CelebrateArt />}>
         <Steps steps={steps} current={steps.length} />
-        <PageHeader title="Caja abierta">Gracias. Cierra la tapa al terminar.</PageHeader>
+        <CelebrateTitle>¡Pásale!</CelebrateTitle>
+        <p role="status" className="mb-4 text-muted">
+          La caja ya está abierta. Cuando termines, ciérrala con el botón central de la caja.
+        </p>
         <Facts items={receipt()} />
       </Screen>
     );

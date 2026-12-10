@@ -97,8 +97,9 @@ la caja; manda una línea por cada toque. Es solo para diagnóstico: la versión
 
 ## Servo sin brincos
 
-- La señal sale del LEDC del ESP32 (sin ESP32Servo). El ancho de pulso se fija antes de conectar el pin y se
-  conecta en la parte baja del ciclo: el primer pulso ya es el ángulo correcto. ESP32Servo mandaba primero 90°.
+- La señal sale del LEDC del ESP32 (sin ESP32Servo). El ancho de pulso se fija y se espera a que el hardware lo
+  aplique antes de conectar el pin (`ledcAttachPin` copia el ancho activo), y se conecta en la parte baja del ciclo:
+  el primer pulso ya es el ángulo correcto. ESP32Servo mandaba primero 90°.
 - Se mueve de grado en grado (35 ms por grado) y nunca sale del rango abierta–cerrada.
 - Recuerda el último ángulo en la memoria RTC (RAM que sobrevive a los reinicios por software; no escribe en la
   flash): al reiniciar, el primer pulso es ese ángulo. Tras un apagado completo supone que quedó cerrada. Si la

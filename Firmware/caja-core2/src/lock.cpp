@@ -3,6 +3,7 @@
 #include <esp_attr.h>
 #include <esp_system.h>
 #include <driver/gpio.h>
+#include <driver/ledc.h>
 #include <soc/ledc_struct.h>
 
 #include "config.h"
@@ -91,12 +92,20 @@ void write(int degrees) {
   pos = degrees;
   savePos();
   if (!attached) {
+    // El ancho nuevo no se aplica hasta el siguiente ciclo, y ledcAttachPin() copia el ancho ACTIVO del hardware:
+    // sin esperar, la conexión tomaba el valor viejo (0 = sin pulsos al arrancar) y el primer pulso real llegaba
+    // un paso después, con un salto. Se espera a que el hardware tenga este ancho (máx. dos ciclos).
+    const auto mode = (ledc_mode_t)(CHANNEL / 8);
+    const auto ch = (ledc_channel_t)(CHANNEL % 8);
+    const uint32_t start = micros();
+    while (ledc_get_duty(mode, ch) != duty && micros() - start < 2 * PERIOD_US) delayMicroseconds(200);
     gpio_hold_dis((gpio_num_t)SERVO_PIN);
-    // El ancho ya está puesto. Además se conecta solo en la parte baja del ciclo: si se conectara a mitad de un
-    // pulso, el servo vería un pulso recortado (otro ángulo) por un instante.
+    // Se conecta solo en la parte baja del ciclo: a mitad de un pulso, el servo vería un pulso recortado.
     waitLowPhase(duty);
     ledcAttachPin(SERVO_PIN, CHANNEL);
+    ledcWrite(CHANNEL, duty);  // por si acaso: mismo valor, no cambia nada si ya estaba bien
     attached = true;
+    if (ledc_get_duty(mode, ch) != duty) Serial.println("[servo] aviso: el ancho de pulso no coincide al conectar");
   }
 }
 
@@ -182,7 +191,7 @@ void lockTick() {
     }
   }
   if (state == State::Closing && pos == target && arrivedAt && now - arrivedAt >= settleMs) {
-    release();  // sin señal no zumba ni se calienta
+    release();  // sin señal no zumba ni se calienta; el pin queda en bajo y trabado
     settleMs = SERVO_SETTLE_MS;
     state = State::Closed;
   }

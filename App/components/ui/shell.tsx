@@ -1,5 +1,5 @@
-import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
+import { BackLink } from "@/components/ui/back-link";
 import { Wordmark } from "@/components/ui/logo";
 import { cn } from "@/lib/utils";
 
@@ -19,9 +19,7 @@ export function Hero({
         <div className="flex min-h-11 items-center gap-3">
           {back ? (
             <>
-              <Link href={back.href} aria-label={back.label} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface">
-                <ChevronLeft className="h-6 w-6" aria-hidden="true" />
-              </Link>
+              <BackLink fallback={back.href} label={back.label} />
               <p className="truncate text-lg font-bold">{title}</p>
             </>
           ) : (

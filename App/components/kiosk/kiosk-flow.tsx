@@ -96,8 +96,8 @@ export function KioskFlow({ assetId, mode = "box" }: { assetId: string; mode?: "
 
   const back =
     mode === "delivery"
-      ? { href: "/entregas", label: "Volver a las entregas" }
-      : { href: "/kiosko", label: "Cambiar de caja" };
+      ? { href: "/entregas", label: "Regresar" }
+      : { href: "/", label: "Regresar" };
 
   if (!asset) {
     return (

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Schibsted_Grotesk, IBM_Plex_Mono } from "next/font/google";
 import { connection } from "next/server";
+import { NavHistory } from "@/components/ui/back-link";
 import "./globals.css";
 
 const body = Schibsted_Grotesk({ variable: "--font-body", subsets: ["latin"] });
@@ -20,7 +21,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   await connection();
   return (
     <html lang="es-MX" className={`${body.variable} ${mono.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col">{children}</body>
+      <body className="flex min-h-full flex-col">
+        <NavHistory />
+        {children}
+      </body>
     </html>
   );
 }

@@ -27,8 +27,11 @@ void setup() {
   cfg.external_speaker_value = 0;
   cfg.external_imu = false;
   cfg.external_rtc = false;
+  cfg.output_power = false;  // el servo no recibe corriente hasta que se mueve (ver lock.cpp)
   M5.begin(cfg);
   lockQuietPin();
+  Serial.printf("[caja] PMIC %s\n", M5.Power.getType() == m5::Power_Class::pmic_axp2101 ? "AXP2101 (Core2 v1.1)"
+                                     : M5.Power.getType() == m5::Power_Class::pmic_axp192 ? "AXP192 (Core2 v1.0)" : "otra");
   Serial.begin(115200);
   Serial.printf("\nCaja Pasele v%s\n", FW_VERSION);
   M5.Speaker.setVolume(90);

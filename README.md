@@ -8,11 +8,12 @@ Pasele permite acceder a casilleros, equipos o entregas mediante un pago con CoD
 
 ## Estructura del repositorio
 
-Este repositorio contiene **tres proyectos completamente independientes** (Reglas §15):
+Este repositorio contiene **tres proyectos completamente independientes** (Reglas §15), más el firmware de la caja que acompaña a Pasele Web:
 
 | Proyecto | Carpeta | Stack | Estado |
 | --- | --- | --- | --- |
 | **Pasele Web** (ranking general) | [`App/`](./App/) | Next.js 16 + TypeScript + Prisma/PostgreSQL + Pey CoDi + Amazon Rekognition | `npm test`, `npm run lint` y `npm run build` |
+| **Caja física** (hardware de Pasele Web) | [`Firmware/caja-core2/`](./Firmware/caja-core2/README.md) | M5Stack Core2 + servo, PlatformIO, AWS IoT + consulta firmada, actualización por Wi-Fi | Firmware 0.2.15; compila y se sube por OTA |
 | **CoDi Gateway para Shopify** (bounty) | [`Bounties/shopify/`](./Bounties/shopify/) | AWS CDK (`CodiShopifyStack`) + Lambda Python 3.12 + DynamoDB | 100 % independiente; probado en producción; 46 pruebas |
 | **CoDi Gateway para WooCommerce** (bounty) | [`Bounties/wordpress/`](./Bounties/wordpress/) | AWS CDK (`CodiWpStack`) + Lambda Python 3.12 + DynamoDB + Plugin `codi-gateway-woo` 1.3.0 | 100 % independiente; probado en producción; 33 pruebas |
 
@@ -79,7 +80,7 @@ Webhook de Pey: expón la app con HTTPS (por ejemplo `cloudflared tunnel --url h
 | --- | --- | --- |
 | 1. Caja | `/kiosko/asset_caja` | Pagas $0.01 con CoDi y la caja se abre |
 | 2. Caja valiosa | `/kiosko/asset_caja_valiosa` | Primero se confirma la cara de la persona autorizada; solo si coincide aparece el QR de pago |
-| 3. Contra entrega | `/entregas` (operador) | El repartidor cobra con CoDi; desde `COD_IDENTITY_THRESHOLD_MXN` primero se confirma la cara de quien recibe y luego aparece el QR |
+| 3. Contra entrega | `/entregas` (operador) | El repartidor cobra con CoDi; desde `COD_IDENTITY_THRESHOLD_MXN` primero se confirma la cara de quien recibe y luego aparece el QR. El botón **Entrega rápida** crea en un clic una entrega con un rostro ya registrado ($0.01) |
 
 El celular de la caja abre `/kiosko` y se instala como app («Agregar a la pantalla de inicio»). Mientras no esté el firmware, `node App/scripts/device-poll.mjs` hace de chapa.
 
@@ -103,6 +104,8 @@ El celular de la caja abre `/kiosko` y se instala como app («Agregar a la panta
 - [Integración Pey](./Docs/docs/integracion-pey.md)
 - [Componentes previos y de terceros](./Docs/docs/componentes-terceros.md)
 - [Alertas de dependencias y cómo se resolvieron](./Docs/docs/dependencias-seguridad.md)
+- [Contexto completo para otro agente](./Docs/docs/contexto-para-agentes.md)
+- [Firmware de la caja](./Firmware/caja-core2/README.md)
 
 ## Uso de IA
 

@@ -80,3 +80,17 @@ Docs/privateDocs/
 
 # Modelos faciales copiados desde node_modules (npm run dev / build)
 App/public/models/
+
+# Configuración local de Claude Code (permisos y launch locales)
+.claude/
+
+# Firmware: compilación, certificados y secretos locales
+Firmware/**/.pio/
+Firmware/**/certs/
+Firmware/**/include/secrets.h
+
+# Secretos y llaves locales en cualquier carpeta
+.secrets/
+*.key
+*.p12
+*.pfx

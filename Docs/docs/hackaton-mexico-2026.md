@@ -31,18 +31,18 @@ Organizadores: **pey**, **AI Builders México**, **SpaceXAI**. Aliado: SEDECO CD
 | Fecha | Evento |
 | --- | --- |
 | **14 nov 2026** | Arranque nacional (presencial en 7 ciudades + digital). Inicio del Periodo de Construcción. |
-| **10 dic 2026, 23:59** | **Cierre de Postulación** — no se admiten proyectos nuevos; lista de integrantes se congela (solo puede bajar). |
-| **12 dic 2026, 23:59** | **Cierre de Entregas** en pey.build — sin entregas tardías. |
-| **14 dic 2026** | Anuncio de ganadores / proyectos destacados. |
+| **15 dic 2026, 23:59** | **Cierre de Postulación** — no se admiten proyectos nuevos; lista de integrantes se congela (solo puede bajar). |
+| **15 dic 2026, 23:59** | **Cierre de Entregas** en pey.build — sin entregas tardías. |
+| **19 dic 2026** | Anuncio de ganadores / proyectos destacados. |
 | Hasta ~**31 ene 2027** | Recomiendan mantener demo/video/repo accesibles para difusión. |
 
-### Implicación Pasele (hoy ≈ 1 dic)
+### Implicación Pasele (actualizado 11 dic)
 
 | Plazo | Acción |
 | --- | --- |
-| Antes del **10 dic** | Postular en pey.build (nombre, descripción breve, integrantes). Solicitar/confirmar **ambiente productivo** Pey con tiempo. |
-| **10–12 dic** | Seguir construyendo; editar materiales de entrega; **no** cambiar integrantes ni sustituir el proyecto. |
-| Antes del **12 dic 23:59** | Entrega completa en el Portal (sección 10). |
+| Antes del **15 dic** | Postular en pey.build (nombre, descripción breve, integrantes). Solicitar/confirmar **ambiente productivo** Pey con tiempo. |
+| **hasta el 15 dic** | Seguir construyendo; editar materiales de entrega; **no** cambiar integrantes ni sustituir el proyecto. |
+| Antes del **15 dic 23:59** | Entrega completa en el Portal (sección 10). |
 
 ---
 
@@ -59,7 +59,7 @@ Organizadores: **pey**, **AI Builders México**, **SpaceXAI**. Aliado: SEDECO CD
 
 ## 4. Entregables obligatorios (§10)
 
-Entrega en **https://pey.build/** ≤ **12 dic 23:59** CDMX. Incompleto = no entregado.
+Entrega en **https://pey.build/** ≤ **15 dic 23:59** CDMX. Incompleto = no entregado.
 
 | # | Elemento | Límite / nota |
 | --- | --- | --- |
@@ -139,7 +139,7 @@ Condiciones para cobrar (reglas §14): elegibilidad, datos fiscales/ID/CLABE de 
 | WordPress bounty | [`Bounties/wordpress/`](../../Bounties/wordpress/) | Plugin Woo + CDK/Lambda/DynamoDB; cesión si gana |
 
 Índice: [`Bounties/README.md`](../../Bounties/README.md).  
-Inscribir ambos en pey.build ≤ **10 dic** con entregables **distintos** (§15.2–15.4).
+Inscribir ambos en pey.build ≤ **15 dic** con entregables **distintos** (§15.2–15.4).
 
 ---
 
@@ -159,7 +159,7 @@ Dudas: **legal@pey.mx** antes del cierre de postulación.
 ## 9. Checklist operativo Pasele
 
 - [ ] Cuenta + equipo en **pey.build**
-- [ ] **Postulación** antes del **10 dic 23:59**
+- [ ] **Postulación** antes del **15 dic 23:59**
 - [ ] Credenciales Pey **productivas** (no solo `MOCK_PAYMENTS`)
 - [ ] Webhook público → `/api/webhooks/pey` (túnel o deploy)
 - [ ] Demo pública URL estable
@@ -167,8 +167,8 @@ Dudas: **legal@pey.mx** antes del cierre de postulación.
 - [ ] Descripción ≤500 palabras (mencionar API Pey)
 - [ ] Instrucciones ≤1000 palabras
 - [ ] Declaración de terceros actualizada
-- [ ] Entrega final ≤ **12 dic 23:59**
-- [ ] No cambios sustanciales en demo viva hasta el **14 dic**
+- [ ] Entrega final ≤ **15 dic 23:59**
+- [ ] No cambios sustanciales en demo viva hasta el **19 dic**
 
 ---
 

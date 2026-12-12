@@ -10,6 +10,20 @@ La Core2 abre la tapa con un servo cuando Pasele confirma un pago. La decisión 
 
 Garantías de la caja: valida los certificados de AWS y de Pasele (nunca `setInsecure`), el servo solo va a dos posiciones (abierta 12°, cerrada 35°), de grado en grado (35 ms por grado) para no jalar picos de corriente y sin salir de ese rango; la apertura por pago queda abierta hasta un toque al botón central y el servo se suelta al terminar de cerrar.
 
+```mermaid
+sequenceDiagram
+  participant P as Pasele Web
+  participant I as AWS IoT
+  participant C as Caja (Core2)
+  P->>I: aviso (nudge)
+  I->>C: MQTT
+  C->>P: consulta firmada
+  P-->>C: apertura (una sola vez)
+  C->>C: mueve el servo a 12°
+```
+
+El aviso solo despierta a la caja; la orden de abrir llega únicamente en la respuesta a su consulta firmada.
+
 ## Cableado
 
 | Servo | Core2 |

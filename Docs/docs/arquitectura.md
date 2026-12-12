@@ -15,12 +15,35 @@
 | 2. Caja valiosa | Primero confirma la cara de la persona autorizada; solo si coincide aparece el QR y, al pagar, abre | `/kiosko/asset_caja_valiosa` |
 | 3. Contra entrega | El repartidor cobra con CoDi; desde cierto monto primero se confirma la cara de quien recibe y luego aparece el QR | `/entregas` |
 
+<table>
+  <tr>
+    <td><img src="../img/kiosko-lista.png" alt="Lista de cajas en el celular" width="220"></td>
+    <td><img src="../img/kiosko-caja-pago.png" alt="Caja de solo pago" width="220"></td>
+    <td><img src="../img/kiosko-caja-valiosa.png" alt="Caja valiosa con rostro" width="220"></td>
+  </tr>
+</table>
+
+Así se ven en el celular: la lista de cajas, la caja de solo pago y la caja valiosa, que empieza por el rostro.
+
 Una entrega es un casillero lógico de tipo `delivery`: no tiene chapa, no vence después del pago y termina en `delivered` cuando el repartidor la confirma.
 
 ## Estados de un casillero
 
 `locked` → (`awaiting_face`) → `awaiting_payment` → `unlocked` → `locked`. Con verificación, el rostro se valida primero y el QR de Pey solo se genera si coincide; sin ella, el casillero pasa directo a `awaiting_payment`. En una caja, cada estado distinto de `locked` tiene fecha límite.
 En una entrega, tras el pago no hay fecha límite y el estado final es `delivered`.
+
+```mermaid
+stateDiagram-v2
+  [*] --> locked
+  locked --> awaiting_face: casillero con verificación
+  locked --> awaiting_payment: sin verificación
+  awaiting_face --> awaiting_payment: rostro coincide
+  awaiting_payment --> unlocked: pago confirmado
+  unlocked --> locked: cierre o vencimiento
+  unlocked --> delivered: entrega confirmada
+```
+
+Las flechas que salen de `unlocked` dependen del tipo: una caja vuelve a `locked` y una entrega termina en `delivered`.
 
 ## Quién puede hacer qué
 

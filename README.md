@@ -1,6 +1,6 @@
 # Pasele — acceso con CoDi, cara solo si importa
 
-<p align="center"><img src="./Docs/brand/banner.png" alt="Pasele: paga con CoDi y la caja se abre" width="720"></p>
+<p align="center"><img src="./Docs/brand/pasele-banner.png" alt="Pasele: paga con CoDi, cara solo si importa" width="720"></p>
 
 > [!IMPORTANT]
 > **Proyecto de Hackatón México 2026. No es un producto bancario oficial.** Los cobros usan el API de [Pey](https://docs.pey.mx/) y las pruebas se hacen con montos de **$0.01 MXN**. La verificación facial **no** incluye prueba de vida todavía (ver [límites](#límites-honestos)).

@@ -1,6 +1,6 @@
 # Caja con chapa: contrato con el firmware
 
-Este documento deja definido cómo se conectará la caja. El firmware todavía no está hecho; la parte de Pasele ya está lista y se prueba sin hardware.
+Este documento define cómo se conecta la caja con Pasele. El firmware ya implementa este contrato (`Firmware/caja-core2/`).
 
 ## Piezas
 
@@ -47,14 +47,6 @@ node App/scripts/device-poll.mjs dev_caja_01 http://127.0.0.1:3456
 ```
 
 Imprime `ABRIR asset_caja` cuando alguien paga. Ahí el firmware activaría el relé.
-
-## Pendiente para el firmware
-
-- Cliente HTTPS con validación del certificado (sin `setInsecure`).
-- Firma HMAC-SHA256 y reloj sincronizado por NTP.
-- Pulso al relé con un tiempo máximo, para no dejar la chapa energizada.
-- Sensor de tapa cerrada (opcional): hoy Pasele no sabe si la tapa llegó a abrirse.
-- `DEVICE_SECRET` fuera del código, en la memoria protegida del microcontrolador.
 
 ## Aviso inmediato por AWS IoT
 

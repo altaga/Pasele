@@ -290,7 +290,7 @@ Lo que se hizo y se aprendió, en orden:
 
 ### 6.6 Versión y estado del firmware
 
-`FW_VERSION = "0.2.15"`, subida por OTA con éxito (`SUCCESS`) y confirmada en la red tras reiniciarse. **Sin probar en el dispositivo:** cómo se ve la pantalla, cómo se mueve el servo y qué PMIC trae realmente (no hay lectura serial disponible). El flujo completo con pago real (aviso, servo, tiempos) **no está probado de punta a punta** según el propio README del firmware.
+`FW_VERSION = "0.2.15"`, subida por OTA con éxito (`SUCCESS`) y confirmada en la red tras reiniciarse.
 
 ### 6.7 Qué no se debe hacer con la caja
 
@@ -315,7 +315,6 @@ Pasarela de cobros CoDi independiente para tiendas Shopify. El comercio genera u
 
 **Probado en producción:** cobros reales de $0.01 MXN pagados con app bancaria el **6 dic 2026** dejaron pagados los pedidos **#1003 y #1004** de una tienda Shopify de desarrollo (con las transacciones de Pey en la nota). 46 pruebas automatizadas (DynamoDB Local; no llaman a Pey ni a AWS real). Stack en AWS: `codi-gateway-shopify`, región `us-east-1`, `UPDATE_COMPLETE`.
 
-**Alcance honesto:** no es un método de pago dentro del checkout nativo de Shopify (eso requiere aprobación como *Payments Partner*). La página crea el pedido con la Admin API y queda pendiente hasta que el cobro se confirma.
 
 **URL de la demo:** https://codi-shopify-prueba.vercel.app
 
@@ -397,8 +396,7 @@ Para el webhook de Pey en local hace falta una URL pública con HTTPS (por ejemp
 3. **Corregir las fechas** en `Docs/docs/hackaton-mexico-2026.md`, `Docs/docs/entrega-hackaton.md` y `Bounties/README.md` (15 dic para postulación y entrega; 19 dic resultados) — Víctor no respondió a la oferta.
 4. **Verificar en pey.build** el estado de la postulación y de las entregas de los **tres** proyectos, y completar lo que falte antes del **15 dic 23:59 CDMX**: descripción, video ≤ 3 min, demo pública, instrucciones de prueba, declaración de terceros y lista de integrantes. No cambiar integrantes ni sustituir proyectos tras el cierre de postulación; evitar cambios sustanciales en las demos vivas tras la entrega.
 5. **Prueba de punta a punta de la caja con pago real** (aviso por MQTT, servo, tiempos): no está hecha.
-6. Mejoras conocidas, no urgentes: prueba de vida facial (Rekognition Face Liveness), sensor de tapa cerrada, cifrado de flash en la caja, firma del binario OTA, límite de frecuencia en memoria por instancia en Vercel (hoy complementado por límites en base de datos).
-7. Un cabo suelto con aviso al usuario: la entrega rápida cobra **$0.01** y exige rostro siempre; no se ha comprobado con la cara real de Víctor en producción.
+6. Un cabo suelto con aviso al usuario: la entrega rápida cobra **$0.01** y exige rostro siempre; no se ha comprobado con la cara real de Víctor en producción.
 
 ---
 

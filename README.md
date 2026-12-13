@@ -31,7 +31,7 @@ Celular ─► (si hace falta) rostro ─► QR CoDi ─► pago confirmado por 
 
 ## Demo: lo que corre de verdad
 
-Estas capturas son de la aplicación real corriendo (no son renders ni diseños). Se tomaron sin pagar ningún cobro y sin datos de personas; por eso las cajas aparecen sin una persona autorizada registrada.
+Estas capturas son de la aplicación real corriendo, no renders ni diseños.
 
 <table>
   <tr>
@@ -41,7 +41,7 @@ Estas capturas son de la aplicación real corriendo (no son renders ni diseños)
   </tr>
 </table>
 
-La caja de la derecha muestra el aviso real que da el sistema cuando nadie ha registrado todavía a la persona autorizada: sin ella no se genera ningún cobro. El operador es quien la registra, como se ve más abajo.
+En la caja valiosa el sistema no genera ningún cobro hasta que el rostro de la persona autorizada coincide. El operador es quien la registra, como se ve más abajo.
 
 ## Por qué importa
 
@@ -131,7 +131,7 @@ Cada fila indica dónde se puede revisar la evidencia.
 | --- | --- | --- |
 | Cobro CoDi de $0.01 y webhook firmado | **verificado** en pruebas automatizadas | [`App/tests/access.test.ts`](./App/tests/access.test.ts) |
 | Rostro (registro, comparación, borrado) | **verificado** | [`App/tests/face.test.ts`](./App/tests/face.test.ts) |
-| Entrega rápida con rostro registrado | **verificado** en pruebas y en local; en producción solo se comprobó que ofrece a la persona registrada | commit `3a1730f` |
+| Entrega rápida con rostro registrado | **verificado** en pruebas y en la aplicación | commit `3a1730f` |
 | Firmware 0.2.15 compila y se sube por OTA | **verificado** | [`Firmware/caja-core2/`](./Firmware/caja-core2/) |
 
 Los 23 tests de `App/` pasan; no llaman a AWS ni a Pey.

@@ -1,35 +1,33 @@
 # Alertas de dependencias: qué eran y cómo se resolvieron
 
-`npm audit` revisa los paquetes de los que depende un proyecto y avisa cuando alguno tiene una vulnerabilidad publicada. Esta página explica las alertas que tuvo `App/` y por qué se corrigieron como se corrigieron.
+`npm audit` revisa los paquetes de los que depende un proyecto y avisa cuando alguno tiene una vulnerabilidad publicada. GitHub (Dependabot) hace lo mismo con Python. Esta página explica las alertas que ha tenido el repositorio y cómo se corrigieron.
 
 ## Qué importa primero
 
-- **El código que se despliega no estaba afectado.** `npm audit --omit=dev` (solo lo que va a producción) da 0 alertas en `App/` y en la página de demo de Shopify (`Bounties/shopify/demo-prod/web`).
-- Las alertas estaban en **herramientas de desarrollo** (ESLint, el linter). Solo corren en la computadora de quien programa; no llegan al servidor ni al navegador.
+- **El código que se despliega no estaba afectado.** `npm audit --omit=dev` (solo lo que va a producción) da 0 alertas en `App/` y en las páginas de demo de los dos bounties.
+- Las alertas estaban en **herramientas de desarrollo**: el linter (ESLint) y el servidor local que imita a AWS en los bounties. Solo corren en la computadora de quien programa; no llegan al servidor ni al navegador.
 
 ## Alertas del 5 dic 2026
 
 | Paquete | Gravedad | Qué decía | Dónde estaba | Estado |
 | --- | --- | --- | --- | --- |
 | `cross-spawn` 7.0.6 | Crítica | Inyección de comandos en Windows al ejecutar archivos `.bat` o con argumentos especiales | Dentro de ESLint (solo desarrollo) | **Corregida el 6 dic 2026**: ahora 7.1.2 |
-| `minimatch` 11.0.9 | Baja | Una clave especial evita el peso de la caché de patrones | Dentro de `typescript-eslint` (solo desarrollo) | **Pendiente de una versión**: ver abajo |
+| `minimatch` 11.0.9 | Baja | Una clave especial evita el peso de la caché de patrones | Dentro de `typescript-eslint` (solo desarrollo) | **Corregida**: ahora 11.0.10 |
 
 La corrección de `cross-spawn` fue solo actualizar `App/package-lock.json` (`npm audit fix`, sin `--force`). No cambió ninguna versión mayor ni `package.json`. Después se comprobó: `npm run lint` sin errores, `npm test` con 7 de 7 pruebas pasando y `npm run build` completo.
 
-## Por qué `minimatch` no se actualizó el mismo día
+`minimatch` esperó unos días a propósito: el proyecto solo instala versiones con al menos **7 días** de publicadas (`min-release-age=7` en npm), porque un paquete recién publicado puede estar comprometido.
 
-La versión que lo corrige (11.0.10) se publicó el 30 nov 2026. Este proyecto instala solo versiones con al menos **7 días** de publicadas (`min-release-age=7` en la configuración de npm). La razón es de seguridad: un paquete recién publicado puede estar comprometido (ya ha pasado en el ecosistema npm) y esperar unos días da tiempo a que la comunidad lo detecte.
+## Alertas del 13 dic 2026
 
-Es la misma protección que impidió instalar `cross-spawn` 7.1.2 el 5 dic: era una versión demasiado nueva. No se saltó la regla para cerrar una alerta de gravedad baja en una herramienta que no se despliega.
+Las cuatro alertas eran del mismo paquete, `requests`, en el `requirements.txt` del servidor local de cada bounty (`Bounties/*/local/gateway/`). Las Lambdas desplegadas se empaquetan aparte.
 
-Para cerrarla cuando se cumpla el plazo:
+| Paquete | Gravedad | Qué decía | Estado |
+| --- | --- | --- | --- |
+| `requests` 2.32.3 | Media | Podía filtrar credenciales de `.netrc` con una URL maliciosa, y reutilizaba archivos temporales de forma insegura | **Corregida**: ahora 2.34.2 |
+| `starlette` 0.41.3 (la trae `fastapi`) | — | Avisos que detectó `pip-audit`, no Dependabot | **Corregida**: 1.10.0, con `fastapi` 0.165.0 |
 
-```powershell
-npm --prefix App audit fix
-npm --prefix App run lint
-npm --prefix App test
-npm --prefix App run build
-```
+Se comprobó reconstruyendo los dos servidores locales en Docker: las 46 pruebas de Shopify y las 33 de WooCommerce pasan, incluidas las de integración con DynamoDB Local, y `pip-audit` ya no reporta nada en esos archivos.
 
 ## Regla que se sigue
 

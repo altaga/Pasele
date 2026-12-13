@@ -7,7 +7,7 @@ Material orientado a entrega del Hackatón México 2026 / pey.build.
 | [hackaton-mexico-2026.md](./hackaton-mexico-2026.md) | Fechas, reglas, premios, bounties, entregables |
 | [arquitectura.md](./arquitectura.md) | Modelo de datos y flujos |
 | [integracion-pey.md](./integracion-pey.md) | QR CoDi y webhooks |
-| [rekognition.md](./rekognition.md) | Verificación facial: puesta en marcha, permisos mínimos, privacidad y límites |
+| [rekognition.md](./rekognition.md) | Verificación facial: puesta en marcha, permisos mínimos, privacidad |
 | [iot-caja.md](./iot-caja.md) | Contrato de la caja con chapa para el firmware |
 | [entrega-hackaton.md](./entrega-hackaton.md) | Checklist §10 pey.build |
 | [componentes-terceros.md](./componentes-terceros.md) | Declaración de terceros |

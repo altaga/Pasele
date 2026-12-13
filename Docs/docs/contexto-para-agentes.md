@@ -222,7 +222,6 @@ Estados de un casillero: `locked` → (`awaiting_face`) → `awaiting_payment` �
 - Un casillero solo se abre si el rostro encontrado es **uno de los registrados para ese casillero**, aunque la colección tenga rostros de otros.
 - Configuración: colección en `us-east-1` (id por variable de entorno), usuario de IAM con permisos mínimos (`IndexFaces`, `SearchFacesByImage`, `DeleteFaces` sobre esa colección). `FACE_MIN_SIMILARITY` (0–100, por defecto 95; AWS recomienda 99 para seguridad).
 - Se pide **consentimiento explícito** antes de cada foto y se explica que se envía a Amazon Rekognition. Sin credenciales, la verificación responde `503`.
-- **Límites conocidos:** no hay prueba de vida (una foto de la cara podría pasar; el siguiente paso sería Rekognition Face Liveness); en contra entrega solo se compara con la foto tomada al crear el pedido, sin validar credencial oficial.
 - El nombre que se muestra al verificar («Identidad confirmada: …») es el que el operador guardó al registrar ese rostro; nunca se adivina.
 
 ### 5.7.1 Estado actual del rostro registrado en producción

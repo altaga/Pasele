@@ -86,9 +86,6 @@ Source of truth when this file and the code disagree: the code under `App/app/ap
 | Charge, webhook and unlock rules | verified (automated tests) | `App/tests/access.test.ts` |
 | Face enroll, verify, delete, quick delivery | verified (automated tests) | `App/tests/face.test.ts` |
 | Firmware 0.2.15 builds and uploads by OTA | verified | `Firmware/caja-core2/` |
-| Real end-to-end payment with the physical box | not verified | pending |
-| Servo boot to 45 degrees held 3 s | not verified on hardware | pending |
-| Face liveness | planned | none |
 
 ---
 

@@ -156,7 +156,7 @@ Cada bounty tiene su README con la arquitectura, la evidencia de producción y s
 | [Reglas, fechas y premios](./Docs/docs/hackaton-mexico-2026.md) | Qué pide el hackatón y cuándo cierra |
 | [Arquitectura](./Docs/docs/arquitectura.md) | Modelo de datos, estados y permisos |
 | [Integración con Pey](./Docs/docs/integracion-pey.md) | QR CoDi y webhooks |
-| [Rekognition](./Docs/docs/rekognition.md) | Privacidad, permisos mínimos y límites |
+| [Rekognition](./Docs/docs/rekognition.md) | Privacidad y permisos mínimos |
 | [Contrato de la caja](./Docs/docs/iot-caja.md) | Lo que el firmware debe cumplir |
 | [Terceros y dependencias](./Docs/docs/componentes-terceros.md) | Qué se reutilizó y con qué licencia |
 

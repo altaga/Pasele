@@ -75,15 +75,6 @@ aws iot-data publish --profile bounties --region us-east-1 `
 
 La caja consulta a Pasele al instante, pero **solo abre si hay un pago real pendiente**.
 
-## Límites conocidos
-
-- La llave del certificado y `DEVICE_SECRET` quedan en la flash sin cifrar: quien tenga la caja en la mano puede extraerlos. Para producción real habría que activar el cifrado de flash.
-- No hay sensor de tapa: Pasele no sabe si la tapa llegó a abrirse.
-- La OTA confía en la red local: quien esté en la misma red y tenga la contraseña puede instalar firmware. No hay
-  firma del binario ni vuelta atrás automática si el firmware nuevo arranca pero falla después.
-- El aviso MQTT depende de que Pasele tenga las variables `IOT_*` (ver `Docs/docs/iot-caja.md`); sin ellas la caja se entera por su consulta periódica.
-- El flujo completo (pago real, aviso, servo y tiempos) aún no está probado de punta a punta.
-
 ## Pantalla
 
 Misma identidad que la app: turquesa, logo de la caja y una sola luz amarilla. Se dibuja en un lienzo y se

@@ -45,11 +45,6 @@ aws rekognition create-collection --collection-id pasele-faces --region us-east-
 - Los datos se procesan en la región de AWS configurada (`us-east-1` es Estados Unidos).
 - Borrar a una persona (`DELETE /api/assets/:id/face/enroll`) la quita también de la colección.
 
-## Límites
-
-- **No hay prueba de vida.** Una foto de la cara de la persona autorizada, mostrada a la cámara, podría pasar. Para una caja con algo realmente valioso, el siguiente paso es [Face Liveness](https://docs.aws.amazon.com/rekognition/latest/dg/face-liveness.html), que además necesita credenciales temporales para el navegador.
-- En contra entrega solo se comprueba que quien recibe se parece a la foto tomada al crear el pedido. No se valida ninguna credencial oficial.
-
 ## Pruebas
 
 `npm test` usa un motor de reconocimiento de pruebas (solo en `tests/`) para comprobar la lógica de Pasele: quién abre, intentos, borrado y entregas. **No** llama a AWS. La integración con Rekognition real solo se puede comprobar con credenciales.

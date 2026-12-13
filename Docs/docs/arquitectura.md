@@ -54,9 +54,3 @@ Las flechas que salen de `unlocked` dependen del tipo: una caja vuelve a `locked
 | Chapa | Firma Standard Webhooks con `DEVICE_SECRET` | Recoger aperturas pendientes ([iot-caja.md](./iot-caja.md)) |
 | Repartidor | Es operador y el mismo teléfono que generó el cobro | Cobrar una entrega y confirmarla |
 | Pey | Firma Standard Webhooks | Confirmar pagos |
-
-## Límites conocidos
-
-- **Sin prueba de vida:** Rekognition compara rostros pero no distingue una cara real de una foto de esa cara. El siguiente paso es Rekognition Face Liveness.
-- En contra entrega, la cara se compara con la foto que se tomó al crear el pedido; no se valida ninguna credencial oficial.
-- El límite de peticiones vive en memoria de cada instancia: en Vercel hay varias, así que es una barrera parcial. La seguridad no depende de él (el cobro y la apertura están protegidos en la base de datos).

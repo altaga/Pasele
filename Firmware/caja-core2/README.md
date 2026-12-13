@@ -67,7 +67,7 @@ Con la caja armada no hace falta abrirla: basta con que la PC y la caja estén e
 ## Probar el aviso desde AWS
 
 ```powershell
-aws iot-data publish --profile <perfil-aws> --region us-east-1 `
+aws iot-data publish --profile bounties --region us-east-1 `
   --endpoint-url https://<endpoint-de-aws-iot> `
   --topic pasele/devices/dev_caja_01/nudge `
   --cli-binary-format raw-in-base64-out --payload '{"nudge":true}'

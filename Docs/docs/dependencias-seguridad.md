@@ -4,7 +4,7 @@
 
 ## Qué importa primero
 
-- **El código que se despliega no estaba afectado.** `npm audit --omit=dev` (solo lo que va a producción) da 0 alertas en `App/`.
+- **El código que se despliega no estaba afectado.** `npm audit --omit=dev` (solo lo que va a producción) da 0 alertas en `App/` y en la página de demo de Shopify (`Bounties/shopify/demo-prod/web`).
 - Las alertas estaban en **herramientas de desarrollo** (ESLint, el linter). Solo corren en la computadora de quien programa; no llegan al servidor ni al navegador.
 
 ## Alertas del 5 dic 2026

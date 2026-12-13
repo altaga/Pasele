@@ -10,11 +10,13 @@
 ## 🔗 Fast links
 
 - **WEB APP (producción):** [pasele-six.vercel.app](https://pasele-six.vercel.app)
-- **CÓDIGO:** [`App/`](./App/) · [`Firmware/caja-core2/`](./Firmware/caja-core2/)
+- **DEMO SHOPIFY (bounty):** [codi-shopify-prueba.vercel.app](https://codi-shopify-prueba.vercel.app)
+- **DEMO WOOCOMMERCE (bounty):** [codi-woo-prueba.vercel.app](https://codi-woo-prueba.vercel.app)
+- **CÓDIGO:** [`App/`](./App/) · [`Firmware/caja-core2/`](./Firmware/caja-core2/) · [`Bounties/`](./Bounties/)
 - **VERIFICA CADA AFIRMACIÓN:** [salta a la tabla de evidencia](#qué-funciona-hoy)
-- **PARA AGENTES:** [AGENTS.md](./AGENTS.md)
+- **PARA AGENTES:** [AGENTS.md](./AGENTS.md) · [contexto completo](./Docs/docs/contexto-para-agentes.md)
 
-La aplicación de producción es real, no una maqueta. Debajo está el resumen de lo que hace el sistema y por qué está armado así.
+Cada enlace de demo abre una aplicación real desplegada, no una maqueta. Debajo está el resumen de lo que hace el sistema y por qué está armado así.
 
 ## Pasele en 30 segundos
 
@@ -133,6 +135,19 @@ Cada fila indica dónde se puede revisar la evidencia.
 | Firmware 0.2.15 compila y se sube por OTA | **verificado** | [`Firmware/caja-core2/`](./Firmware/caja-core2/) |
 
 Los 23 tests de `App/` pasan; no llaman a AWS ni a Pey.
+
+## Los bounties
+
+El repositorio incluye dos proyectos que compiten aparte y **no comparten código, marca ni funcionalidad** con Pasele Web ni entre sí: un gateway de CoDi para Shopify y otro para WooCommerce. Ambos usan AWS CDK, Lambda con Python 3.12 y DynamoDB, y cobraron con CoDi real en producción.
+
+<table>
+  <tr>
+    <td align="center"><img src="./Bounties/shopify/docs/img/demo-pedido-pagado.png" alt="Demo de Shopify con un pedido pagado" width="380"><br><sub><b>Shopify</b>: pedido pagado, con su transacción de Pey</sub></td>
+    <td align="center"><img src="./Bounties/wordpress/docs/img/demo-pagos.png" alt="Demo de WooCommerce con pagos" width="380"><br><sub><b>WooCommerce</b>: pagos del plugin <code>codi-gateway-woo</code> 1.3.0</sub></td>
+  </tr>
+</table>
+
+Cada bounty tiene su README con la arquitectura, la evidencia de producción y sus pruebas: [Shopify](./Bounties/shopify/README.md) (46 pruebas) y [WooCommerce](./Bounties/wordpress/README.md) (33 pruebas). Un solo webhook de Pey reparte los avisos a los tres proyectos mediante [`Hook/`](./Hook/README.md), que es infraestructura propia y no se entrega.
 
 ## Documentación
 

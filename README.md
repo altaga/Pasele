@@ -9,9 +9,10 @@
 ## 🔗 Fast links
 
 - **WEB APP (producción):** [pasele-six.vercel.app](https://pasele-six.vercel.app)
-- **DEMO SHOPIFY (bounty):** [codi-shopify-prueba.vercel.app](https://codi-shopify-prueba.vercel.app)
-- **DEMO WOOCOMMERCE (bounty):** [codi-woo-prueba.vercel.app](https://codi-woo-prueba.vercel.app)
-- **CÓDIGO:** [`App/`](./App/) · [`Firmware/caja-core2/`](./Firmware/caja-core2/) · [`Bounties/`](./Bounties/)
+- **BOUNTY SHOPIFY:** [Demo en vivo](https://codi-shopify-prueba.vercel.app) · [README](./Bounties/shopify/README.md) · [Arquitectura](./Bounties/shopify/docs/arquitectura.md) · [Prueba](./Bounties/shopify/docs/prueba.md) · [Privacidad](./Bounties/shopify/docs/acuerdo-privacidad.md)
+- **BOUNTY WOOCOMMERCE:** [Demo en vivo](https://codi-woo-prueba.vercel.app) · [README](./Bounties/wordpress/README.md) · [Arquitectura](./Bounties/wordpress/docs/arquitectura.md) · [Prueba](./Bounties/wordpress/docs/prueba.md) · [Guion del video](./Bounties/wordpress/docs/guion-video.md)
+- **ENTREGA DE LOS BOUNTIES:** [Índice](./Bounties/README.md) · [Textos para pey.build](./Bounties/textos-entrega-pey-build.md) · [Evidencia de producción](./Bounties/evidencia-produccion.md)
+- **CÓDIGO:** [`App/`](./App/) · [`Firmware/caja-core2/`](./Firmware/caja-core2/) · [`Bounties/shopify/`](./Bounties/shopify/) · [`Bounties/wordpress/`](./Bounties/wordpress/)
 - **VERIFICA CADA AFIRMACIÓN:** [salta a la tabla de evidencia](#qué-funciona-hoy)
 - **PARA AGENTES:** [AGENTS.md](./AGENTS.md) · [contexto completo](./Docs/docs/contexto-para-agentes.md)
 
@@ -165,7 +166,19 @@ El repositorio incluye dos proyectos que compiten aparte y **no comparten códig
   </tr>
 </table>
 
-Cada bounty tiene su README con la arquitectura, la evidencia de producción y sus pruebas: [Shopify](./Bounties/shopify/README.md) (46 pruebas) y [WooCommerce](./Bounties/wordpress/README.md) (33 pruebas). Un solo webhook de Pey reparte los avisos a los tres proyectos mediante [`Hook/`](./Hook/README.md), que es infraestructura propia y no se entrega.
+Los documentos de cada bounty están en la tabla siguiente: el README con la visión general, la arquitectura, la prueba que se hizo en producción y lo demás que pide la entrega.
+
+| Documento | Shopify (46 pruebas) | WooCommerce (33 pruebas) |
+| --- | --- | --- |
+| **Demo en vivo** | [codi-shopify-prueba.vercel.app](https://codi-shopify-prueba.vercel.app) | [codi-woo-prueba.vercel.app](https://codi-woo-prueba.vercel.app) |
+| **README** | [README](./Bounties/shopify/README.md) | [README](./Bounties/wordpress/README.md) |
+| **Arquitectura** | [arquitectura.md](./Bounties/shopify/docs/arquitectura.md) | [arquitectura.md](./Bounties/wordpress/docs/arquitectura.md) |
+| **Prueba en producción** | [prueba.md](./Bounties/shopify/docs/prueba.md) | [prueba.md](./Bounties/wordpress/docs/prueba.md) |
+| **Privacidad** | [acuerdo-privacidad.md](./Bounties/shopify/docs/acuerdo-privacidad.md) | — |
+| **Guion del video** | — | [guion-video.md](./Bounties/wordpress/docs/guion-video.md) |
+| **Plugin** | — | [readme.txt](./Bounties/wordpress/plugin/codi-gateway-woo/readme.txt) |
+
+Los textos de entrega para pey.build están en [`textos-entrega-pey-build.md`](./Bounties/textos-entrega-pey-build.md), la evidencia de producción en [`evidencia-produccion.md`](./Bounties/evidencia-produccion.md) y el índice general en [`Bounties/README.md`](./Bounties/README.md).
 
 ## Documentación
 

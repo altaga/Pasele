@@ -157,7 +157,7 @@ Cada fila indica dónde se puede revisar la evidencia.
 | --- | --- | --- |
 | Cobro CoDi de $0.01 y webhook firmado | **verificado** en pruebas automatizadas | [`App/tests/access.test.ts`](./App/tests/access.test.ts) |
 | Rostro (registro, comparación, borrado) | **verificado** | [`App/tests/face.test.ts`](./App/tests/face.test.ts) |
-| Entrega rápida con rostro registrado | **verificado** en pruebas y en la aplicación | commit `3a1730f` |
+| Entrega rápida con rostro registrado | **verificado** en pruebas y en la aplicación | commit `6099ec1` |
 | Firmware 0.2.15 compila y se sube por OTA | **verificado** | [`Firmware/caja-core2/`](./Firmware/caja-core2/) |
 
 Los 23 tests de `App/` pasan; no llaman a AWS ni a Pey.

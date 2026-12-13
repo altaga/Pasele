@@ -94,6 +94,3 @@ Firmware/**/include/secrets.h
 *.key
 *.p12
 *.pfx
-
-# Bounties: fuera del repo por ahora; se vuelven a agregar poco antes de publicar
-Bounties/

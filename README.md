@@ -154,19 +154,6 @@ Cada fila indica dónde se puede revisar la evidencia.
 
 Los 23 tests de `App/` pasan; no llaman a AWS ni a Pey.
 
-## Los bounties
-
-El repositorio incluye dos proyectos que compiten aparte y **no comparten código, marca ni funcionalidad** con Pasele Web ni entre sí: un gateway de CoDi para Shopify y otro para WooCommerce. Ambos usan AWS CDK, Lambda con Python 3.12 y DynamoDB, y cobraron con CoDi real en producción.
-
-<table>
-  <tr>
-    <td align="center"><img src="./Bounties/shopify/docs/img/demo-pedido-pagado.png" alt="Demo de Shopify con un pedido pagado" width="380"><br><sub><b>Shopify</b>: pedido pagado, con su transacción de Pey</sub></td>
-    <td align="center"><img src="./Bounties/wordpress/docs/img/demo-pagos.png" alt="Demo de WooCommerce con pagos" width="380"><br><sub><b>WooCommerce</b>: pagos del plugin <code>codi-gateway-woo</code> 1.3.0</sub></td>
-  </tr>
-</table>
-
-Cada bounty tiene su README con la arquitectura, la evidencia de producción y sus pruebas: [Shopify](./Bounties/shopify/README.md) (46 pruebas) y [WooCommerce](./Bounties/wordpress/README.md) (33 pruebas). Un solo webhook de Pey reparte los avisos a los tres proyectos mediante [`Hook/`](./Hook/README.md), que es infraestructura propia y no se entrega.
-
 ## Documentación
 
 | Documento | Para qué |

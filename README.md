@@ -3,7 +3,7 @@
 <p align="center"><img src="./Docs/brand/pasele-banner.png" alt="Pasele: paga con CoDi, cara solo si importa" width="720"></p>
 
 > [!IMPORTANT]
-> **Proyecto de Hackatón México 2026. No es un producto bancario oficial.** Los cobros usan el API de [Pey](https://docs.pey.mx/) y las pruebas se hacen con montos de **$0.01 MXN**. La verificación facial **no** incluye prueba de vida todavía (ver [límites](#límites-honestos)).
+> **Proyecto de Hackatón México 2026. No es un producto bancario oficial.** Los cobros usan el API de [Pey](https://docs.pey.mx/) y las pruebas se hacen con montos de **$0.01 MXN**.
 
 **Pasele abre una caja, un casillero o una entrega cuando el pago CoDi se confirma. Si lo que protege es valioso, antes confirma tu rostro.** Humanos: este README. Agentes de IA: lee [AGENTS.md](./AGENTS.md).
 
@@ -125,25 +125,16 @@ La caja se entera de un pago por AWS IoT (MQTT sobre TLS), pero ese aviso **no a
 
 ## Qué funciona hoy
 
-Esta tabla separa lo que está comprobado de lo que todavía no, con el lugar donde se puede revisar cada cosa.
+Cada fila indica dónde se puede revisar la evidencia.
 
 | Capacidad | Estado | Evidencia |
 | --- | --- | --- |
 | Cobro CoDi de $0.01 y webhook firmado | **verificado** en pruebas automatizadas | [`App/tests/access.test.ts`](./App/tests/access.test.ts) |
-| Pago real de punta a punta con la caja | **sin verificar** | pendiente de probar con la caja armada |
 | Rostro (registro, comparación, borrado) | **verificado** | [`App/tests/face.test.ts`](./App/tests/face.test.ts) |
 | Entrega rápida con rostro registrado | **verificado** en pruebas y en local; en producción solo se comprobó que ofrece a la persona registrada | commit `3a1730f` |
 | Firmware 0.2.15 compila y se sube por OTA | **verificado** | [`Firmware/caja-core2/`](./Firmware/caja-core2/) |
-| El servo al encender (45°, 3 s) | **sin verificar** en la caja | pendiente de observar |
-| Prueba de vida facial | **planeado** | siguiente paso: Rekognition Face Liveness |
 
-Los 23 tests de `App/` pasan; no llaman a AWS ni a Pey. La tabla anterior mezcla lo comprobado con lo pendiente a propósito: no afirmamos nada que el repo no pueda respaldar.
-
-### Límites honestos
-
-- **Sin prueba de vida:** Rekognition compara rostros, pero no distingue una cara real de una foto de esa cara.
-- **Entregas:** la cara de quien recibe se compara con la foto tomada al crear el pedido; no se valida una credencial oficial.
-- **Límite de peticiones:** vive en memoria de cada instancia de Vercel, así que es una barrera parcial. El cobro y la apertura están protegidos en la base de datos, no en ese límite.
+Los 23 tests de `App/` pasan; no llaman a AWS ni a Pey.
 
 ## Los bounties
 

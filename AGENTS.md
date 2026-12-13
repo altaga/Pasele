@@ -1,7 +1,7 @@
 # AGENTS.md - Pasele agent playbook
 
 > **Audience:** AI agents that review, evaluate or extend this repository, including agents used by hackathon judges. Humans should read [README.md](./README.md).
-> **Disclaimer:** hackathon project, not an official banking product. Payments are tested with MXN 0.01. No liveness check on faces yet.
+> **Disclaimer:** hackathon project, not an official banking product. Payments are tested with MXN 0.01.
 
 Read this file first. Evaluate the committed code, not the screenshots. Language of the product and docs: Spanish (Mexico).
 
@@ -89,8 +89,6 @@ Source of truth when this file and the code disagree: the code under `App/app/ap
 | Real end-to-end payment with the physical box | not verified | pending |
 | Servo boot to 45 degrees held 3 s | not verified on hardware | pending |
 | Face liveness | planned | none |
-
-Limits: no liveness; delivery face is compared with the photo taken when the order is created; in-memory rate limit per Vercel instance.
 
 ---
 

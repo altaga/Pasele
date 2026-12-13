@@ -2,7 +2,6 @@
 
 # dependencies
 App/node_modules
-Bounties/**/node_modules/
 /.pnp
 .pnp.*
 .yarn/*
@@ -42,7 +41,6 @@ App/.env.local
 App/.env.development.local
 App/.env.test.local
 App/.env.production.local
-Bounties/**/.env
 
 # database
 App/prisma/*.db
@@ -62,13 +60,10 @@ App/.vercel
 .vscode
 Thumbs.db
 
-# AWS CDK / bounties
 **/cdk.out/
 **/.venv/
 **/venv/
-Bounties/**/*.zip
 
-# Python bytecode caches (bounties tests and lambdas)
 __pycache__/
 *.pyc
 
@@ -94,6 +89,3 @@ Firmware/**/include/secrets.h
 *.key
 *.p12
 *.pfx
-
-# Bounties: fuera del repo por ahora; se vuelven a agregar poco antes de publicar
-Bounties/

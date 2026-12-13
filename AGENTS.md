@@ -19,8 +19,6 @@ Read this file first. Evaluate the committed code, not the screenshots. Language
 | `App/app/api/` | HTTP routes (see section 4) |
 | `Firmware/caja-core2/` | M5Stack Core2 firmware (PlatformIO). Version in `include/config.h` |
 | `Firmware/calibrar-servo/` | Standalone servo calibration sketch |
-| `Bounties/shopify/`, `Bounties/wordpress/` | Two independent bounty projects (AWS CDK, Lambda Python 3.12, DynamoDB). Each has its own README and tests |
-| `Hook/` | Operator's single Pey webhook router. Infrastructure, never delivered as a bounty |
 | `Docs/docs/` | Architecture, Pey integration, Rekognition, IoT contract, hackathon rules |
 | `Docs/img/`, `Docs/brand/` | Real screenshots of the running app and brand assets |
 
@@ -71,9 +69,6 @@ Source of truth when this file and the code disagree: the code under `App/app/ap
 
 ## 5. Do not conflate
 
-- **Three projects, one repo.** Pasele Web, Shopify gateway and WooCommerce gateway share no code, brand or features.
-- **Shopify is not WooCommerce.** Different stacks, stack names (`CodiShopifyStack`, `CodiWpStack`) and test suites.
-- **`Hook/` is not a deliverable.** It routes webhooks for all three projects.
 - **MQTT nudge is not an unlock.** Only the signed poll returns an opening.
 - **Quick delivery reuses a face.** `Enrollment.faceId` is not unique; `(assetId, faceId)` is.
 
@@ -118,8 +113,7 @@ Hackathon Mexico 2026 (pey.build). Submission and entregas close 15 Dec 2026 23:
 3. Making `Enrollment.faceId` unique again, which breaks quick delivery.
 4. Adding EEPROM or flash writes for servo state.
 5. Printing or committing secrets while debugging.
-6. Mixing code or branding between the Shopify and WooCommerce bounties.
-7. Creating real Pey charges while testing without asking.
+6. Creating real Pey charges while testing without asking.
 
 ---
 

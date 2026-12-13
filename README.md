@@ -21,9 +21,28 @@ Cada enlace de demo abre una aplicación real desplegada, no una maqueta. Debajo
 
 Pagar con CoDi es rápido, pero abrir algo físico exige confianza: ¿quién pagó, y es la persona correcta? Pasele separa los dos casos. Para cosas cotidianas basta el pago. Para algo valioso, el sistema pide primero el rostro de la persona autorizada y solo entonces genera el cobro.
 
-```text
-Celular ─► (si hace falta) rostro ─► QR CoDi ─► pago confirmado por Pey ─► Pasele ─► caja abre
-              Rekognition             Pey          webhook firmado       decide      servo
+```mermaid
+flowchart LR
+  A(["📱 Abres la caja<br/>desde el celular"]) --> B{"¿Protege algo<br/>valioso?"}
+  B -- "No" --> D
+  B -- "Sí" --> C["🙂 Confirmas tu rostro<br/><i>Amazon Rekognition</i>"]
+  C -- "coincide" --> D["💳 Pagas con CoDi<br/><i>QR de Pey</i>"]
+  C -- "no coincide" --> X(["⛔ No se genera<br/>ningún cobro"])
+  D --> E["🔔 Pey confirma<br/><i>webhook firmado</i>"]
+  E --> F["🧠 Pasele valida<br/><i>firma y monto exacto</i>"]
+  F --> G(["📦 La caja se abre<br/><i>una sola vez</i>"])
+
+  classDef start fill:#0cc4c6,stroke:#06343a,stroke-width:2px,color:#03282d,font-weight:bold
+  classDef step fill:#e6f8f8,stroke:#0cc4c6,stroke-width:2px,color:#03282d
+  classDef gate fill:#ffd23f,stroke:#06343a,stroke-width:2px,color:#03282d,font-weight:bold
+  classDef stop fill:#fde4e4,stroke:#c2410c,stroke-width:2px,color:#7c2d12
+  classDef done fill:#06343a,stroke:#0cc4c6,stroke-width:3px,color:#ffffff,font-weight:bold
+  class A start
+  class C,D,E,F step
+  class B gate
+  class X stop
+  class G done
+  linkStyle default stroke:#0cc4c6,stroke-width:2px
 ```
 
 **Prueba de un minuto.** Después de leer esto deberías poder decir: *"el pago confirmado y, si la caja lo exige, un rostro que coincide abren la caja, y la decisión siempre la toma el servidor"*. No deberías decir: *"la caja decide si abrir"* ni *"el celular confirma el pago"*.

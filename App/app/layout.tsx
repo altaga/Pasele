@@ -9,7 +9,7 @@ const body = Schibsted_Grotesk({ variable: "--font-body", subsets: ["latin"] });
 const mono = IBM_Plex_Mono({ variable: "--font-code", subsets: ["latin"], weight: ["400", "500"] });
 
 export const metadata: Metadata = {
-  title: "Pasele — Pásale. Cara solo si importa.",
+  title: "Pasele — Paga y pásale",
   description:
     "Cajas y entregas con pago CoDi; confirmación facial solo cuando el contenido lo requiere.",
 };

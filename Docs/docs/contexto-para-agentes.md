@@ -13,7 +13,7 @@ Fecha de este documento: **11 dic 2026**. Zona horaria oficial del hackatón: **
 - **Quién:** Víctor Altamirano (el usuario; escribe en español, a veces desde el celular). Participa en el **Hackatón México 2026**, organizado por **pey**, **AI Builders México** y **SpaceXAI**, con SEDECO CDMX como aliado.
 - **Qué hay que construir en el hackatón:** una experiencia de pago con **CoDi** (el sistema de cobros por QR de Banxico) usando el **API de Pey**. Tema libre, pero con integración real: crear un cobro (QR/push/link) y reaccionar al resultado (webhook).
 - **Qué construyó Víctor:** tres proyectos independientes en un solo repositorio (`C:\Users\VAI\Github\Pasele`):
-  1. **Pasele Web** (`App/`) — compite en el ranking general. «Pásale. Cara solo si importa»: abres una caja, un casillero o una entrega pagando con CoDi; si lo que protege es valioso, antes se confirma tu rostro.
+  1. **Pasele Web** (`App/`) — compite en el ranking general. «Paga y pásale»: abres una caja, un casillero o una entrega pagando con CoDi; si lo que protege es valioso, antes se confirma tu rostro.
   2. **CoDi Gateway para Shopify** (`Bounties/shopify/`) — compite en el bounty de Shopify.
   3. **CoDi Gateway para WooCommerce** (`Bounties/wordpress/`) — compite en el bounty de WordPress.
 - **Hardware:** una caja física con una **M5Stack Core2** y un **servo** (`Firmware/caja-core2/`) que abre la tapa cuando Pasele confirma el pago.
@@ -172,7 +172,7 @@ Hay unas 65 confirmaciones (commits). Los tres proyectos **no comparten código,
 
 ### 5.1 La idea
 
-**«Pásale. Cara solo si importa.»** Pasele permite abrir casilleros, equipos o entregas con un pago CoDi: al confirmarse el cobro, el acceso se libera de inmediato. Si lo que se protege exige más control (documentos, bienes de alto valor, verificación de identidad), antes de abrir se pide una **confirmación facial** con la cámara. Lleva un aviso: no es un producto bancario oficial.
+**«Paga y pásale.»** Pasele permite abrir casilleros, equipos o entregas con un pago CoDi: al confirmarse el cobro, el acceso se libera de inmediato. Si lo que se protege exige más control (documentos, bienes de alto valor, verificación de identidad), antes de abrir se pide una **confirmación facial** con la cámara. Lleva un aviso: no es un producto bancario oficial.
 
 ### 5.2 Stack
 

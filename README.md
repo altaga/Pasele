@@ -1,10 +1,17 @@
-# Pasele — acceso con CoDi, cara solo si importa
+# Pasele
 
-<p align="center"><img src="./Docs/brand/pasele-banner.png" alt="Pasele: paga con CoDi, cara solo si importa" width="720"></p>
+<p align="center"><img src="./Docs/brand/pasele-banner.png" alt="Pasele. Paga y pásale. Tu pago CoDi es la llave." width="100%"></p>
 
-<h3 align="center">Abre una caja, un casillero o una entrega en cuanto se confirma el pago CoDi.<br>Si lo que protege es valioso, antes confirma tu rostro.</h3>
+**Pasele convierte un pago CoDi en una llave.** Escaneas el QR, pagas desde la app de tu banco y la caja se abre. Sin efectivo, sin tarjeta y sin prestarle la llave a nadie.
 
-<p align="center"><sub>Humanos: este README &nbsp;·&nbsp; Agentes de IA: <a href="./AGENTS.md">AGENTS.md</a></sub></p>
+¿Adentro hay algo de valor? Pasele reconoce primero a la persona autorizada y hasta entonces le cobra.
+
+<p align="center">
+  <a href="https://pasele-six.vercel.app"><b>Abrir Pasele</b></a> &nbsp;·&nbsp;
+  <a href="#demo-lo-que-corre-de-verdad">Ver pantallas</a> &nbsp;·&nbsp;
+  <a href="#arquitectura">Cómo está hecho</a> &nbsp;·&nbsp;
+  <a href="#los-bounties">Bounties</a>
+</p>
 
 ## 🔗 Fast links
 
@@ -199,4 +206,4 @@ Se usaron herramientas de inteligencia artificial como apoyo en el código, el d
 
 ---
 
-*Pasele — el pago abre; la cara solo si importa.*
+*Pasele. Paga y pásale.*

@@ -2,10 +2,9 @@
 
 <p align="center"><img src="./Docs/brand/pasele-banner.png" alt="Pasele: paga con CoDi, cara solo si importa" width="720"></p>
 
-> [!IMPORTANT]
-> **Proyecto de Hackatón México 2026. No es un producto bancario oficial.** Los cobros usan el API de [Pey](https://docs.pey.mx/) y las pruebas se hacen con montos de **$0.01 MXN**.
+<h3 align="center">Abre una caja, un casillero o una entrega en cuanto se confirma el pago CoDi.<br>Si lo que protege es valioso, antes confirma tu rostro.</h3>
 
-**Pasele abre una caja, un casillero o una entrega cuando el pago CoDi se confirma. Si lo que protege es valioso, antes confirma tu rostro.** Humanos: este README. Agentes de IA: lee [AGENTS.md](./AGENTS.md).
+<p align="center"><sub>Humanos: este README &nbsp;·&nbsp; Agentes de IA: <a href="./AGENTS.md">AGENTS.md</a></sub></p>
 
 ## 🔗 Fast links
 

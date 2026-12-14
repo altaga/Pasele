@@ -19,7 +19,7 @@ Read this file first. Evaluate the committed code, not the screenshots. Language
 | `App/app/api/` | HTTP routes (see section 4) |
 | `Firmware/caja-core2/` | M5Stack Core2 firmware (PlatformIO). Version in `include/config.h` |
 | `Firmware/calibrar-servo/` | Standalone servo calibration sketch |
-| `Bounties/shopify/`, `Bounties/wordpress/` | Two independent bounty projects (AWS CDK, Lambda Python 3.12, DynamoDB). Each has its own README and tests |
+| `Bounties/shopify/`, `Bounties/wordpress/` | Two independent bounty projects (AWS CDK, Lambda Python 3.12, DynamoDB). Each now lives in its own repo with its own README, AGENTS.md and tests: `altaga/codi-gateway-shopify` and `altaga/codi-gateway-woocommerce` |
 | `Hook/` | Operator's single Pey webhook router. Infrastructure, never delivered as a bounty |
 | `Docs/docs/` | Architecture, Pey integration, Rekognition, IoT contract, hackathon rules |
 | `Docs/img/`, `Docs/brand/` | Real screenshots of the running app and brand assets |

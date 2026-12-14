@@ -16,10 +16,10 @@
 ## 🔗 Fast links
 
 - **WEB APP (producción):** [pasele-six.vercel.app](https://pasele-six.vercel.app)
-- **BOUNTY SHOPIFY:** [Demo en vivo](https://codi-shopify-prueba.vercel.app) · [README](./Bounties/shopify/README.md) · [Arquitectura](./Bounties/shopify/docs/arquitectura.md) · [Prueba](./Bounties/shopify/docs/prueba.md) · [Privacidad](./Bounties/shopify/docs/acuerdo-privacidad.md)
-- **BOUNTY WOOCOMMERCE:** [Demo en vivo](https://codi-woo-prueba.vercel.app) · [README](./Bounties/wordpress/README.md) · [Arquitectura](./Bounties/wordpress/docs/arquitectura.md) · [Prueba](./Bounties/wordpress/docs/prueba.md) · [Guion del video](./Bounties/wordpress/docs/guion-video.md)
-- **ENTREGA DE LOS BOUNTIES:** [Índice](./Bounties/README.md) · [Textos para pey.build](./Bounties/textos-entrega-pey-build.md) · [Evidencia de producción](./Bounties/evidencia-produccion.md)
-- **CÓDIGO:** [`App/`](./App/) · [`Firmware/caja-core2/`](./Firmware/caja-core2/) · [`Bounties/shopify/`](./Bounties/shopify/) · [`Bounties/wordpress/`](./Bounties/wordpress/)
+- **BOUNTY SHOPIFY:** [Demo en vivo](https://codi-shopify-prueba.vercel.app) · [Repositorio](https://github.com/altaga/codi-gateway-shopify) · [Arquitectura](https://github.com/altaga/codi-gateway-shopify/blob/main/docs/arquitectura.md) · [Prueba](https://github.com/altaga/codi-gateway-shopify/blob/main/docs/prueba.md) · [Privacidad](https://github.com/altaga/codi-gateway-shopify/blob/main/docs/acuerdo-privacidad.md)
+- **BOUNTY WOOCOMMERCE:** [Demo en vivo](https://codi-woo-prueba.vercel.app) · [Repositorio](https://github.com/altaga/codi-gateway-woocommerce) · [Arquitectura](https://github.com/altaga/codi-gateway-woocommerce/blob/main/docs/arquitectura.md) · [Prueba](https://github.com/altaga/codi-gateway-woocommerce/blob/main/docs/prueba.md) · [Plugin](https://github.com/altaga/codi-gateway-woocommerce/tree/main/plugin/codi-gateway-woo)
+- **ENTREGA DE LOS BOUNTIES:** Textos para pey.build: [Shopify](https://github.com/altaga/codi-gateway-shopify/blob/main/docs/entrega-pey-build.md) · [WooCommerce](https://github.com/altaga/codi-gateway-woocommerce/blob/main/docs/entrega-pey-build.md) · Evidencia de producción: [Shopify](https://github.com/altaga/codi-gateway-shopify/blob/main/docs/evidencia-produccion.md) · [WooCommerce](https://github.com/altaga/codi-gateway-woocommerce/blob/main/docs/evidencia-produccion.md)
+- **CÓDIGO:** [`App/`](./App/) · [`Firmware/caja-core2/`](./Firmware/caja-core2/) · [Shopify](https://github.com/altaga/codi-gateway-shopify) · [WooCommerce](https://github.com/altaga/codi-gateway-woocommerce)
 - **VERIFICA CADA AFIRMACIÓN:** [salta a la tabla de evidencia](#qué-funciona-hoy)
 - **PARA AGENTES:** [AGENTS.md](./AGENTS.md) · [contexto completo](./Docs/docs/contexto-para-agentes.md)
 
@@ -178,14 +178,13 @@ Los documentos de cada bounty están en la tabla siguiente: el README con la vis
 | Documento | Shopify (46 pruebas) | WooCommerce (33 pruebas) |
 | --- | --- | --- |
 | **Demo en vivo** | [codi-shopify-prueba.vercel.app](https://codi-shopify-prueba.vercel.app) | [codi-woo-prueba.vercel.app](https://codi-woo-prueba.vercel.app) |
-| **README** | [README](./Bounties/shopify/README.md) | [README](./Bounties/wordpress/README.md) |
-| **Arquitectura** | [arquitectura.md](./Bounties/shopify/docs/arquitectura.md) | [arquitectura.md](./Bounties/wordpress/docs/arquitectura.md) |
-| **Prueba en producción** | [prueba.md](./Bounties/shopify/docs/prueba.md) | [prueba.md](./Bounties/wordpress/docs/prueba.md) |
-| **Privacidad** | [acuerdo-privacidad.md](./Bounties/shopify/docs/acuerdo-privacidad.md) | — |
-| **Guion del video** | — | [guion-video.md](./Bounties/wordpress/docs/guion-video.md) |
-| **Plugin** | — | [readme.txt](./Bounties/wordpress/plugin/codi-gateway-woo/readme.txt) |
+| **Repositorio** | [codi-gateway-shopify](https://github.com/altaga/codi-gateway-shopify) | [codi-gateway-woocommerce](https://github.com/altaga/codi-gateway-woocommerce) |
+| **Arquitectura** | [arquitectura.md](https://github.com/altaga/codi-gateway-shopify/blob/main/docs/arquitectura.md) | [arquitectura.md](https://github.com/altaga/codi-gateway-woocommerce/blob/main/docs/arquitectura.md) |
+| **Prueba en producción** | [prueba.md](https://github.com/altaga/codi-gateway-shopify/blob/main/docs/prueba.md) | [prueba.md](https://github.com/altaga/codi-gateway-woocommerce/blob/main/docs/prueba.md) |
+| **Privacidad** | [acuerdo-privacidad.md](https://github.com/altaga/codi-gateway-shopify/blob/main/docs/acuerdo-privacidad.md) | — |
+| **Plugin** | — | [readme.txt](https://github.com/altaga/codi-gateway-woocommerce/blob/main/plugin/codi-gateway-woo/readme.txt) |
 
-Los textos de entrega para pey.build están en [`textos-entrega-pey-build.md`](./Bounties/textos-entrega-pey-build.md), la evidencia de producción en [`evidencia-produccion.md`](./Bounties/evidencia-produccion.md) y el índice general en [`Bounties/README.md`](./Bounties/README.md).
+Cada bounty vive en su propio repositorio, con su README y su `AGENTS.md`. Los textos de entrega para pey.build están en `docs/entrega-pey-build.md` y la evidencia de producción en `docs/evidencia-produccion.md` de cada uno.
 
 ## Documentación
 

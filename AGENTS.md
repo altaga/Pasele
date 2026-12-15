@@ -19,7 +19,6 @@ Read this file first. Evaluate the committed code, not the screenshots. Language
 | `App/app/api/` | HTTP routes (see section 4) |
 | `Firmware/caja-core2/` | M5Stack Core2 firmware (PlatformIO). Version in `include/config.h` |
 | `Firmware/calibrar-servo/` | Standalone servo calibration sketch |
-| `Bounties/shopify/`, `Bounties/wordpress/` | Two independent bounty projects (AWS CDK, Lambda Python 3.12, DynamoDB). Each now lives in its own repo with its own README, AGENTS.md and tests: `altaga/codi-gateway-shopify` and `altaga/codi-gateway-woocommerce` |
 | `Hook/` | Operator's single Pey webhook router. Infrastructure, never delivered as a bounty |
 | `Docs/docs/` | Architecture, Pey integration, Rekognition, IoT contract, hackathon rules |
 | `Docs/img/`, `Docs/brand/` | Real screenshots of the running app and brand assets |
@@ -71,7 +70,7 @@ Source of truth when this file and the code disagree: the code under `App/app/ap
 
 ## 5. Do not conflate
 
-- **Three projects, one repo.** Pasele Web, Shopify gateway and WooCommerce gateway share no code, brand or features.
+- **Three projects, three repos** (this one, `altaga/codi-gateway-shopify`, `altaga/codi-gateway-woocommerce`). Pasele Web, Shopify gateway and WooCommerce gateway share no code, brand or features.
 - **Shopify is not WooCommerce.** Different stacks, stack names (`CodiShopifyStack`, `CodiWpStack`) and test suites.
 - **`Hook/` is not a deliverable.** It routes webhooks for all three projects.
 - **MQTT nudge is not an unlock.** Only the signed poll returns an opening.
@@ -126,7 +125,7 @@ Hackathon Mexico 2026 (pey.build). Submission and entregas close 15 Dec 2026 23:
 ## 11. Quick verification checklist
 
 1. `GET https://pasele-six.vercel.app/` returns 200.
-2. In `App/`: `npx tsc --noEmit`, `npm run lint`, `npm test` all pass (23 tests).
+2. In `App/`: `npx tsc --noEmit`, `npm run lint`, `npm test` all pass (27 tests).
 3. `git ls-files` contains no `.env` or `secrets.h`.
 4. `Firmware/caja-core2/include/config.h` shows `FW_VERSION`.
 

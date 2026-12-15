@@ -13,6 +13,9 @@
   <a href="#los-bounties">Bounties</a>
 </p>
 
+<p align="center"><img src="./Docs/img/foto-caja-y-celular.jpg" alt="La caja transparente de Pasele con su M5Stack Core2 encendida y un celular con la app abierta al frente" width="100%"></p>
+<p align="center"><sub>La caja real con su pantalla en «Esperando un pago» y el celular en la pantalla de inicio de Pasele.</sub></p>
+
 ## 🔗 Fast links
 
 - **WEB APP (producción):** [pasele-six.vercel.app](https://pasele-six.vercel.app)
@@ -57,7 +60,7 @@ flowchart LR
 
 ## Demo: lo que corre de verdad
 
-Estas capturas son de la aplicación real corriendo, no renders ni diseños.
+Estas capturas y fotos son de la aplicación y el equipo reales, no renders ni diseños.
 
 <table>
   <tr>
@@ -67,11 +70,27 @@ Estas capturas son de la aplicación real corriendo, no renders ni diseños.
   </tr>
 </table>
 
+### Un pago real, paso a paso
+
+Cuadros tomados de grabaciones de pantalla en producción ([pasele-six.vercel.app](https://pasele-six.vercel.app)), con cobros CoDi de $0.01.
+
+<table>
+  <tr>
+    <td align="center"><img src="./Docs/img/pago-rostro-consentimiento.png" alt="Consentimiento antes de verificar el rostro" width="210"><br><sub><b>Caja valiosa</b>: primero el consentimiento</sub></td>
+    <td align="center"><img src="./Docs/img/pago-1-qr.png" alt="QR CoDi esperando el pago" width="210"><br><sub><b>1.</b> Escaneas el QR</sub></td>
+    <td align="center"><img src="./Docs/img/pago-2-recibido.png" alt="Pago recibido, abriendo la caja" width="210"><br><sub><b>2.</b> Pago recibido</sub></td>
+    <td align="center"><img src="./Docs/img/pago-3-pasale.png" alt="Pantalla Pásale: la caja está abierta" width="210"><br><sub><b>3.</b> ¡Pásale!</sub></td>
+  </tr>
+</table>
+
 En la caja valiosa el sistema no genera ningún cobro hasta que el rostro de la persona autorizada coincide. El operador es quien la registra, como se ve más abajo.
 
 ## Por qué importa
 
 Una apertura pagada tiene dos riesgos distintos: que el dinero no llegue y que lo abra quien no debe. Los cobros por QR resuelven el primero; para el segundo normalmente se agrega un candado aparte, que cuesta fricción. Pasele hace que la fricción dependa del valor de lo protegido: ninguna para lo cotidiano, un rostro para lo valioso.
+
+<p align="center"><img src="./Docs/img/foto-app-bandera.jpg" alt="Una mano sostiene un celular con Pasele abierto frente a la bandera de México" width="100%"></p>
+<p align="center"><sub>Pasele abierto en el celular, desde <a href="https://pasele-six.vercel.app">pasele-six.vercel.app</a>.</sub></p>
 
 En contra entrega pasa algo parecido: el repartidor cobra en la puerta, y desde un monto configurable el sistema confirma primero la cara de quien recibe. **Una sola regla, tres usos.**
 
@@ -140,14 +159,120 @@ El repartidor crea una entrega con pedido, quién recibe y monto. Para no fallar
 
 Una entrega es un casillero lógico de tipo `delivery`: no tiene chapa, no vence después del pago y termina en `delivered` cuando el repartidor la confirma.
 
+### La caja simulada
+
+La página principal trae una caja virtual para probar el equipo sin tenerlo enfrente: dibuja la pantalla del firmware, mueve el servo de 35° a 12° y se abre cuando se confirma un pago real de $0.01.
+
+- Es un dispositivo aparte (`dev_simulador`) con su propio casillero, así que no le quita aperturas a la caja física.
+- Hace la misma consulta firmada que el firmware. La firma la pone el servidor: el navegador nunca ve `DEVICE_SECRET` ni certificados de AWS.
+- El aviso por AWS IoT no se simula: consulta cada 3 s, como el equipo cuando no tiene MQTT.
+
+<p align="center"><img src="./Docs/img/web-simulador.png" alt="Simulador de la caja en la página principal, abierto tras un pago" width="230"></p>
+
 ## La caja física (`Firmware/caja-core2/`)
 
 Una **M5Stack Core2** mueve un servo que abre la tapa. El firmware, escrito con PlatformIO, valida los certificados de AWS y de Pasele (nunca desactiva la verificación TLS) y solo lleva el servo a dos posiciones: abierta a 12° y cerrada a 35°, de grado en grado para no jalar picos de corriente.
 
 La caja se entera de un pago por AWS IoT (MQTT sobre TLS), pero ese aviso **no abre nada**: solo hace que consulte ya. La consulta es un `POST` firmado con Standard Webhooks; si hay una apertura pagada, Pasele la entrega una vez. Si MQTT se cae, la caja consulta cada 3 segundos. El firmware se actualiza por Wi-Fi con contraseña, así que no hay que desarmarla.
 
+<table>
+  <tr>
+    <td align="center"><img src="./Docs/img/foto-caja-pago-qr.jpg" alt="Celular con el QR CoDi de $0.01 frente a la caja con la Core2 esperando el pago" width="420"><br><sub><b>El cobro</b>: QR CoDi en el celular, la caja espera</sub></td>
+    <td align="center"><img src="./Docs/img/foto-caja-arriba.jpg" alt="La caja vista desde arriba con la Core2 y el cableado del servo" width="420"><br><sub><b>El equipo</b>: Core2 y servo en la caja transparente</sub></td>
+  </tr>
+</table>
+
 > [!NOTE]
 > La historia completa del servo (por qué antes brincaba al encender y qué se cambió en cada versión) está en el [README del firmware](./Firmware/caja-core2/README.md).
+
+### Retrofit: un locker que ya existe
+
+No hace falta comprar la caja. A un locker metálico normal se le monta la Core2 por fuera y, por dentro, un módulo con un relevador de 3.3 V que conmuta 12 V hacia una cerradura de solenoide. Es el mismo sistema y la misma consulta firmada; solo cambia que la señal es `HIGH` para abrir y `LOW` para cerrar.
+
+<p align="center"><img src="./Docs/img/retrofit-demo.gif" alt="El retrofit funcionando en un locker real" width="420"></p>
+<p align="center"><sub>El retrofit funcionando en un locker real.</sub></p>
+
+<table>
+  <tr>
+    <td align="center"><img src="./Docs/img/retrofit-locker-pagada.jpg" alt="Core2 en la puerta de un locker mostrando Pagada" width="420"><br><sub><b>Por fuera</b>: la Core2 confirma el pago</sub></td>
+    <td align="center"><img src="./Docs/img/retrofit-modulo-interior.jpg" alt="Módulo blanco con relevador dentro de la puerta del locker" width="420"><br><sub><b>Por dentro</b>: relevador y cerradura de 12 V</sub></td>
+  </tr>
+</table>
+
+| Pieza | Dónde va | Función |
+| --- | --- | --- |
+| M5Stack Core2 | Por fuera de la puerta | Muestra el estado y consulta a Pasele |
+| Módulo blanco con relevador de 3.3 V | Por dentro de la puerta | La señal de la Core2 conmuta los 12 V |
+| Cerradura de solenoide de 12 V | En el borde de la puerta | Libera la puerta |
+| Fuente de 12 V | Dentro del locker | Alimenta la cerradura |
+
+```mermaid
+flowchart LR
+  P["Pasele"] -->|apertura firmada, una vez| C["M5Stack Core2"]
+  C -->|"GPIO 33: HIGH abre, LOW cierra"| R["Relevador 3.3 V"]
+  F["12 V"] --> R
+  R --> S["Cerradura solenoide"]
+```
+
+El firmware es el mismo, con el entorno `caja-digital` ([`lock_digital.cpp`](./Firmware/caja-core2/src/lock_digital.cpp)). La identidad, la consulta firmada y el aviso por AWS IoT no cambian.
+
+```powershell
+& "$env:USERPROFILE\.platformio\penv\Scripts\pio.exe" run -d Firmware/caja-core2 -e caja-digital -t upload --upload-port COMxx
+```
+
+> [!WARNING]
+> La señal se queda en `HIGH` hasta que alguien toca el botón central. Muchas cerraduras de solenoide son de uso intermitente y se calientan si quedan energizadas: revisa la hoja de datos de la tuya y cierra en cuanto abra. Los 12 V van solo al relevador y a la cerradura, nunca a la Core2, y la bobina necesita un diodo de protección.
+
+## Hardware y conexiones
+
+| Hardware | Se usa en | Función |
+| --- | --- | --- |
+| M5Stack Core2 (ESP32, pantalla táctil de 320×240) | Caja y retrofit | Muestra el estado, consulta a Pasele y manda la señal |
+| Servo | Caja | Mueve el seguro: 12° abierta, 35° cerrada |
+| Fuente de 5 V | Caja | Alimenta el servo |
+| Caja transparente | Caja | El contenedor |
+| Módulo de relevador de 3.3 V, en carcasa blanca | Retrofit | Conmuta los 12 V |
+| Cerradura de solenoide de 12 V | Retrofit | Libera la puerta del locker |
+| Fuente de 12 V | Retrofit | Alimenta la cerradura |
+| Celular con la PWA | Ambos | Muestra el QR CoDi y verifica el rostro |
+
+### Todo el sistema
+
+```mermaid
+flowchart LR
+  Cel["📱 Celular (PWA)"] -->|HTTPS| Web["Pasele Web"]
+  Banco["App del banco"] -->|CoDi| Pey["Pey"]
+  Pey -->|webhook firmado| Web
+  Web -->|aviso| IoT["AWS IoT"]
+  IoT -->|MQTT / TLS por Wi-Fi| Caja["Core2 · caja"]
+  IoT -->|MQTT / TLS por Wi-Fi| Locker["Core2 · retrofit"]
+  Caja -->|consulta firmada HTTPS| Web
+  Locker -->|consulta firmada HTTPS| Web
+  Caja -->|PWM| Servo["Servo"]
+  Locker -->|HIGH / LOW| Rele["Relevador"]
+  Rele -->|12 V| Sol["Solenoide"]
+```
+
+### Caja con servo
+
+```mermaid
+flowchart LR
+  C["M5Stack Core2<br/>Port A"] -->|"GPIO 33 · señal (amarillo)"| S["Servo"]
+  C ---|"GND común"| S
+  F["Fuente 5 V"] -->|"+5 V (rojo)"| S
+  F ---|"GND"| C
+```
+
+### Retrofit con solenoide
+
+```mermaid
+flowchart LR
+  C["M5Stack Core2<br/>Port A"] -->|"GPIO 33 → IN"| R["Relevador 3.3 V"]
+  C ---|"alimentación y GND del módulo"| R
+  F["Fuente 12 V"] -->|"+12 V → COM"| R
+  R -->|"NO → +"| S["Solenoide 12 V"]
+  S -->|"− → GND 12 V"| F
+```
 
 ## Qué funciona hoy
 
@@ -156,26 +281,27 @@ Cada fila indica dónde se puede revisar la evidencia.
 | Capacidad | Estado | Evidencia |
 | --- | --- | --- |
 | Cobro CoDi de $0.01 y webhook firmado | **verificado** en pruebas automatizadas | [`App/tests/access.test.ts`](./App/tests/access.test.ts) |
+| Pago real de $0.01 en producción: QR, pago recibido y caja abierta en la app | **verificado** en grabación de pantalla | [capturas](#un-pago-real-paso-a-paso) |
 | Rostro (registro, comparación, borrado) | **verificado** | [`App/tests/face.test.ts`](./App/tests/face.test.ts) |
 | Entrega rápida con rostro registrado | **verificado** en pruebas y en la aplicación | commit `6099ec1` |
 | Firmware 0.2.15 compila y se sube por OTA | **verificado** | [`Firmware/caja-core2/`](./Firmware/caja-core2/) |
 
-Los 23 tests de `App/` pasan; no llaman a AWS ni a Pey.
+Los 27 tests de `App/` pasan; no llaman a AWS ni a Pey.
 
 ## Los bounties
 
-El repositorio incluye dos proyectos que compiten aparte y **no comparten código, marca ni funcionalidad** con Pasele Web ni entre sí: un gateway de CoDi para Shopify y otro para WooCommerce. Ambos usan AWS CDK, Lambda con Python 3.12 y DynamoDB, y cobraron con CoDi real en producción.
+Hay dos proyectos que compiten aparte, cada uno en su propio repositorio, y **no comparten código, marca ni funcionalidad** con Pasele Web ni entre sí: un gateway de CoDi para Shopify y otro para WooCommerce. Ambos usan AWS CDK, Lambda con Python 3.12 y DynamoDB, y cobraron con CoDi real en producción.
 
 <table>
   <tr>
-    <td align="center"><img src="./Bounties/shopify/docs/img/demo-pedido-pagado.png" alt="Demo de Shopify con un pedido pagado" width="380"><br><sub><b>Shopify</b>: pedido pagado, con su transacción de Pey</sub></td>
-    <td align="center"><img src="./Bounties/wordpress/docs/img/demo-pagos.png" alt="Demo de WooCommerce con pagos" width="380"><br><sub><b>WooCommerce</b>: pagos del plugin <code>codi-gateway-woo</code> 1.3.0</sub></td>
+    <td align="center"><img src="https://raw.githubusercontent.com/altaga/codi-gateway-shopify/main/docs/img/demo-pedido-pagado.png" alt="Demo de Shopify con un pedido pagado" width="380"><br><sub><b>Shopify</b>: pedido pagado, con su transacción de Pey</sub></td>
+    <td align="center"><img src="https://raw.githubusercontent.com/altaga/codi-gateway-woocommerce/main/docs/img/demo-pagos.png" alt="Demo de WooCommerce con pagos" width="380"><br><sub><b>WooCommerce</b>: pagos del plugin <code>codi-gateway-woo</code> 1.3.0</sub></td>
   </tr>
 </table>
 
 Los documentos de cada bounty están en la tabla siguiente: el README con la visión general, la arquitectura, la prueba que se hizo en producción y lo demás que pide la entrega.
 
-| Documento | Shopify (46 pruebas) | WooCommerce (33 pruebas) |
+| Documento | Shopify | WooCommerce |
 | --- | --- | --- |
 | **Demo en vivo** | [codi-shopify-prueba.vercel.app](https://codi-shopify-prueba.vercel.app) | [codi-woo-prueba.vercel.app](https://codi-woo-prueba.vercel.app) |
 | **Repositorio** | [codi-gateway-shopify](https://github.com/altaga/codi-gateway-shopify) | [codi-gateway-woocommerce](https://github.com/altaga/codi-gateway-woocommerce) |

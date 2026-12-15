@@ -294,8 +294,8 @@ Hay dos proyectos que compiten aparte, cada uno en su propio repositorio, y **no
 
 <table>
   <tr>
-    <td align="center"><img src="https://raw.githubusercontent.com/altaga/codi-gateway-shopify/main/docs/img/demo-pedido-pagado.png" alt="Demo de Shopify con un pedido pagado" width="380"><br><sub><b>Shopify</b>: pedido pagado, con su transacción de Pey</sub></td>
-    <td align="center"><img src="https://raw.githubusercontent.com/altaga/codi-gateway-woocommerce/main/docs/img/demo-pagos.png" alt="Demo de WooCommerce con pagos" width="380"><br><sub><b>WooCommerce</b>: pagos del plugin <code>codi-gateway-woo</code> 1.3.0</sub></td>
+    <td align="center"><img src="./Docs/img/bounty-shopify.png" alt="Demo de Shopify con un pedido pagado" width="380"><br><sub><b>Shopify</b>: pedido pagado, con su transacción de Pey</sub></td>
+    <td align="center"><img src="./Docs/img/bounty-woocommerce.png" alt="Demo de WooCommerce con pagos" width="380"><br><sub><b>WooCommerce</b>: pagos del plugin <code>codi-gateway-woo</code> 1.3.0</sub></td>
   </tr>
 </table>
 

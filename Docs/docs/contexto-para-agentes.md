@@ -14,8 +14,8 @@ Fecha de este documento: **11 dic 2026**. Zona horaria oficial del hackatón: **
 - **Qué hay que construir en el hackatón:** una experiencia de pago con **CoDi** (el sistema de cobros por QR de Banxico) usando el **API de Pey**. Tema libre, pero con integración real: crear un cobro (QR/push/link) y reaccionar al resultado (webhook).
 - **Qué construyó Víctor:** tres proyectos independientes en un solo repositorio (`C:\Users\VAI\Github\Pasele`):
   1. **Pasele Web** (`App/`) — compite en el ranking general. «Paga y pásale»: abres una caja, un casillero o una entrega pagando con CoDi; si lo que protege es valioso, antes se confirma tu rostro.
-  2. **CoDi Gateway para Shopify** (`Bounties/shopify/`) — compite en el bounty de Shopify.
-  3. **CoDi Gateway para WooCommerce** (`Bounties/wordpress/`) — compite en el bounty de WordPress.
+  2. **CoDi Gateway para Shopify** ([repositorio aparte](https://github.com/altaga/codi-gateway-shopify)) — compite en el bounty de Shopify.
+  3. **CoDi Gateway para WooCommerce** ([repositorio aparte](https://github.com/altaga/codi-gateway-woocommerce)) — compite en el bounty de WordPress.
 - **Hardware:** una caja física con una **M5Stack Core2** y un **servo** (`Firmware/caja-core2/`) que abre la tapa cuando Pasele confirma el pago.
 - **Fechas vigentes (oficiales, vistas en la página de reglas el 10 dic 2026):** postulación y entregas cierran el **15 dic 2026 a las 23:59 CDMX**; resultados el **19 dic 2026**. Los documentos del repo ya se actualizaron el 11 dic 2026 a estas fechas (ver sección 3).
 - **Producción de Pasele Web:** `https://pasele-six.vercel.app` (Vercel).
@@ -139,7 +139,7 @@ Más de $200,000 MXN en efectivo entre el top 3 y los bounties; el sitio habla d
 | Cierre de entregas | 12 dic 23:59 | **15 dic 23:59 CDMX** |
 | Resultados | 14 dic | **19 dic** |
 
-Los tres archivos con fechas viejas (`Docs/docs/hackaton-mexico-2026.md`, `Docs/docs/entrega-hackaton.md` y `Bounties/README.md`) se corrigieron el 11 dic 2026. Antes de actuar, **vuelve a abrir https://hackatonmexico.com/reglas**: las fechas pueden volver a cambiar.
+Los tres archivos con fechas viejas (`Docs/docs/hackaton-mexico-2026.md`, `Docs/docs/entrega-hackaton.md`) se corrigieron el 11 dic 2026. Antes de actuar, **vuelve a abrir https://hackatonmexico.com/reglas**: las fechas pueden volver a cambiar.
 
 Mantener demo, video y repo accesibles hasta ~31 ene 2027, por si los usan para difusión.
 
@@ -152,11 +152,8 @@ Ruta local: `C:\Users\VAI\Github\Pasele` (Windows 11; Git Bash y PowerShell). Ra
 | Carpeta | Qué es |
 | --- | --- |
 | `App/` | **Pasele Web** — Next.js 16 + TypeScript + Prisma/PostgreSQL |
-| `Bounties/shopify/` | **CoDi Gateway para Shopify** (CDK + Lambda Python + DynamoDB + demo en Vercel) |
-| `Bounties/wordpress/` | **CoDi Gateway para WooCommerce** (CDK + Lambda Python + DynamoDB + plugin PHP + demo en Vercel) |
-| `Bounties/ops/`, `deploy-live.*` | Políticas de IAM y scripts para actualizar los stacks ya desplegados |
-| `Bounties/textos-entrega-pey-build.md` | Textos listos para pegar en el Portal |
-| `Bounties/evidencia-produccion.md` | Estado real de los stacks leído de AWS |
+| [codi-gateway-shopify](https://github.com/altaga/codi-gateway-shopify) (repo aparte) | **CoDi Gateway para Shopify** (CDK + Lambda Python + DynamoDB + demo en Vercel) |
+| [codi-gateway-woocommerce](https://github.com/altaga/codi-gateway-woocommerce) (repo aparte) | **CoDi Gateway para WooCommerce** (CDK + Lambda Python + DynamoDB + plugin PHP + demo en Vercel) |
 | `Firmware/caja-core2/` | Firmware de la caja (PlatformIO) |
 | `Hook/` | Webhook único de Pey (infra del usuario, no entregable) |
 | `Docs/docs/` | Documentación de Pasele Web y del hackatón |
@@ -164,7 +161,7 @@ Ruta local: `C:\Users\VAI\Github\Pasele` (Windows 11; Git Bash y PowerShell). Ra
 | `Docs/privateDocs/` | Notas internas (sin secretos) |
 | `AGENTS.md` | Aviso: **este Next.js tiene cambios incompatibles** con lo que se conoce; leer `node_modules/next/dist/docs/` antes de escribir código |
 
-Hay unas 65 confirmaciones (commits). Los tres proyectos **no comparten código, marca ni funcionalidad**: cada bounty se presenta como si fuera el único proyecto (logo y color propios; Shopify en violeta con etiqueta de precio y QR, WooCommerce en coral con módulos de QR), con su propio manejador de webhook y su propio `local/`. Existen copias locales sin remoto de cada bounty en `C:\Users\VAI\Github\codi-gateway-shopify` y `codi-gateway-woo`, hechas con `git archive` el 7 dic 2026; **la fuente de verdad es `Pasele/Bounties/<nombre>`** y esas copias hay que refrescarlas si se cambia algo.
+Hay unas 65 confirmaciones (commits). Los tres proyectos **no comparten código, marca ni funcionalidad**: cada bounty se presenta como si fuera el único proyecto (logo y color propios; Shopify en violeta con etiqueta de precio y QR, WooCommerce en coral con módulos de QR), con su propio manejador de webhook y su propio `local/`. Cada bounty vive en su propio repositorio de GitHub, que es su fuente de verdad.
 
 ---
 
@@ -340,7 +337,7 @@ Plugin nativo de WooCommerce (**`codi-gateway-woo` 1.3.0**, GPL-2.0+) más un ba
 
 ## 9. Textos de entrega
 
-`Bounties/textos-entrega-pey-build.md` contiene los textos para pegar en el Portal (descripción ≤ 500 palabras, instrucciones de prueba ≤ 1000, declaración de componentes de terceros), en español. Cada entregable declara: «Para este proyecto se usaron herramientas de inteligencia artificial como apoyo en el código, el diseño y la documentación». Para **Pasele Web** todavía hay que **redactar y pegar** su propia descripción, instrucciones de prueba, video (≤ 3 min) y demo pública en el Portal: el repo tiene el checklist (`Docs/docs/entrega-hackaton.md`) pero **no** se ha verificado qué se ha entregado ya en pey.build. **Pregúntale a Víctor** el estado real de la postulación y de cada entrega antes de asumir nada.
+`docs/entrega-pey-build.md`, en cada repositorio de bounty, contiene los textos para pegar en el Portal (descripción ≤ 500 palabras, instrucciones de prueba ≤ 1000, declaración de componentes de terceros), en español. Cada entregable declara: «Para este proyecto se usaron herramientas de inteligencia artificial como apoyo en el código, el diseño y la documentación». Para **Pasele Web** todavía hay que **redactar y pegar** su propia descripción, instrucciones de prueba, video (≤ 3 min) y demo pública en el Portal: el repo tiene el checklist (`Docs/docs/entrega-hackaton.md`) pero **no** se ha verificado qué se ha entregado ya en pey.build. **Pregúntale a Víctor** el estado real de la postulación y de cada entrega antes de asumir nada.
 
 ---
 
@@ -393,7 +390,7 @@ Para el webhook de Pey en local hace falta una URL pública con HTTPS (por ejemp
 **Pendiente / abierto**
 1. **Confirmar con el usuario** que 0.2.15 elimina los brincos al encender y en los 5 toques, con la batería al 100 %. **No se ha visto en el hardware.**
 2. **Resistencia de 10 kΩ** (señal→GND) para el flotamiento en arranque en frío, y/o **fuente de 5 V aparte** para el servo si la Core2 sigue apagándose. Recomendación abierta.
-3. **Corregir las fechas** en `Docs/docs/hackaton-mexico-2026.md`, `Docs/docs/entrega-hackaton.md` y `Bounties/README.md` (15 dic para postulación y entrega; 19 dic resultados) — Víctor no respondió a la oferta.
+3. **Corregir las fechas** en `Docs/docs/hackaton-mexico-2026.md`, `Docs/docs/entrega-hackaton.md` (15 dic para postulación y entrega; 19 dic resultados) — Víctor no respondió a la oferta.
 4. **Verificar en pey.build** el estado de la postulación y de las entregas de los **tres** proyectos, y completar lo que falte antes del **15 dic 23:59 CDMX**: descripción, video ≤ 3 min, demo pública, instrucciones de prueba, declaración de terceros y lista de integrantes. No cambiar integrantes ni sustituir proyectos tras el cierre de postulación; evitar cambios sustanciales en las demos vivas tras la entrega.
 5. **Prueba de punta a punta de la caja con pago real** (aviso por MQTT, servo, tiempos): no está hecha.
 6. Un cabo suelto con aviso al usuario: la entrega rápida cobra **$0.01** y exige rostro siempre; no se ha comprobado con la cara real de Víctor en producción.

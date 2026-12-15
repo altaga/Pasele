@@ -135,10 +135,10 @@ Condiciones para cobrar (reglas §14): elegibilidad, datos fiscales/ID/CLABE de 
 | Entregable | Path | Rol |
 | --- | --- | --- |
 | Pasele web (general) | raíz del repo | Ranking 1–100; IP propia |
-| Shopify bounty | [`Bounties/shopify/`](../../Bounties/shopify/) | App + CDK/Lambda/DynamoDB; cesión si gana |
-| WordPress bounty | [`Bounties/wordpress/`](../../Bounties/wordpress/) | Plugin Woo + CDK/Lambda/DynamoDB; cesión si gana |
+| Shopify bounty | [codi-gateway-shopify](https://github.com/altaga/codi-gateway-shopify) | App + CDK/Lambda/DynamoDB; cesión si gana |
+| WordPress bounty | [codi-gateway-woocommerce](https://github.com/altaga/codi-gateway-woocommerce) | Plugin Woo + CDK/Lambda/DynamoDB; cesión si gana |
 
-Índice: [`Bounties/README.md`](../../Bounties/README.md).  
+Cada bounty vive en su propio repositorio.
 Inscribir ambos en pey.build ≤ **15 dic** con entregables **distintos** (§15.2–15.4).
 
 ---

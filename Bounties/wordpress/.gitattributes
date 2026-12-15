@@ -1,2 +1,0 @@
-# Los scripts corren dentro de Linux: sin CRLF.
-*.sh text eol=lf

@@ -1,11 +1,11 @@
-# Hackatón México 2026 — Fechas, reglas, premios, bounties y entregables
+# Hackatón México 2026 — Fechas, reglas, premios y entregables
 
 Documento interno de Pasele. Resume lo oficial; **si hay conflicto, prevalecen las fuentes**:
 
 | Fuente | URL |
 | --- | --- |
 | Reglas | https://hackatonmexico.com/reglas |
-| Premios / bounties | https://pey.build/prizes |
+| Premios | https://pey.build/prizes |
 | Portal de entrega | https://pey.build/ |
 | Sitio | https://hackatonmexico.com/ |
 | Docs API Pey | https://docs.pey.mx/ |
@@ -98,7 +98,7 @@ Entre cierre y anuncio pueden pedir demo en vivo ≤20 min o preguntas por Porta
 
 ## 6. Premios generales ([pey.build/prizes](https://pey.build/prizes))
 
-Más de **$200,000 MXN** en efectivo entre top 3 + bounties, más meses de planes API. El sitio habla de **>1 millón de pesos en valor** total (efectivo + créditos IA/cloud).
+Más de **$200,000 MXN** en efectivo entre top 3, más meses de planes API. El sitio habla de **>1 millón de pesos en valor** total (efectivo + créditos IA/cloud).
 
 | Lugar | Efectivo | Extra |
 | --- | --- | --- |
@@ -110,36 +110,6 @@ Más de **$200,000 MXN** en efectivo entre top 3 + bounties, más meses de plane
 | **51–100** | — | 6 meses plan PRO |
 
 Condiciones para cobrar (reglas §14): elegibilidad, datos fiscales/ID/CLABE de la Representante en ≤15 días, carta de aceptación; pago SPEI ≤30 días; retención ISR aplicable.
-
----
-
-## 7. Bounties (aparte del ranking general)
-
-| Bounty | Premio | Notas |
-| --- | --- | --- |
-| **Shopify** (patrocina pey) | **$60,000 MXN** + 12 meses MAX | Un ganador; puede quedar desierto |
-| **WordPress** (patrocina pey) | **$60,000 MXN** + 12 meses MAX | Un ganador; puede quedar desierto |
-
-### Stack exigido para bounties pey
-
-| Pieza | Requisito |
-| --- | --- |
-| Infra | **AWS CDK** (todo el deploy) |
-| APIs | **Lambda + API Gateway**, funciones en **Python** |
-| Datos | **DynamoDB** (si hay persistencia) |
-
-**Importante (IP):** un bounty **no** es premio ordinario: el ganador **cede derechos patrimoniales** del entregable del reto al patrocinador. Inscripción voluntaria en el Portal.
-
-### Pasele y bounties (estrategia dual)
-
-| Entregable | Path | Rol |
-| --- | --- | --- |
-| Pasele web (general) | raíz del repo | Ranking 1–100; IP propia |
-| Shopify bounty | [codi-gateway-shopify](https://github.com/altaga/codi-gateway-shopify) | App + CDK/Lambda/DynamoDB; cesión si gana |
-| WordPress bounty | [codi-gateway-woocommerce](https://github.com/altaga/codi-gateway-woocommerce) | Plugin Woo + CDK/Lambda/DynamoDB; cesión si gana |
-
-Cada bounty vive en su propio repositorio.
-Inscribir ambos en pey.build ≤ **15 dic** con entregables **distintos** (§15.2–15.4).
 
 ---
 

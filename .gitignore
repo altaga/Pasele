@@ -60,12 +60,12 @@ App/.vercel
 .vscode
 Thumbs.db
 
-# AWS CDK / bounties
+# AWS CDK
 **/cdk.out/
 **/.venv/
 **/venv/
 
-# Python bytecode caches (bounties tests and lambdas)
+# Python bytecode caches 
 __pycache__/
 *.pyc
 
@@ -91,3 +91,6 @@ Firmware/**/include/secrets.h
 *.key
 *.p12
 *.pfx
+
+# Router operativo de webhooks: se queda en la máquina, no forma parte de este repositorio
+Hook/

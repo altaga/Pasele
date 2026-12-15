@@ -9,8 +9,7 @@
 <p align="center">
   <a href="https://pasele-six.vercel.app"><b>Abrir Pasele</b></a> &nbsp;·&nbsp;
   <a href="#demo-lo-que-corre-de-verdad">Ver pantallas</a> &nbsp;·&nbsp;
-  <a href="#arquitectura">Cómo está hecho</a> &nbsp;·&nbsp;
-  <a href="#los-bounties">Bounties</a>
+  <a href="#arquitectura">Cómo está hecho</a>
 </p>
 
 <p align="center"><img src="./Docs/img/foto-caja-y-celular.jpg" alt="La caja transparente de Pasele con su M5Stack Core2 encendida y un celular con la app abierta al frente" width="100%"></p>
@@ -19,12 +18,9 @@
 ## 🔗 Fast links
 
 - **WEB APP (producción):** [pasele-six.vercel.app](https://pasele-six.vercel.app)
-- **BOUNTY SHOPIFY:** [Demo en vivo](https://codi-shopify-prueba.vercel.app) · [Repositorio](https://github.com/altaga/codi-gateway-shopify) · [Arquitectura](https://github.com/altaga/codi-gateway-shopify/blob/main/docs/arquitectura.md) · [Prueba](https://github.com/altaga/codi-gateway-shopify/blob/main/docs/prueba.md) · [Privacidad](https://github.com/altaga/codi-gateway-shopify/blob/main/docs/acuerdo-privacidad.md)
-- **BOUNTY WOOCOMMERCE:** [Demo en vivo](https://codi-woo-prueba.vercel.app) · [Repositorio](https://github.com/altaga/codi-gateway-woocommerce) · [Arquitectura](https://github.com/altaga/codi-gateway-woocommerce/blob/main/docs/arquitectura.md) · [Prueba](https://github.com/altaga/codi-gateway-woocommerce/blob/main/docs/prueba.md) · [Plugin](https://github.com/altaga/codi-gateway-woocommerce/tree/main/plugin/codi-gateway-woo)
-- **ENTREGA DE LOS BOUNTIES:** Textos para pey.build: [Shopify](https://github.com/altaga/codi-gateway-shopify/blob/main/docs/entrega-pey-build.md) · [WooCommerce](https://github.com/altaga/codi-gateway-woocommerce/blob/main/docs/entrega-pey-build.md) · Evidencia de producción: [Shopify](https://github.com/altaga/codi-gateway-shopify/blob/main/docs/evidencia-produccion.md) · [WooCommerce](https://github.com/altaga/codi-gateway-woocommerce/blob/main/docs/evidencia-produccion.md)
-- **CÓDIGO:** [`App/`](./App/) · [`Firmware/caja-core2/`](./Firmware/caja-core2/) · [Shopify](https://github.com/altaga/codi-gateway-shopify) · [WooCommerce](https://github.com/altaga/codi-gateway-woocommerce)
+- **CÓDIGO:** [`App/`](./App/) · [`Firmware/caja-core2/`](./Firmware/caja-core2/)
 - **VERIFICA CADA AFIRMACIÓN:** [salta a la tabla de evidencia](#qué-funciona-hoy)
-- **PARA AGENTES:** [AGENTS.md](./AGENTS.md) · [contexto completo](./Docs/docs/contexto-para-agentes.md)
+- **PARA AGENTES:** [AGENTS.md](./AGENTS.md)
 
 Cada enlace de demo abre una aplicación real desplegada, no una maqueta. Debajo está el resumen de lo que hace el sistema y por qué está armado así.
 
@@ -287,30 +283,6 @@ Cada fila indica dónde se puede revisar la evidencia.
 | Firmware 0.2.15 compila y se sube por OTA | **verificado** | [`Firmware/caja-core2/`](./Firmware/caja-core2/) |
 
 Los 27 tests de `App/` pasan; no llaman a AWS ni a Pey.
-
-## Los bounties
-
-Hay dos proyectos que compiten aparte, cada uno en su propio repositorio, y **no comparten código, marca ni funcionalidad** con Pasele Web ni entre sí: un gateway de CoDi para Shopify y otro para WooCommerce. Ambos usan AWS CDK, Lambda con Python 3.12 y DynamoDB, y cobraron con CoDi real en producción.
-
-<table>
-  <tr>
-    <td align="center"><img src="./Docs/img/bounty-shopify.png" alt="Demo de Shopify con un pedido pagado" width="380"><br><sub><b>Shopify</b>: pedido pagado, con su transacción de Pey</sub></td>
-    <td align="center"><img src="./Docs/img/bounty-woocommerce.png" alt="Demo de WooCommerce con pagos" width="380"><br><sub><b>WooCommerce</b>: pagos del plugin <code>codi-gateway-woo</code> 1.3.0</sub></td>
-  </tr>
-</table>
-
-Los documentos de cada bounty están en la tabla siguiente: el README con la visión general, la arquitectura, la prueba que se hizo en producción y lo demás que pide la entrega.
-
-| Documento | Shopify | WooCommerce |
-| --- | --- | --- |
-| **Demo en vivo** | [codi-shopify-prueba.vercel.app](https://codi-shopify-prueba.vercel.app) | [codi-woo-prueba.vercel.app](https://codi-woo-prueba.vercel.app) |
-| **Repositorio** | [codi-gateway-shopify](https://github.com/altaga/codi-gateway-shopify) | [codi-gateway-woocommerce](https://github.com/altaga/codi-gateway-woocommerce) |
-| **Arquitectura** | [arquitectura.md](https://github.com/altaga/codi-gateway-shopify/blob/main/docs/arquitectura.md) | [arquitectura.md](https://github.com/altaga/codi-gateway-woocommerce/blob/main/docs/arquitectura.md) |
-| **Prueba en producción** | [prueba.md](https://github.com/altaga/codi-gateway-shopify/blob/main/docs/prueba.md) | [prueba.md](https://github.com/altaga/codi-gateway-woocommerce/blob/main/docs/prueba.md) |
-| **Privacidad** | [acuerdo-privacidad.md](https://github.com/altaga/codi-gateway-shopify/blob/main/docs/acuerdo-privacidad.md) | — |
-| **Plugin** | — | [readme.txt](https://github.com/altaga/codi-gateway-woocommerce/blob/main/plugin/codi-gateway-woo/readme.txt) |
-
-Cada bounty vive en su propio repositorio, con su README y su `AGENTS.md`. Los textos de entrega para pey.build están en `docs/entrega-pey-build.md` y la evidencia de producción en `docs/evidencia-produccion.md` de cada uno.
 
 ## Documentación
 

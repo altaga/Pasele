@@ -4,8 +4,8 @@
 
 ## Qué importa primero
 
-- **El código que se despliega no estaba afectado.** `npm audit --omit=dev` (solo lo que va a producción) da 0 alertas en `App/` y en las páginas de demo de los dos bounties.
-- Las alertas estaban en **herramientas de desarrollo**: el linter (ESLint) y el servidor local que imita a AWS en los bounties. Solo corren en la computadora de quien programa; no llegan al servidor ni al navegador.
+- **El código que se despliega no estaba afectado.** `npm audit --omit=dev` (solo lo que va a producción) da 0 alertas en `App/`.
+- Las alertas estaban en **herramientas de desarrollo**: el linter (ESLint). Solo corren en la computadora de quien programa; no llegan al servidor ni al navegador.
 
 ## Alertas del 5 dic 2026
 
@@ -17,17 +17,6 @@
 La corrección de `cross-spawn` fue solo actualizar `App/package-lock.json` (`npm audit fix`, sin `--force`). No cambió ninguna versión mayor ni `package.json`. Después se comprobó: `npm run lint` sin errores, `npm test` con 7 de 7 pruebas pasando y `npm run build` completo.
 
 `minimatch` esperó unos días a propósito: el proyecto solo instala versiones con al menos **7 días** de publicadas (`min-release-age=7` en npm), porque un paquete recién publicado puede estar comprometido.
-
-## Alertas del 13 dic 2026
-
-Las cuatro alertas eran del mismo paquete, `requests`, en el `requirements.txt` del servidor local de cada bounty (`Bounties/*/local/gateway/`). Las Lambdas desplegadas se empaquetan aparte.
-
-| Paquete | Gravedad | Qué decía | Estado |
-| --- | --- | --- | --- |
-| `requests` 2.32.3 | Media | Podía filtrar credenciales de `.netrc` con una URL maliciosa, y reutilizaba archivos temporales de forma insegura | **Corregida**: ahora 2.34.2 |
-| `starlette` 0.41.3 (la trae `fastapi`) | — | Avisos que detectó `pip-audit`, no Dependabot | **Corregida**: 1.10.0, con `fastapi` 0.165.0 |
-
-Se comprobó reconstruyendo los dos servidores locales en Docker: las 46 pruebas de Shopify y las 33 de WooCommerce pasan, incluidas las de integración con DynamoDB Local, y `pip-audit` ya no reporta nada en esos archivos.
 
 ## Regla que se sigue
 

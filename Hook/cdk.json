@@ -1,9 +1,0 @@
-{
-  "app": "python app.py",
-  "context": {
-    "@aws-cdk/core:bootstrapQualifier": "bounties",
-    "@aws-cdk/core:newStyleStackSynthesis": true,
-    "woo_url": "https://b6wjdo097j.execute-api.us-east-1.amazonaws.com/prod/webhook/pey",
-    "shopify_url": "https://s1efzoicr2.execute-api.us-east-1.amazonaws.com/webhooks/pey"
-  }
-}

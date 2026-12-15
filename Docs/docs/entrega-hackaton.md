@@ -1,7 +1,7 @@
 # Checklist entrega Hackatón (pey.build)
 
 Fuente: https://hackatonmexico.com/reglas §10  
-Resumen completo (fechas, premios, bounties): [hackaton-mexico-2026.md](./hackaton-mexico-2026.md)
+Resumen completo (fechas, premios): [hackaton-mexico-2026.md](./hackaton-mexico-2026.md)
 
 **Deadlines:** postulación y entrega **15 dic 23:59** (CDMX) · resultados **19 dic**.
 

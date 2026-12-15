@@ -1,5 +1,7 @@
 #include "lock.h"
 
+#ifndef LOCK_DIGITAL  // con -DLOCK_DIGITAL la chapa es una señal HIGH/LOW (src/lock_digital.cpp)
+
 #include <esp_attr.h>
 #include <esp_system.h>
 #include <driver/gpio.h>
@@ -221,3 +223,5 @@ void lockToggleManual() {
 }
 
 bool lockIsManual() { return state == State::Manual; }
+
+#endif  // LOCK_DIGITAL

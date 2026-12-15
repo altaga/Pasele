@@ -2,6 +2,7 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { prisma } from "@/lib/db/prisma";
 import { expireStale } from "@/lib/access/unlock";
+import { SIM_ASSET_ID } from "@/lib/access/simulator-ids";
 import { BoxArt, DeliveryArt } from "@/components/ui/art";
 import { Status } from "@/components/ui/status";
 import { formatMxn, STATUS_LABEL, STATUS_TONE } from "@/lib/utils";
@@ -11,7 +12,8 @@ const tile = "flex h-full flex-col rounded-card border border-line bg-surface p-
 /** Mosaicos para elegir: cada caja abre su pantalla de cobro; `delivery` agrega contra entrega. */
 export async function BoxList({ delivery = false }: { delivery?: boolean }) {
   await expireStale();
-  const assets = await prisma.asset.findMany({ where: { kind: "locker" }, orderBy: { name: "asc" } });
+  // La caja simulada tiene su propio panel en la página principal.
+  const assets = await prisma.asset.findMany({ where: { kind: "locker", id: { not: SIM_ASSET_ID } }, orderBy: { name: "asc" } });
   return (
     <ul className="grid grid-cols-2 gap-3">
       {assets.map((a) => (

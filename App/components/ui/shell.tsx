@@ -48,10 +48,10 @@ export function HeroText({ title, children, art }: { title: string; children?: R
 }
 
 /** Hoja clara montada sobre la cabecera: mismo ancho y márgenes en todas las pantallas. */
-export function Page({ children, className }: { children: React.ReactNode; className?: string }) {
+export function Page({ children, className, wide = false }: { children: React.ReactNode; className?: string; wide?: boolean }) {
   return (
     <main className={cn("relative -mt-7 flex flex-1 flex-col rounded-t-sheet bg-canvas", className)}>
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pt-6">{children}</div>
+      <div className={cn("mx-auto flex w-full flex-1 flex-col px-5 pt-6", wide ? "max-w-md lg:max-w-5xl" : "max-w-md")}>{children}</div>
     </main>
   );
 }

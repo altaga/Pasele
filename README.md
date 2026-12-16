@@ -236,7 +236,7 @@ Una entrega es un casillero lógico de tipo `delivery`: no tiene chapa, no vence
 
 ### La caja simulada
 
-La página principal trae una caja virtual para probar sin tener el equipo enfrente: dibuja la pantalla del firmware, mueve el servo de 35° a 12° y se abre cuando Pey confirma un pago real de $0.01.
+En computadora, la página principal trae una caja virtual para probar sin tener el equipo enfrente: dibuja la pantalla del firmware, mueve el servo de 35° a 12° y se abre cuando Pey confirma un pago real de $0.01.
 
 - Es un dispositivo aparte (`dev_simulador`) con su propio casillero, así que no le quita aperturas a la caja física.
 - Hace la misma consulta firmada que el firmware. La firma la pone el servidor: el navegador nunca ve el secreto del dispositivo ni certificados de AWS.

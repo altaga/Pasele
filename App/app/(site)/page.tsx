@@ -1,6 +1,6 @@
 import { BoxList } from "@/components/box-list";
 import { HowItWorks } from "@/components/how-it-works";
-import { BoxSimulator } from "@/components/simulator/box-simulator";
+import { DesktopBoxSimulator } from "@/components/simulator/desktop-only";
 import { BoxArt } from "@/components/ui/art";
 import { Hero, HeroText, Page, SectionTitle } from "@/components/ui/shell";
 
@@ -20,8 +20,8 @@ export default function HomePage() {
             <SectionTitle>¿Qué quieres hacer?</SectionTitle>
             <BoxList delivery />
           </div>
-          <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:sticky lg:top-4">
-            <BoxSimulator />
+          <div className="hidden lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:sticky lg:top-4 lg:block">
+            <DesktopBoxSimulator />
           </div>
           <div className="lg:col-start-1">
             <SectionTitle>Cómo funciona</SectionTitle>

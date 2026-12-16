@@ -1,8 +1,14 @@
 "use client";
 
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Check } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { QrPanel } from "@/components/lockers/qr-panel";
+import { Button } from "@/components/ui/button";
+import { SIM_ASSET_ID } from "@/lib/access/simulator-ids";
+import type { AssetView } from "@/lib/server/assets";
+import { QR_GRACE_SECONDS } from "@/lib/server/config";
+import { formatMxn, send } from "@/lib/utils";
 import { describePoll, drawFrame, H, W, type Net, type Scene } from "./core2-screen";
 
 /**
@@ -87,6 +93,14 @@ const STATUS_NOTE: Record<string, string> = {
   unlocked: "Pago recibido, la caja va a abrir",
 };
 
+const HOLDER_POLL_MS = 1500;
+
+const STEPS = [
+  ["01", "Pagas $0.01", "QR CoDi creado con la API de Pey"],
+  ["02", "Pey confirma", "Webhook firmado y monto exacto"],
+  ["03", "La caja se abre", "Una sola vez, tras una consulta firmada"],
+] as const;
+
 const stamp = () => new Date().toLocaleTimeString("es-MX", { hour12: false });
 
 export function BoxSimulator() {
@@ -98,6 +112,45 @@ export function BoxSimulator() {
   const [online, setOnline] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [log, setLog] = useState<string[]>([]);
+  const [view, setView] = useState<AssetView | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [clock, setClock] = useState(0);
+
+  // Lo que ve quien paga: su QR, si Pey ya confirmó y si la caja llegó a abrirse.
+  const refresh = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/assets/${SIM_ASSET_ID}`, { cache: "no-store" });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.asset) setView(data.asset as AssetView);
+    } catch {
+      // Sin red: la pantalla de la caja ya lo dice.
+    }
+  }, []);
+
+  useEffect(() => {
+    const first = setTimeout(refresh, 0);
+    const poll = setInterval(() => !document.hidden && refresh(), HOLDER_POLL_MS);
+    const tick = setInterval(() => setClock(Date.now()), 1000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(poll);
+      clearInterval(tick);
+    };
+  }, [refresh]);
+
+  const act = async (path: "charge" | "reset") => {
+    setBusy(true);
+    setError(null);
+    try {
+      await send(`/api/assets/${SIM_ASSET_ID}/${path}`, "POST");
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo completar la operación");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   useEffect(() => {
     const d = dev.current;
@@ -294,86 +347,200 @@ export function BoxSimulator() {
 
   const press = (which: "left" | "center" | "right") => window.dispatchEvent(new CustomEvent("pasele-sim-button", { detail: which }));
   const t = (SERVO_CLOSED_DEG - servo) / (SERVO_CLOSED_DEG - SERVO_OPEN_DEG); // 0 cerrada, 1 abierta
-  const state = !online ? "Sin conexión a internet" : manual ? "Caja abierta (llave de mantenimiento)" : open ? "Caja abierta" : "Caja cerrada";
+
+  // Paso del pago, siempre a partir de lo que dice el servidor.
+  const status = view?.status ?? "locked";
+  const qr = view?.mine && status === "awaiting_payment" ? view.charge?.qrString ?? null : null;
+  const paidAt = view?.lastPaid?.paidAt ? Date.parse(view.lastPaid.paidAt) : 0;
+  const justPaid = paidAt > 0 && clock - paidAt < 90_000;
+  const phase: "idle" | "qr" | "paid" | "taken" = qr ? "qr" : justPaid ? "paid" : status !== "locked" ? "taken" : "idle";
+  const paidOpen = open && !manual;
+  const step = paidOpen ? 2 : phase === "paid" ? 1 : 0;
+  const secondsLeft =
+    qr && view?.stateExpiresAt ? Math.max(0, Math.round((Date.parse(view.stateExpiresAt) - QR_GRACE_SECONDS * 1000 - clock) / 1000)) : 0;
+  const price = formatMxn(view?.priceMxn ?? 0.01);
+  const badge = !online ? "Sin conexión" : manual ? "Abierta (mantenimiento)" : open ? "Abierta" : phase === "qr" ? "Esperando tu pago" : "Cerrada";
 
   return (
-    <section aria-labelledby="sim-title" className="rounded-card border border-line bg-surface p-4">
-      <h2 id="sim-title" className="text-lg font-extrabold leading-tight">
-        Prueba la caja
-      </h2>
-      <p className="mt-1 text-sm leading-relaxed text-muted">
-        Una caja virtual con la misma lógica del firmware: consulta a Pasele con firma cada 3 s y se abre cuando se confirma un pago.
-      </p>
-
-      <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        {/* Módulo M5Stack Core2 */}
+    <section aria-labelledby="sim-title" className="overflow-hidden rounded-card border border-line bg-surface">
+      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-line px-5 pb-4 pt-5">
         <div>
-          <div className="rounded-[22px] bg-text p-3 shadow-[0_1px_0_0_var(--color-line)]">
-            <canvas
-              ref={canvasRef}
-              role="img"
-              aria-label="Pantalla de la caja Pasele simulada"
-              className="block aspect-[4/3] w-full rounded-[10px] bg-brand"
-              style={{ imageRendering: "auto" }}
-            />
-            <div className="mt-2 grid grid-cols-3 gap-2">
-              {(
-                [
-                  ["left", "Botón izquierdo: detalles"],
-                  ["center", "Botón central: cierra la caja"],
-                  ["right", "Botón derecho: detalles"],
-                ] as const
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-label={label}
-                  onClick={() => press(id)}
-                  className="min-h-11 rounded-full bg-[color-mix(in_oklch,var(--color-surface)_14%,var(--color-text))] outline-offset-2 transition-colors hover:bg-[color-mix(in_oklch,var(--color-surface)_26%,var(--color-text))] focus-visible:outline-2 focus-visible:outline-spark active:scale-[0.97]"
-                >
-                  <span aria-hidden="true" className="mx-auto block h-1.5 w-6 rounded-full bg-surface/70" />
-                </button>
-              ))}
+          <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-accent">
+            <span aria-hidden="true" className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full rounded-full bg-accent opacity-60 motion-safe:animate-ping" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" />
+            </span>
+            Caja de prueba · en vivo
+          </p>
+          <h2 id="sim-title" className="mt-1 text-2xl font-extrabold leading-tight">
+            Paga {price} y mírala abrirse
+          </h2>
+        </div>
+        <p aria-live="polite" className="rounded-full border border-line bg-sunken px-3 py-1 text-sm font-bold">
+          {badge}
+        </p>
+      </header>
+
+      <div>
+        {/* Escenario: la caja transparente con su Core2 al frente, como la real */}
+        <div className="relative border-b border-line bg-sunken px-4 pt-4">
+          <div className="relative mx-auto aspect-[5/4] w-full max-w-lg">
+            <svg viewBox="0 0 400 320" className="absolute inset-0 h-full w-full" role="img" aria-label={`Caja ${open ? "abierta" : "cerrada"}`}>
+              <ellipse cx="200" cy="292" rx="168" ry="10" fill="var(--color-text)" opacity="0.1" />
+              {/* Fondo y contenido */}
+              <rect x="40" y="96" width="320" height="190" rx="6" fill="color-mix(in oklch, var(--color-brand) 10%, var(--color-surface))" stroke="var(--color-control-line)" strokeWidth="2" />
+              <path d="M40 96l22-18h320l-22 18M360 96l22-18v190l-22 18" fill="color-mix(in oklch, var(--color-brand) 6%, var(--color-surface))" stroke="var(--color-control-line)" strokeWidth="2" strokeLinejoin="round" />
+              <rect
+                x="44"
+                y="100"
+                width="312"
+                height="182"
+                rx="4"
+                fill="var(--color-spark)"
+                className="transition-opacity duration-500"
+                opacity={open ? 0.32 : 0}
+              />
+              <g opacity="0.9">
+                <rect x="70" y="236" width="70" height="40" rx="4" fill="var(--color-text)" />
+                <rect x="78" y="244" width="40" height="4" rx="2" fill="var(--color-surface)" opacity="0.5" />
+                <rect x="150" y="250" width="56" height="26" rx="3" fill="var(--color-brand-mid)" stroke="var(--color-text)" strokeWidth="1.5" transform="rotate(-6 178 263)" />
+                <rect x="160" y="246" width="56" height="26" rx="3" fill="var(--color-brand)" stroke="var(--color-text)" strokeWidth="1.5" transform="rotate(4 188 259)" />
+              </g>
+              {/* Frente transparente */}
+              <rect x="40" y="96" width="320" height="190" rx="6" fill="var(--color-surface)" opacity="0.28" stroke="var(--color-text)" strokeWidth="3" />
+              <path d="M58 112l40 40M58 136l20 20" stroke="var(--color-surface)" strokeWidth="5" strokeLinecap="round" opacity="0.8" />
+              {/* Tapa con bisagra atrás a la izquierda */}
+              <g
+                className="motion-safe:transition-transform motion-safe:duration-700 motion-safe:ease-[cubic-bezier(.2,.9,.2,1)]"
+                style={{ transform: `rotate(${-30 * t}deg)`, transformBox: "view-box", transformOrigin: "40px 94px" }}
+              >
+                <rect x="34" y="82" width="332" height="16" rx="5" fill="var(--color-surface)" stroke="var(--color-text)" strokeWidth="3" />
+                <rect x="340" y="98" width="18" height="12" rx="3" fill="var(--color-text)" />
+              </g>
+            </svg>
+
+            {/* Core2 montada al frente */}
+            <div className="absolute start-[47%] top-[39%] w-[40%] rounded-[16px] bg-text p-2 shadow-[0_10px_24px_-12px_color-mix(in_oklch,var(--color-text)_60%,transparent)]">
+              <canvas
+                ref={canvasRef}
+                role="img"
+                aria-label="Pantalla de la caja simulada"
+                className="block aspect-[4/3] w-full rounded-[10px] bg-brand"
+              />
+              <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    ["left", "Botón izquierdo: detalles"],
+                    ["center", "Botón central: cierra la caja"],
+                    ["right", "Botón derecho: detalles"],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-label={label}
+                    onClick={() => press(id)}
+                    className="min-h-6 rounded-full bg-[color-mix(in_oklch,var(--color-surface)_14%,var(--color-text))] outline-offset-2 transition-colors hover:bg-[color-mix(in_oklch,var(--color-surface)_26%,var(--color-text))] focus-visible:outline-2 focus-visible:outline-spark"
+                  >
+                    <span aria-hidden="true" className="mx-auto block h-1 w-5 rounded-full bg-surface/70" />
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
-          <p className="mt-2 text-xs leading-relaxed text-muted">
-            Izquierdo o derecho: detalles. Central: un toque cierra una apertura por pago; cinco toques seguidos son la llave de mantenimiento.
-          </p>
         </div>
 
-        {/* Caja y servo */}
-        <div className="flex flex-col">
-          <p aria-live="polite" className="text-sm font-bold">
-            {state}
-          </p>
-          <svg viewBox="0 0 240 170" className="mt-1 w-full" role="img" aria-label={`Caja ${open ? "abierta" : "cerrada"}, servo a ${servo} grados`}>
-            <ellipse cx="120" cy="156" rx="86" ry="7" fill="var(--color-text)" opacity="0.14" />
-            <rect x="46" y="40" width="148" height="110" rx="6" fill="var(--color-text)" />
-            <rect x="52" y="46" width="136" height="98" rx="3" fill={open ? "var(--color-spark)" : "color-mix(in oklch, var(--color-text) 80%, var(--color-brand))"} opacity={open ? 0.9 : 1} />
-            <g
-              style={{ transform: `scaleX(${1 - 0.82 * t})`, transformBox: "fill-box", transformOrigin: "left center" }}
-            >
-              <rect x="52" y="46" width="136" height="98" rx="3" fill="var(--color-surface)" stroke="var(--color-text)" strokeWidth="3" />
-              <rect x="150" y="84" width="24" height="22" rx="4" fill="var(--color-brand)" stroke="var(--color-text)" strokeWidth="3" />
-              <path d="M155 84v-5a7 7 0 0 1 14 0v5" fill="none" stroke="var(--color-text)" strokeWidth="3" />
-              <circle cx="162" cy="95" r="3" fill="var(--color-text)" />
-            </g>
-          </svg>
+        {/* Pago */}
+        <div className="flex flex-col p-5">
+          <ol className="grid grid-cols-3 gap-3">
+            {STEPS.map(([n, title, hint], i) => {
+              const done = i < step || (i === 2 && paidOpen);
+              const active = i === step && !done;
+              return (
+                <li key={n} className={`flex flex-col gap-1.5 border-t-2 pt-2.5 ${active ? "border-text" : done ? "border-accent" : "border-line"}`}>
+                  <span
+                    className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ${
+                      done ? "bg-accent text-surface" : active ? "bg-text text-surface" : "border border-control-line text-muted"
+                    }`}
+                  >
+                    {done ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : n}
+                  </span>
+                  <span className="min-w-0">
+                    <span className={`block text-sm font-bold ${active || done ? "text-text" : "text-muted"}`}>{title}</span>
+                    <span className="block text-xs text-muted">{hint}</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
 
-          <div className="mt-2 flex items-center gap-3">
-            <svg viewBox="0 0 90 56" className="w-24 shrink-0" role="img" aria-label={`Servo a ${servo} grados`}>
+          <div className="mt-5 flex flex-col gap-3">
+            {error ? (
+              <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm font-medium text-danger">
+                {error}
+              </p>
+            ) : null}
+
+            {phase === "qr" && qr ? (
+              <div className="grid gap-4 sm:grid-cols-[10rem_minmax(0,1fr)] sm:items-center">
+                <div className="mx-auto w-40 sm:mx-0">
+                  <QrPanel value={qr} />
+                </div>
+                <div>
+                  <p className="font-bold">Escanéalo con la app de tu banco</p>
+                  <p className="mt-0.5 text-sm text-muted">
+                    Entra a CoDi y apunta a este código. Si estás en el celular, escanéalo desde otro teléfono.
+                  </p>
+                  <p className="mt-2 text-sm tabular-nums text-muted">
+                    Vence en {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}
+                  </p>
+                  <Button variant="quiet" width="auto" className="mt-1 min-h-11 px-0" onClick={() => act("reset")} disabled={busy}>
+                    Cancelar
+                  </Button>
+                </div>
+              </div>
+            ) : phase === "paid" ? (
+              <p role="status" className="rounded-control bg-brand-soft px-3 py-3 text-sm">
+                <span className="block font-bold">{paidOpen ? "¡Pásale! La caja se abrió." : "Pago recibido. Abriendo la caja…"}</span>
+                {view?.lastPaid ? (
+                  <span className="block text-muted">
+                    Referencia <span className="font-mono tabular-nums">{view.lastPaid.numRef}</span>
+                  </span>
+                ) : null}
+              </p>
+            ) : phase === "taken" ? (
+              <p role="status" className="rounded-control bg-warn-soft px-3 py-3 text-sm font-medium">
+                Alguien más está pagando esta caja. En cuanto termine, vuelve a estar disponible.
+              </p>
+            ) : (
+              <Button onClick={() => act("charge")} disabled={busy || !online}>
+                {busy ? "Creando el cobro…" : `Pagar ${price} con CoDi`}
+              </Button>
+            )}
+
+            <p className="text-xs leading-relaxed text-muted">
+              El cobro es real y lo procesa Pey. Esta caja es virtual y tiene identidad propia: no abre la caja física.{" "}
+              <Link href={`/kiosko/${SIM_ASSET_ID}`} target="_blank" rel="noopener" className="inline-flex items-center gap-0.5 font-bold text-text underline-offset-2 hover:underline">
+                Abrir como quiosco
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Lo técnico, para quien lo quiera ver */}
+      <details className="group border-t border-line px-5 py-3">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-bold">
+          Qué pasa por dentro
+          <span aria-hidden="true" className="text-muted transition-transform group-open:rotate-45">
+            +
+          </span>
+        </summary>
+        <div className="grid gap-4 pb-2 pt-1 sm:grid-cols-[auto_minmax(0,1fr)]">
+          <div className="flex items-center gap-3">
+            <svg viewBox="0 0 90 56" className="w-20 shrink-0" role="img" aria-label={`Servo a ${servo} grados`}>
               <path d="M10 48a35 35 0 0 1 70 0" fill="none" stroke="var(--color-line)" strokeWidth="3" strokeLinecap="round" />
-              {[SERVO_OPEN_DEG, SERVO_CLOSED_DEG].map((deg) => (
-                <line
-                  key={deg}
-                  x1={45 - Math.cos((deg * Math.PI) / 180) * 30}
-                  y1={48 - Math.sin((deg * Math.PI) / 180) * 30}
-                  x2={45 - Math.cos((deg * Math.PI) / 180) * 38}
-                  y2={48 - Math.sin((deg * Math.PI) / 180) * 38}
-                  stroke="var(--color-control-line)"
-                  strokeWidth="2"
-                />
-              ))}
               <line
                 x1="45"
                 y1="48"
@@ -387,37 +554,24 @@ export function BoxSimulator() {
             </svg>
             <p className="text-sm leading-snug">
               <span className="block font-bold tabular-nums">Servo {servo}°</span>
-              <span className="block text-muted">abierta {SERVO_OPEN_DEG}° · cerrada {SERVO_CLOSED_DEG}°</span>
+              <span className="block text-muted">
+                abierta {SERVO_OPEN_DEG}° · cerrada {SERVO_CLOSED_DEG}°
+              </span>
             </p>
           </div>
+          <ul className="grid gap-1 text-sm text-muted">
+            <li>La caja consulta a Pasele cada 3 s con una firma Standard Webhooks; la firma la pone el servidor.</li>
+            <li>Solo abre si Pey confirmó el pago; cada apertura se entrega una vez.</li>
+            <li>Casillero: <span className="font-bold text-text">{note ?? "…"}</span></li>
+          </ul>
         </div>
-      </div>
-
-      <div className="mt-4 rounded-control bg-sunken p-3">
-        <p className="text-xs font-bold uppercase tracking-wide text-muted">Salida serie</p>
-        <pre role="log" aria-label="Salida serie de la caja simulada" className="mt-1 max-h-32 overflow-auto font-mono text-xs leading-relaxed whitespace-pre-wrap break-words">
-          {log.join("\n")}
-        </pre>
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted">
-          Casillero: <span className="font-bold text-text">{note ?? "…"}</span>
-        </p>
-        <Link
-          href="/kiosko/asset_simulador"
-          target="_blank"
-          rel="noopener"
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand px-5 text-sm font-bold text-on-brand transition-transform active:scale-[0.97]"
-        >
-          Pagar $0.01 y abrirla
-          <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-        </Link>
-      </div>
-      <p className="mt-3 text-xs leading-relaxed text-muted">
-        Caja simulada con identidad propia: no mueve la caja física. El pago CoDi de $0.01 es real. El aviso por AWS IoT no se simula; la caja
-        consulta sola cada 3 s, como lo hace el equipo cuando no tiene MQTT.
-      </p>
+        <div className="mt-2 rounded-control bg-sunken p-3">
+          <p className="text-xs font-bold uppercase tracking-wide text-muted">Salida serie</p>
+          <pre role="log" aria-label="Salida serie de la caja simulada" className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-words font-mono text-xs leading-relaxed">
+            {log.join("\n")}
+          </pre>
+        </div>
+      </details>
     </section>
   );
 }

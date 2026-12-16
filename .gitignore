@@ -94,3 +94,9 @@ Firmware/**/include/secrets.h
 
 # Router operativo de webhooks: se queda en la máquina, no forma parte de este repositorio
 Hook/
+
+# Videos: solo material para capturas, nunca se suben
+*.mp4
+*.MP4
+*.mov
+*.MOV

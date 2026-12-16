@@ -4,25 +4,27 @@
 
 **Pasele convierte un pago CoDi en una llave.** Escaneas el QR, pagas desde la app de tu banco y la caja se abre. Sin efectivo, sin tarjeta y sin prestarle la llave a nadie.
 
-¿Adentro hay algo de valor? Pasele reconoce primero a la persona autorizada y hasta entonces le cobra.
+¿Adentro hay algo de valor? Pasele reconoce primero a la persona autorizada y solo entonces le cobra.
 
 <p align="center">
   <a href="https://pasele-six.vercel.app"><b>Abrir Pasele</b></a> &nbsp;·&nbsp;
-  <a href="#demo-lo-que-corre-de-verdad">Ver pantallas</a> &nbsp;·&nbsp;
+  <a href="#cómo-usa-pasele-la-api-de-pey">Cómo usa Pey</a> &nbsp;·&nbsp;
   <a href="#arquitectura">Cómo está hecho</a>
 </p>
 
 <p align="center"><img src="./Docs/img/foto-caja-y-celular.jpg" alt="La caja transparente de Pasele con su M5Stack Core2 encendida y un celular con la app abierta al frente" width="100%"></p>
 <p align="center"><sub>La caja real con su pantalla en «Esperando un pago» y el celular en la pantalla de inicio de Pasele.</sub></p>
 
+> Humanos: este README. Agentes de IA: lean [AGENTS.md](./AGENTS.md).
+
 ## 🔗 Fast links
 
 - **WEB APP (producción):** [pasele-six.vercel.app](https://pasele-six.vercel.app)
 - **CÓDIGO:** [`App/`](./App/) · [`Firmware/caja-core2/`](./Firmware/caja-core2/)
-- **VERIFICA CADA AFIRMACIÓN:** [salta a la tabla de evidencia](#qué-funciona-hoy)
-- **PARA AGENTES:** [AGENTS.md](./AGENTS.md)
+- **INTEGRACIÓN CON PEY:** [`App/lib/pey/`](./App/lib/pey/) · [webhook](./App/app/api/webhooks/pey/route.ts)
+- **VERIFICA CADA AFIRMACIÓN:** [tabla de evidencia](#qué-funciona-hoy)
 
-Cada enlace de demo abre una aplicación real desplegada, no una maqueta. Debajo está el resumen de lo que hace el sistema y por qué está armado así.
+Cada enlace de demo abre una aplicación real desplegada, no una maqueta. Debajo está lo que hace el sistema, cómo usa Pey y por qué está armado así.
 
 ## Pasele en 30 segundos
 
@@ -52,11 +54,11 @@ flowchart LR
   linkStyle default stroke:#0cc4c6,stroke-width:2px
 ```
 
-**Prueba de un minuto.** Después de leer esto deberías poder decir: *"el pago confirmado y, si la caja lo exige, un rostro que coincide abren la caja, y la decisión siempre la toma el servidor"*. No deberías decir: *"la caja decide si abrir"* ni *"el celular confirma el pago"*.
+**Prueba de un minuto.** Después de leer esto deberías poder decir: *"el pago confirmado por Pey y, si la caja lo exige, un rostro que coincide abren la caja, y la decisión siempre la toma el servidor"*. No deberías decir: *"la caja decide si abrir"* ni *"el celular confirma el pago"*.
 
 ## Demo: lo que corre de verdad
 
-Estas capturas y fotos son de la aplicación y el equipo reales, no renders ni diseños.
+Estas capturas y fotos son de la aplicación y el equipo reales, no renders ni diseños. Hay tres usos: una caja de solo pago, una caja valiosa que pide rostro y el cobro contra entrega.
 
 <table>
   <tr>
@@ -68,13 +70,13 @@ Estas capturas y fotos son de la aplicación y el equipo reales, no renders ni d
 
 ### Un pago real, paso a paso
 
-Cuadros tomados de grabaciones de pantalla en producción ([pasele-six.vercel.app](https://pasele-six.vercel.app)), con cobros CoDi de $0.01.
+Cuadros tomados de grabaciones de pantalla en producción ([pasele-six.vercel.app](https://pasele-six.vercel.app)), con cobros CoDi reales de $0.01 pagados desde una app bancaria.
 
 <table>
   <tr>
     <td align="center"><img src="./Docs/img/pago-rostro-consentimiento.png" alt="Consentimiento antes de verificar el rostro" width="210"><br><sub><b>Caja valiosa</b>: primero el consentimiento</sub></td>
-    <td align="center"><img src="./Docs/img/pago-1-qr.png" alt="QR CoDi esperando el pago" width="210"><br><sub><b>1.</b> Escaneas el QR</sub></td>
-    <td align="center"><img src="./Docs/img/pago-2-recibido.png" alt="Pago recibido, abriendo la caja" width="210"><br><sub><b>2.</b> Pago recibido</sub></td>
+    <td align="center"><img src="./Docs/img/pago-1-qr.png" alt="QR CoDi esperando el pago" width="210"><br><sub><b>1.</b> Escaneas el QR de Pey</sub></td>
+    <td align="center"><img src="./Docs/img/pago-2-recibido.png" alt="Pago recibido, abriendo la caja" width="210"><br><sub><b>2.</b> Pey confirma el pago</sub></td>
     <td align="center"><img src="./Docs/img/pago-3-pasale.png" alt="Pantalla Pásale: la caja está abierta" width="210"><br><sub><b>3.</b> ¡Pásale!</sub></td>
   </tr>
 </table>
@@ -88,7 +90,43 @@ Una apertura pagada tiene dos riesgos distintos: que el dinero no llegue y que l
 <p align="center"><img src="./Docs/img/foto-app-bandera.jpg" alt="Una mano sostiene un celular con Pasele abierto frente a la bandera de México" width="100%"></p>
 <p align="center"><sub>Pasele abierto en el celular, desde <a href="https://pasele-six.vercel.app">pasele-six.vercel.app</a>.</sub></p>
 
-En contra entrega pasa algo parecido: el repartidor cobra en la puerta, y desde un monto configurable el sistema confirma primero la cara de quien recibe. **Una sola regla, tres usos.**
+En contra entrega pasa algo parecido: el repartidor cobra en la puerta y, desde un monto configurable (MXN 1,000 por defecto), el sistema confirma primero la cara de quien recibe. **Una sola regla, tres usos.**
+
+## Cómo usa Pasele la API de Pey
+
+Pey es la pieza que mueve el dinero. Pasele nunca toca datos bancarios: pide un QR CoDi a Pey, la persona paga desde su banco y Pey avisa con un webhook firmado. Solo ese aviso, validado, autoriza una apertura.
+
+```mermaid
+sequenceDiagram
+  participant C as Celular (PWA)
+  participant P as Pasele Web
+  participant Y as Pey
+  participant B as App del banco
+  C->>P: pedir cobro de la caja
+  P->>Y: POST /codi/qr
+  Y-->>P: QR CoDi
+  P-->>C: muestra el QR
+  B->>Y: paga con CoDi
+  Y->>P: webhook codi.qr.payment_received (firmado)
+  P->>P: valida firma, idempotencia y monto exacto
+  P-->>C: ¡Pásale!
+```
+
+El diagrama termina en la validación: una firma correcta y un monto pagado igual al cobrado son lo único que habilita una apertura. Estas son las tres llamadas que Pasele hace con Pey:
+
+| Llamada | Cuándo | Qué hace Pasele |
+| --- | --- | --- |
+| `POST /codi/qr` | Al pedir el cobro (en la caja valiosa, después del rostro) | Envía `amount`, `concept`, `expiration`, `numRef` y `metadata`; guarda el cobro como pendiente |
+| Webhook `codi.qr.payment_received` | Cuando el banco confirma el pago | Verifica la firma Standard Webhooks, descarta repetidos y compara el monto |
+| `GET /transaction/codi/qr/{id}` | Si el titular sigue esperando y el webhook no llegó | Consulta el QR (máximo una vez cada 15 s) y aplica el pago por el mismo camino |
+
+Detalles que hacen el cobro confiable:
+
+- **Monto exacto.** Si lo pagado no es igual a lo cobrado, no se abre nada y el intento queda en el historial.
+- **Idempotencia.** Cada `transactionId` se procesa una sola vez, en la misma transacción de base de datos que aplica el pago. Un webhook repetido no abre dos veces.
+- **Un pago, una apertura.** La apertura vence a los 5 minutos si la caja no la recoge.
+- **Datos mínimos.** De la respuesta de conciliación solo se leen `id`, `status` y `amount`; la CLABE del pagador que viene en la metadata no se guarda.
+- **Sin modo simulado.** Sin las llaves de Pey no se generan cobros: el servidor falla de forma explícita.
 
 ## Arquitectura
 
@@ -105,8 +143,8 @@ flowchart LR
   end
   Pey["Pey · CoDi QR"]
   Rek["Amazon Rekognition"]
-  IoT["AWS IoT<br/>MQTT"]
-  Caja["Caja<br/>M5Stack Core2 + servo"]
+  IoT["AWS IoT Core<br/>MQTT"]
+  Caja["Caja<br/>M5Stack Core2"]
   K -->|cobro y rostro| API
   API --- DB
   API -->|crear QR| Pey
@@ -119,24 +157,65 @@ flowchart LR
 
 El diagrama sigue el orden real de un pago: el quiosco pide el cobro, Pey avisa por webhook firmado, y la caja se entera por MQTT pero nunca confía en ese aviso: consulta por HTTPS con una firma y recibe una apertura que se entrega **una sola vez**.
 
-### Qué posee cada parte
+### Qué hace cada parte
 
 | Parte | Hace | Nunca hace |
 | --- | --- | --- |
 | **Pasele Web** | Genera cobros, valida webhooks, compara rostros, decide aperturas | Abre nada por sí misma: solo entrega una orden |
 | **Pey** | Cobra con CoDi y avisa con firma Standard Webhooks | Decide el acceso |
 | **Rekognition** | Compara dos rostros desde el servidor | Corre en el celular ni deja rostros en el navegador |
-| **Caja** | Mueve el servo tras una consulta firmada | Valida pagos ni abre por un aviso MQTT |
+| **Caja** | Mueve el servo o el relevador tras una consulta firmada | Valida pagos ni abre por un aviso MQTT |
+
+### Tecnología
+
+Cada pieza se eligió para que la decisión de abrir viva en un solo lugar y se pueda auditar. La tabla resume el stack que está en el código.
+
+| Capa | Tecnología |
+| --- | --- |
+| Pagos | **API de Pey (CoDi QR)** y webhooks [Standard Webhooks](https://www.standardwebhooks.com/) |
+| Web | Next.js 16.4 (App Router, PWA), React 19.3, TypeScript, Tailwind CSS 4.3, en Vercel |
+| Datos | PostgreSQL con Prisma 5.22 |
+| Rostros | Amazon Rekognition (`IndexFaces`, `SearchFacesByImage`, `DeleteFaces`) |
+| Aviso a la caja | AWS IoT Core, MQTT sobre TLS |
+| Dispositivo | M5Stack Core2 (ESP32) con PlatformIO y Arduino, servo o relevador con cerradura de 12 V |
 
 ## Pasele Web (`App/`)
 
-Aplicación Next.js 16 con TypeScript, Tailwind, PostgreSQL y Prisma. La parte de pago valida que el monto pagado sea **igual** al cobrado; si no, no abre y queda registrado en el historial.
+La parte de pago valida que el monto pagado sea **igual** al cobrado; si no, no abre y queda registrado en el historial. Los tres usos comparten una misma lógica de acceso.
 
-Los tres demos comparten una máquina de estados: `locked → (awaiting_face) → awaiting_payment → unlocked → locked`. Cada estado distinto de `locked` en una caja tiene fecha límite, y un pago permite **una** apertura.
+| Uso | Qué hace | Dónde |
+| --- | --- | --- |
+| Caja | El celular muestra el QR de $0.01; al pagar, la caja se abre | `/kiosko/asset_caja` |
+| Caja valiosa | Primero confirma el rostro de la persona autorizada; solo si coincide aparece el QR | `/kiosko/asset_caja_valiosa` |
+| Contra entrega | El repartidor cobra con CoDi; desde cierto monto, primero se confirma el rostro de quien recibe | `/entregas` |
+
+Todos pasan por la misma máquina de estados. En una caja, cada estado distinto de `locked` tiene fecha límite; una entrega termina en `delivered`.
+
+```mermaid
+stateDiagram-v2
+  [*] --> locked
+  locked --> awaiting_face: con verificación
+  locked --> awaiting_payment: sin verificación
+  awaiting_face --> awaiting_payment: rostro coincide
+  awaiting_payment --> unlocked: Pey confirma el pago
+  unlocked --> locked: cierre o vencimiento
+  unlocked --> delivered: entrega confirmada
+```
+
+Las flechas que salen de `unlocked` dependen del tipo: una caja vuelve a `locked` y una entrega termina en `delivered`. Quién puede mover cada estado está acotado:
+
+| Actor | Cómo se identifica | Puede |
+| --- | --- | --- |
+| Titular | Cookie `__Host-` creada al pedir el cobro | Ver su QR, verificar su rostro, cerrar su caja |
+| Operador | Contraseña y cookie `__Host-` | Registrar y borrar rostros, cerrar cajas, ver eventos |
+| Caja | Firma Standard Webhooks con su secreto | Recoger aperturas pendientes |
+| Pey | Firma Standard Webhooks | Confirmar pagos |
+
+Las cookies son `Secure; HttpOnly; SameSite=Strict`, las rutas que cambian algo exigen un encabezado anti-CSRF y ningún token vive en `localStorage`.
 
 ### El operador
 
-Una persona operadora entra con contraseña (cookie `__Host-`, `HttpOnly`, `SameSite=Strict`) para registrar rostros autorizados, cerrar cajas a la fuerza y ver la actividad. Solo ella puede dar de alta a alguien.
+Una persona operadora entra con contraseña para registrar rostros autorizados, cerrar cajas a la fuerza y ver la actividad. Solo ella puede dar de alta a alguien.
 
 <table>
   <tr>
@@ -157,19 +236,29 @@ Una entrega es un casillero lógico de tipo `delivery`: no tiene chapa, no vence
 
 ### La caja simulada
 
-La página principal trae una caja virtual para probar el equipo sin tenerlo enfrente: dibuja la pantalla del firmware, mueve el servo de 35° a 12° y se abre cuando se confirma un pago real de $0.01.
+La página principal trae una caja virtual para probar sin tener el equipo enfrente: dibuja la pantalla del firmware, mueve el servo de 35° a 12° y se abre cuando Pey confirma un pago real de $0.01.
 
 - Es un dispositivo aparte (`dev_simulador`) con su propio casillero, así que no le quita aperturas a la caja física.
-- Hace la misma consulta firmada que el firmware. La firma la pone el servidor: el navegador nunca ve `DEVICE_SECRET` ni certificados de AWS.
+- Hace la misma consulta firmada que el firmware. La firma la pone el servidor: el navegador nunca ve el secreto del dispositivo ni certificados de AWS.
 - El aviso por AWS IoT no se simula: consulta cada 3 s, como el equipo cuando no tiene MQTT.
 
 <p align="center"><img src="./Docs/img/web-simulador.png" alt="Simulador de la caja en la página principal, abierto tras un pago" width="230"></p>
 
+## Verificación de rostro
+
+Pasele compara rostros **en el servidor** con Amazon Rekognition. El navegador solo envía una foto JPEG de 640 px tras pedir consentimiento explícito, y nunca recibe credenciales de AWS.
+
+| Momento | Llamada | Qué se guarda |
+| --- | --- | --- |
+| El operador registra a la persona autorizada | `IndexFaces` | En Pasele, solo el `faceId` y la fecha del consentimiento. **La foto no se guarda** |
+| Quien paga o recibe se verifica | `SearchFacesByImage` | Nada |
+| Se borra a una persona | `DeleteFaces` | Se elimina de la colección y de la base, si ningún otro casillero la usa |
+
+Una caja solo avanza al cobro si el rostro encontrado es **uno de los registrados para esa caja**, con una similitud mínima de 95 % y hasta 5 intentos por cobro. La credencial de AWS solo tiene permiso para esas tres acciones sobre una colección. Sin ella, la verificación falla con `503`: no hay modo simulado.
+
 ## La caja física (`Firmware/caja-core2/`)
 
-Una **M5Stack Core2** mueve un servo que abre la tapa. El firmware, escrito con PlatformIO, valida los certificados de AWS y de Pasele (nunca desactiva la verificación TLS) y solo lleva el servo a dos posiciones: abierta a 12° y cerrada a 35°, de grado en grado para no jalar picos de corriente.
-
-La caja se entera de un pago por AWS IoT (MQTT sobre TLS), pero ese aviso **no abre nada**: solo hace que consulte ya. La consulta es un `POST` firmado con Standard Webhooks; si hay una apertura pagada, Pasele la entrega una vez. Si MQTT se cae, la caja consulta cada 3 segundos. El firmware se actualiza por Wi-Fi con contraseña, así que no hay que desarmarla.
+Una **M5Stack Core2** mueve un servo que abre la tapa. El firmware valida los certificados de AWS y de Pasele (nunca desactiva la verificación TLS) y solo lleva el servo a dos posiciones: abierta a 12° y cerrada a 35°, de grado en grado (35 ms por grado) para no jalar picos de corriente.
 
 <table>
   <tr>
@@ -178,15 +267,34 @@ La caja se entera de un pago por AWS IoT (MQTT sobre TLS), pero ese aviso **no a
   </tr>
 </table>
 
-> [!NOTE]
-> La historia completa del servo (por qué antes brincaba al encender y qué se cambió en cada versión) está en el [README del firmware](./Firmware/caja-core2/README.md).
+### Cómo se entera de un pago
 
-### Retrofit: un locker que ya existe
+Cuando Pey confirma un pago, Pasele publica un aviso en `pasele/devices/<id>/nudge` por AWS IoT. Ese aviso **no abre nada**: solo hace que la caja consulte ya. La consulta es un `POST /api/devices/<id>/unlock` firmado con Standard Webhooks (HMAC-SHA256 con `webhook-id`, `webhook-timestamp` y `webhook-signature`).
+
+| Respuesta | Qué hace la caja |
+| --- | --- |
+| `200 {"open": []}` | Nada |
+| `200 {"open": ["asset_caja"]}` | Abre. Esa apertura ya se consumió y no vuelve a llegar |
+| `401` firma inválida · `409` petición repetida | No abre |
+| Sin respuesta | Reintenta; la apertura espera hasta 5 minutos |
+
+Si MQTT se cae, la caja consulta cada 3 s; con MQTT conectado, cada 30 s como respaldo. Cada `webhook-id` se acepta una sola vez y se rechazan relojes con más de 5 minutos de desfase.
+
+### Firmware
+
+- **Dos núcleos.** En uno corren botones, servo y actualización; en el otro, la pantalla y la red. La pantalla o un Wi-Fi lento nunca retrasan al servo.
+- **Servo sin brincos.** La señal sale del periférico LEDC del ESP32 con el ángulo correcto desde el primer pulso. El último ángulo se recuerda en memoria RTC, nunca en la flash.
+- **Botones.** El botón central cierra la caja tras un pago. Cinco toques seguidos son la llave de mantenimiento del dueño del equipo, que abre o cierra sin cobro, en el lugar; ningún pago se valida en la caja.
+- **Actualización por Wi-Fi.** El firmware se actualiza por OTA con contraseña, sin desarmar la caja.
+
+## Retrofit: un locker que ya existe
 
 No hace falta comprar la caja. A un locker metálico normal se le monta la Core2 por fuera y, por dentro, un módulo con un relevador de 3.3 V que conmuta 12 V hacia una cerradura de solenoide. Es el mismo sistema y la misma consulta firmada; solo cambia que la señal es `HIGH` para abrir y `LOW` para cerrar.
 
 <p align="center"><img src="./Docs/img/retrofit-demo.gif" alt="El retrofit funcionando en un locker real" width="420"></p>
 <p align="center"><sub>El retrofit funcionando en un locker real.</sub></p>
+
+El firmware es el mismo, compilado con el entorno `caja-digital` ([`lock_digital.cpp`](./Firmware/caja-core2/src/lock_digital.cpp)). La identidad, la consulta firmada y el aviso por AWS IoT no cambian.
 
 <table>
   <tr>
@@ -195,44 +303,21 @@ No hace falta comprar la caja. A un locker metálico normal se le monta la Core2
   </tr>
 </table>
 
-| Pieza | Dónde va | Función |
-| --- | --- | --- |
-| M5Stack Core2 | Por fuera de la puerta | Muestra el estado y consulta a Pasele |
-| Módulo blanco con relevador de 3.3 V | Por dentro de la puerta | La señal de la Core2 conmuta los 12 V |
-| Cerradura de solenoide de 12 V | En el borde de la puerta | Libera la puerta |
-| Fuente de 12 V | Dentro del locker | Alimenta la cerradura |
-
-```mermaid
-flowchart LR
-  P["Pasele"] -->|apertura firmada, una vez| C["M5Stack Core2"]
-  C -->|"GPIO 33: HIGH abre, LOW cierra"| R["Relevador 3.3 V"]
-  F["12 V"] --> R
-  R --> S["Cerradura solenoide"]
-```
-
-El firmware es el mismo, con el entorno `caja-digital` ([`lock_digital.cpp`](./Firmware/caja-core2/src/lock_digital.cpp)). La identidad, la consulta firmada y el aviso por AWS IoT no cambian.
-
-```powershell
-& "$env:USERPROFILE\.platformio\penv\Scripts\pio.exe" run -d Firmware/caja-core2 -e caja-digital -t upload --upload-port COMxx
-```
-
-> [!WARNING]
-> La señal se queda en `HIGH` hasta que alguien toca el botón central. Muchas cerraduras de solenoide son de uso intermitente y se calientan si quedan energizadas: revisa la hoja de datos de la tuya y cierra en cuanto abra. Los 12 V van solo al relevador y a la cerradura, nunca a la Core2, y la bobina necesita un diodo de protección.
+La señal se queda en `HIGH` hasta que alguien toca el botón central. Los 12 V van solo al relevador y a la cerradura, nunca a la Core2.
 
 ## Hardware y conexiones
+
+Las dos versiones usan la misma Core2 y el mismo puerto (Port A, GPIO 33). Cambia solo lo que se conecta del otro lado.
 
 | Hardware | Se usa en | Función |
 | --- | --- | --- |
 | M5Stack Core2 (ESP32, pantalla táctil de 320×240) | Caja y retrofit | Muestra el estado, consulta a Pasele y manda la señal |
-| Servo | Caja | Mueve el seguro: 12° abierta, 35° cerrada |
-| Fuente de 5 V | Caja | Alimenta el servo |
-| Caja transparente | Caja | El contenedor |
-| Módulo de relevador de 3.3 V, en carcasa blanca | Retrofit | Conmuta los 12 V |
-| Cerradura de solenoide de 12 V | Retrofit | Libera la puerta del locker |
-| Fuente de 12 V | Retrofit | Alimenta la cerradura |
+| Servo y fuente de 5 V | Caja | Mueve el seguro: 12° abierta, 35° cerrada |
+| Relevador de 3.3 V en carcasa blanca | Retrofit | Conmuta los 12 V |
+| Cerradura de solenoide y fuente de 12 V | Retrofit | Libera la puerta del locker |
 | Celular con la PWA | Ambos | Muestra el QR CoDi y verifica el rostro |
 
-### Todo el sistema
+Así se conecta todo el sistema, de la app del banco a la cerradura:
 
 ```mermaid
 flowchart LR
@@ -249,26 +334,7 @@ flowchart LR
   Rele -->|12 V| Sol["Solenoide"]
 ```
 
-### Caja con servo
-
-```mermaid
-flowchart LR
-  C["M5Stack Core2<br/>Port A"] -->|"GPIO 33 · señal (amarillo)"| S["Servo"]
-  C ---|"GND común"| S
-  F["Fuente 5 V"] -->|"+5 V (rojo)"| S
-  F ---|"GND"| C
-```
-
-### Retrofit con solenoide
-
-```mermaid
-flowchart LR
-  C["M5Stack Core2<br/>Port A"] -->|"GPIO 33 → IN"| R["Relevador 3.3 V"]
-  C ---|"alimentación y GND del módulo"| R
-  F["Fuente 12 V"] -->|"+12 V → COM"| R
-  R -->|"NO → +"| S["Solenoide 12 V"]
-  S -->|"− → GND 12 V"| F
-```
+En la caja, la señal del servo va al GPIO 33 y la tierra es común con la fuente de 5 V. En el retrofit, el GPIO 33 va a la entrada del relevador, los 12 V entran por `COM` y salen por `NO` hacia el solenoide.
 
 ## Qué funciona hoy
 
@@ -276,30 +342,31 @@ Cada fila indica dónde se puede revisar la evidencia.
 
 | Capacidad | Estado | Evidencia |
 | --- | --- | --- |
-| Cobro CoDi de $0.01 y webhook firmado | **verificado** en pruebas automatizadas | [`App/tests/access.test.ts`](./App/tests/access.test.ts) |
-| Pago real de $0.01 en producción: QR, pago recibido y caja abierta en la app | **verificado** en grabación de pantalla | [capturas](#un-pago-real-paso-a-paso) |
-| Rostro (registro, comparación, borrado) | **verificado** | [`App/tests/face.test.ts`](./App/tests/face.test.ts) |
-| Entrega rápida con rostro registrado | **verificado** en pruebas y en la aplicación | commit `6099ec1` |
-| Firmware 0.2.15 compila y se sube por OTA | **verificado** | [`Firmware/caja-core2/`](./Firmware/caja-core2/) |
+| Cobro CoDi con Pey, webhook firmado, monto exacto e idempotencia | **verificado** en pruebas automatizadas | [`App/tests/access.test.ts`](./App/tests/access.test.ts) |
+| Pago real de $0.01 en producción: QR, pago recibido y caja abierta | **verificado** en grabación de pantalla | [capturas](#un-pago-real-paso-a-paso) |
+| Rostro (registro, comparación, borrado) y entrega rápida | **verificado** en pruebas automatizadas | [`App/tests/face.test.ts`](./App/tests/face.test.ts) |
+| Caja simulada con consulta firmada | **verificado** en pruebas automatizadas | [`App/tests/simulator.test.ts`](./App/tests/simulator.test.ts) |
+| Firmware 0.2.16 para caja y retrofit | **compila** | [`Firmware/caja-core2/`](./Firmware/caja-core2/) |
 
-Los 27 tests de `App/` pasan; no llaman a AWS ni a Pey.
+Las 27 pruebas de `App/` pasan; no llaman a AWS ni a Pey. `npm audit --omit=dev` no reporta vulnerabilidades en lo que se despliega.
 
-## Documentación
+## Componentes de terceros
 
-| Documento | Para qué |
+| Componente | Uso |
 | --- | --- |
-| [Reglas, fechas y premios](./Docs/docs/hackaton-mexico-2026.md) | Qué pide el hackatón y cuándo cierra |
-| [Arquitectura](./Docs/docs/arquitectura.md) | Modelo de datos, estados y permisos |
-| [Integración con Pey](./Docs/docs/integracion-pey.md) | QR CoDi y webhooks |
-| [Rekognition](./Docs/docs/rekognition.md) | Privacidad y permisos mínimos |
-| [Contrato de la caja](./Docs/docs/iot-caja.md) | Lo que el firmware debe cumplir |
-| [Terceros y dependencias](./Docs/docs/componentes-terceros.md) | Qué se reutilizó y con qué licencia |
+| API de Pey (CoDi) | Creación de QR, webhooks y conciliación de pagos |
+| Next.js, React, TypeScript, Tailwind CSS | Aplicación web |
+| Prisma y PostgreSQL | Persistencia |
+| `standardwebhooks` | Verificación de firmas |
+| AWS SDK (Rekognition, IoT Data Plane) | Rostros y aviso a la caja |
+| `qrcode`, Radix UI | Dibujo del QR y botones accesibles |
+| M5Unified, PubSubClient, ArduinoJson | Pantalla y botones de la Core2, MQTT y JSON en el firmware |
 
-Los documentos de entrega ([checklist](./Docs/docs/entrega-hackaton.md)) y de seguridad de dependencias ([alertas resueltas](./Docs/docs/dependencias-seguridad.md)) también viven en `Docs/docs/`.
+No se reutilizó firmware previo ni un SDK biométrico comercial.
 
 ## Divulgación
 
-Se usaron herramientas de inteligencia artificial como apoyo en el código, el diseño y la documentación. Pasele no es un producto bancario oficial y no tiene relación con Pey más allá de usar su API pública durante el hackatón.
+Se usaron herramientas de inteligencia artificial como apoyo en el código, el diseño y la documentación. Pasele no es un producto bancario oficial y no tiene relación con Pey más allá de usar su API durante el Hackatón México 2026.
 
 ---
 

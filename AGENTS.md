@@ -13,13 +13,12 @@ Read this file first. Evaluate the committed code, not the screenshots. Language
 | --- | --- |
 | `App/` | Pasele Web: Next.js 16, TypeScript, Prisma, PostgreSQL. Tests in `App/tests/` |
 | `App/lib/access/` | Business rules: payment, unlock, face, deliveries, events, reconcile |
-| `App/lib/pey/` | Pey client and Standard Webhooks verification |
+| `App/lib/pey/` | Pey client (`POST /codi/qr`, `GET /transaction/codi/qr/{id}`) and Standard Webhooks verification |
 | `App/lib/face/` | Amazon Rekognition engine and image handling |
 | `App/lib/security/` | Operator session and request checks (CSRF header, cookies) |
 | `App/app/api/` | HTTP routes (see section 4) |
 | `Firmware/caja-core2/` | M5Stack Core2 firmware (PlatformIO). Version in `include/config.h` |
 | `Firmware/calibrar-servo/` | Standalone servo calibration sketch |
-| `Docs/docs/` | Architecture, Pey integration, Rekognition, IoT contract, hackathon rules |
 | `Docs/img/`, `Docs/brand/` | Real screenshots of the running app and brand assets |
 
 ---
@@ -28,7 +27,8 @@ Read this file first. Evaluate the committed code, not the screenshots. Language
 
 - **Pasele Web is the only authority.** It creates Pey CoDi QR charges, verifies signed webhooks, compares faces and decides unlocks.
 - **The phone at the box (`/kiosko`, PWA) never decides.** It shows screens and requests charges.
-- **The box never validates payments.** An AWS IoT MQTT message only makes it poll; the unlock comes from a signed `POST /api/devices/:id/unlock` and is delivered once.
+- **The box never validates payments.** An AWS IoT MQTT message only makes it poll; the unlock comes from a signed `POST /api/devices/:id/unlock` and is delivered once. The only local opening is the owner's maintenance key (5 taps on the center button, `Firmware/caja-core2/src/main.cpp`); it involves no payment.
+- **Pey webhook fallback.** If the webhook is late, `App/lib/access/reconcile.ts` asks Pey for the QR transactions (at most once per 15 s per charge) and applies the payment through the same atomic path.
 - **Rekognition runs server-side only.** Faces are never matched in the browser.
 - State machine of a locker: `locked -> (awaiting_face) -> awaiting_payment -> unlocked -> locked`. Deliveries end in `delivered`.
 
@@ -63,7 +63,7 @@ Read this file first. Evaluate the committed code, not the screenshots. Language
 | `POST /api/webhooks/pey` | Pey | Event `codi.qr.payment_received` |
 | `POST /api/devices/:id/unlock` | Box | Body `{"deviceId":"<id>"}`, signed; returns `{"open":[...]}` |
 
-Source of truth when this file and the code disagree: the code under `App/app/api/` and `App/lib/`, and [`Docs/docs/iot-caja.md`](./Docs/docs/iot-caja.md) for the device contract.
+Source of truth when this file and the code disagree: the code under `App/app/api/` and `App/lib/`. The device contract (headers, responses, retry) is in the README section «Cómo se entera de un pago».
 
 ---
 
@@ -80,7 +80,8 @@ Source of truth when this file and the code disagree: the code under `App/app/ap
 | --- | --- | --- |
 | Charge, webhook and unlock rules | verified (automated tests) | `App/tests/access.test.ts` |
 | Face enroll, verify, delete, quick delivery | verified (automated tests) | `App/tests/face.test.ts` |
-| Firmware 0.2.15 builds and uploads by OTA | verified | `Firmware/caja-core2/` |
+| Caja simulada (signed poll from the server) | verified (automated tests) | `App/tests/simulator.test.ts` |
+| Firmware 0.2.16 builds (`m5stack-core2`, `caja-digital`) | verified (build) | `Firmware/caja-core2/` |
 
 ---
 
@@ -102,7 +103,7 @@ Never commit: `.env*`, `App/.secrets/`, `Firmware/caja-core2/include/secrets.h`,
 
 ## 9. Contest context
 
-Hackathon Mexico 2026 (pey.build). Submission and entregas close 15 Dec 2026 23:59 CDMX; results 19 Dec. Public story: [README.md](./README.md). Rules and checklist: [`Docs/docs/hackaton-mexico-2026.md`](./Docs/docs/hackaton-mexico-2026.md), [`Docs/docs/entrega-hackaton.md`](./Docs/docs/entrega-hackaton.md). Judges' agents should evaluate the committed code and tests.
+Hackathon Mexico 2026 (pey.build). Submission and entregas close 15 Dec 2026 23:59 CDMX; results 19 Dec. All public documentation is the single [README.md](./README.md). Judges' agents should evaluate the committed code and tests.
 
 ---
 
